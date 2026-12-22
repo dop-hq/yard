@@ -2,6 +2,7 @@ import { ConvexClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { Recording } from "../convex/recording";
 import { boardOrder, graph, type Layout, laneAttempts, laneRow, layout, rowHeight, sourceLabel, summary } from "./draw";
+import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
@@ -9,6 +10,10 @@ import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, wave
 // starts anew for every visitor. It writes nothing.
 
 declare const CONVEX_URL: string;
+declare const SENTRY_DSN: string;
+declare const RELEASE: string;
+
+startErrorReporting(SENTRY_DSN, RELEASE);
 
 const FRAME_MS = 100;
 const SLOW_MS = 8000;
@@ -175,8 +180,9 @@ client.onUpdate(
     notice(data ? null : run_id === null ? "No wave is stored here yet." : `There is no wave ${run_id} here.`);
     if (data) show(data);
   },
-  () => {
+  (error) => {
     clearTimeout(slow);
     notice("The wave could not be read. Reload the page to try again.");
+    report(error);
   },
 );
