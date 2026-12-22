@@ -32,6 +32,12 @@ uv run pytest -q && uv run ruff check src tests && uv run ruff format --check sr
 
 The type checker is `mypy` in strict mode over `src/` and `tests/` (configured under `[tool.mypy]` in `pyproject.toml`).
 
+A change under `hosted/` needs its own checks as well; [the hosted yard](https://github.com/dop-hq/yard/blob/main/docs/reference/hosted.md#set-up) shows the setup:
+
+```bash
+npm --prefix hosted test && npm --prefix hosted run typecheck
+```
+
 A change to the page is checked in a browser as well, at `1440x900` and `390x844`, against a real or simulated wave, and against [DESIGN.md](https://github.com/dop-hq/yard/blob/main/DESIGN.md).
 
 ## Documentation

@@ -4,6 +4,8 @@
 
 > Every lane over time; every attempt opened.
 
+**On a phone:** <https://original-dinosaur-861.convex.site> replays a demo wave from the [hosted yard](docs/reference/hosted.md), a separate page on Convex that shows metadata only.
+
 <!-- --8<-- [start:intro] -->
 `dop-yard` shows a running or finished wave the way a station shows its trains:
 
@@ -54,6 +56,7 @@ dop yard --workflow workflow.yaml          # the workflow view of a workflow fil
 - [How the workflow view draws a workflow](docs/reference/workflow-drawing.md): which key of the workflow makes each lane, box, mark and fork.
 - [CLI](docs/reference/cli.md): `dop-yard` / `dop yard`, its argument and options.
 - [HTTP](docs/reference/http.md): the routes the page reads, their JSON, and what the server refuses.
+- [The hosted yard](docs/reference/hosted.md): the public replay page on Convex, how to store a recording and publish it.
 
 ## Architecture
 

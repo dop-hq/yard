@@ -23,6 +23,7 @@ A change is documented when every behaviour it adds or alters is described on it
 | which workflow key makes which element of the workflow view | `docs/reference/workflow-drawing.md` |
 | a CLI argument, option, default, or printed line | `docs/reference/cli.md`, and `README.md` Quickstart when new users run it |
 | a route, a payload field, a header, or a refusal | `docs/reference/http.md` |
+| the hosted yard: its page, functions, build or publishing | `docs/reference/hosted.md`, and ADR-0002 before a new field |
 | a term the page or the docs use | `CONTEXT.md` |
 | a premise in ADR-0001 | a new ADR under `docs/adr/`, added to `nav` in `zensical.toml` and `README.md` |
 | anything a user notices | `CHANGELOG.md` as well as its reference page |

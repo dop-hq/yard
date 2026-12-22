@@ -16,6 +16,7 @@ nav = [
     "reference/workflow-drawing.md",
     "reference/cli.md",
     "reference/http.md",
+    "reference/hosted.md",
   ] },
   { "Architecture" = [
     "adr/0001-architecture.md",

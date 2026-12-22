@@ -35,6 +35,8 @@ flowchart TB
 - `src/dop_yard/recording.py`: `recording`, the allowlist of fields that `--export` prints ([CLI](cli.md#the-recording)), and `public_reason`, which lets a park reason through or leaves it out.
 - `src/dop_yard/static/`: `index.html`, `app.js` and `app.css` (the live view), `workflow.html`, `workflow.js` and `workflow.css` (the workflow view), and the self-hosted fonts with their licence.
 
+The hosted yard in `hosted/` is a surface of its own and shares only the colour tokens and fonts of `static/app.css` ([The hosted yard](hosted.md)).
+
 ## Polling
 
 The page asks `/api/wave` every `2` s while the wave runs and every `10` s once it has ended or no wave exists.

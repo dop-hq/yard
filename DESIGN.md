@@ -269,6 +269,13 @@ The workflow view takes a tighter 4px corner (`control-tight`) on its tabs (top 
 - The selection's detail: under the Back and Overview button row, an h2 (the step, flow, output or workflow name) then one meta line in `ink-dim` that places it ("flow · step 3 of 6", "an output"), never a label above the heading. Then fact chips (3px, rule border; the first board-bordered), the description, and sections under 13px section heads: rules spelled out beside their letters, ends, findings, reads and writes, routing, commands and the prompt in a fold.
 - Findings are boxes: an error on `fail-tint` with "Error" in red, a warning on `sheet-alt` with a rule border and "Warning" in board blue.
 
+### Hosted yard
+- The hosted page (`hosted/web/`) stands in the same world and takes its tokens and fonts from `static/app.css`: board blue for the bar, the summary, the lanes and the replay bar, white sheet for the graph.
+- Phone first: under 900px the summary and the lanes stand above the graph, stopped lanes first, so the answer shows without scrolling; from 900px on the graph takes the left side and a 440px board the right.
+- The source line under the bar is `board-high` with the kind of recording in yellow. It never hides.
+- The replay bar stays at the bottom within reach of the thumb: one yellow button, a slider and the wave's time; every control is at least 44px high.
+- A lane's row unfolds its attempts in place; the page has no drawer, no tooltip and no hover-only content.
+
 ## Do's and Don'ts
 
 ### Do:

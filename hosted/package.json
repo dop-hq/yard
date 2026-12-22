@@ -21,6 +21,6 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
-    "deploy": "static-hosting deploy --no-spa"
+    "deploy": "convex deploy -y && static-hosting deploy --skip-convex --no-spa"
   }
 }
