@@ -37,6 +37,17 @@ describe("the page", () => {
     expect(text(summary(waveAt(recording, end)))).toBe("Wave ended · 1 parked Landed 6 / 7 Duration 1h 34m Cost $15.30");
   });
 
+  test("a running wave names what runs now, and never a step that ended", () => {
+    const headline = (moment: number) => text(summary(waveAt(recording, moment)).split("</h1>")[0] ?? "");
+    const review = recording.attempts.find((a) => a.step_id === "wave-review");
+    const lanesEnd = Math.max(...recording.lanes.filter((l) => l.label !== "ATLAS-17").map((l) => Date.parse(l.finished_at ?? "")));
+    if (!review?.ended_at) throw new Error("the demo has no wave-review");
+    expect(headline(start)).toBe("Wave starting");
+    expect(headline(Date.parse(review.started_at))).toBe("wave-review running · 1 parked");
+    expect(headline(lanesEnd)).toBe("Wave running · 1 parked");
+    expect(headline(Date.parse(review.ended_at))).not.toContain("wave-review");
+  });
+
   test("a parked lane comes first and shows its reason", () => {
     const view = waveAt(recording, end);
     const [first] = boardOrder(view.lanes);

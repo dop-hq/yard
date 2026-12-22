@@ -35,7 +35,9 @@ function headline(view: WaveView): string {
   if (view.ended) return ["Wave ended", ...(stopped.length ? stopped : ["everything landed"])].join(" · ");
   const running = count("running");
   if (running) return [`${plural(running, "lane")} running`, ...stopped].join(" · ");
-  return [view.steps.at(-1)?.step_id ?? "Wave starting", ...stopped].join(" · ");
+  const step = view.steps.find((attempt) => attempt.ended_at === null);
+  const begun = lanes.length > 0 || view.steps.length > 0;
+  return [step ? `${step.step_id} running` : begun ? "Wave running" : "Wave starting", ...stopped].join(" · ");
 }
 
 export function summary(view: WaveView): string {
