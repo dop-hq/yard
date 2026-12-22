@@ -32,6 +32,7 @@ flowchart TB
 - `src/dop_yard/cli.py`: the Typer command `yard`, mounted as `dop yard` through the `dop.commands` entry point and installed as the script `dop-yard` ([CLI](cli.md)).
 - `src/dop_yard/server.py`: `make_server`, the request handler, the asset whitelist `ASSETS` and the loopback `Host` check.
 - `src/dop_yard/model.py`: `wave_payload`, `attempt_payload` and `workflow_payload`, with `ERROR_CHARS` (`400`) and `LOG_LINES` (`4000`, the raw log lines an attempt sends, from its end).
+- `src/dop_yard/recording.py`: `recording`, the allowlist of fields that `--export` prints ([CLI](cli.md#the-recording)), and `public_reason`, which lets a park reason through or leaves it out.
 - `src/dop_yard/static/`: `index.html`, `app.js` and `app.css` (the live view), `workflow.html`, `workflow.js` and `workflow.css` (the workflow view), and the self-hosted fonts with their licence.
 
 ## Polling

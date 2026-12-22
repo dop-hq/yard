@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import webbrowser
 from pathlib import Path
@@ -11,6 +12,7 @@ import typer
 from dopflow.plugin import resolve_runs_dir
 
 from dop_yard import __version__
+from dop_yard.recording import recording
 from dop_yard.server import make_server
 
 POLICY_ENV = "DOP_POLICY"
@@ -54,10 +56,14 @@ def yard(
     open_browser: Annotated[
         bool, typer.Option("--open/--no-open", help="Open the page in the default browser")
     ] = False,
+    export: Annotated[
+        bool,
+        typer.Option("--export", help="Print the ended wave's recording for the hosted yard as JSON, then exit"),
+    ] = False,
     version: Annotated[bool, typer.Option("--version", help="Print the version and exit")] = False,
 ) -> None:
     """Serve the wave's lanes over time and each attempt's input, output and session, read-only;
-    with --workflow, also the workflow for review.
+    with --workflow, also the workflow for review; with --export, print a recording and serve nothing.
 
     Binds 127.0.0.1 only, reads files under the runs directory and the workflow's directory, and
     writes nothing. Stop it with Ctrl-C.
@@ -67,6 +73,12 @@ def yard(
         return
     policy_file = policy_path(policy)
     directory = runs_dir if runs_dir is not None else resolve_runs_dir(Path.cwd(), policy_file)
+    if export:
+        try:
+            typer.echo(json.dumps(recording(directory, wave), ensure_ascii=False, indent=1))
+        except (LookupError, ValueError) as exc:
+            raise typer.BadParameter(str(exc), param_hint="--export") from exc
+        return
     if workflow is not None and not workflow.is_file():
         raise typer.BadParameter(f"no workflow file {workflow}", param_hint="--workflow")
     server = make_server(
