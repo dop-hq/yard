@@ -37,9 +37,9 @@ yard = "dop_yard.cli:app"
 packages = ["src/dop_yard"]
 
 [tool.uv.sources]
-dopflow = { path = "../dopflow", editable = true }
-dopflow-claude = { path = "../dopflow/packages/dopflow-claude", editable = true }
-dopflow-agy = { path = "../dopflow/packages/dopflow-agy", editable = true }
+dopflow = { git = "https://github.com/dop-hq/flow" }
+dopflow-claude = { git = "https://github.com/dop-hq/flow", subdirectory = "packages/dopflow-claude" }
+dopflow-agy = { git = "https://github.com/dop-hq/flow", subdirectory = "packages/dopflow-agy" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

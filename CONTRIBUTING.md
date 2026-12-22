@@ -5,7 +5,7 @@ Read [AGENTS.md](https://github.com/dop-hq/yard/blob/main/AGENTS.md) and the arc
 
 ## Setup
 
-`dop-yard` requires Python 3.12+, [`uv`](https://docs.astral.sh/uv/), and a checkout of [dopflow](https://github.com/dop-hq/dopflow) next to this repository: `dopflow` and its harness adapters are editable path dependencies (`../dopflow`).
+`dop-yard` requires Python 3.12+ and [`uv`](https://docs.astral.sh/uv/). `uv sync` takes [dopflow](https://github.com/dop-hq/flow) and its harness adapters from their Git repository; the [README](https://github.com/dop-hq/yard/blob/main/README.md#installation) shows how to work against a local checkout.
 
 ```bash
 uv sync --group docs

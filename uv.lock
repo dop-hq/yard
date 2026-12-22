@@ -129,14 +129,14 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dopflow", editable = "../dopflow" },
+    { name = "dopflow", git = "https://github.com/dop-hq/flow" },
     { name = "typer", specifier = ">=0.15" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "dopflow-agy", editable = "../dopflow/packages/dopflow-agy" },
-    { name = "dopflow-claude", editable = "../dopflow/packages/dopflow-claude" },
+    { name = "dopflow-agy", git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-agy" },
+    { name = "dopflow-claude", git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-claude" },
     { name = "mypy", specifier = ">=1.13" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
@@ -146,7 +146,7 @@ docs = [{ name = "zensical", specifier = "==0.1.6" }]
 [[package]]
 name = "dopflow"
 version = "0.1.0"
-source = { editable = "../dopflow" }
+source = { git = "https://github.com/dop-hq/flow#6a203aaa838d3f1d307a93c8f0f929cdc6242585" }
 dependencies = [
     { name = "dopflow-dir" },
     { name = "dopflow-yaml" },
@@ -156,98 +156,37 @@ dependencies = [
     { name = "typer" },
 ]
 
-[package.metadata]
-requires-dist = [
-    { name = "dopflow-agy", marker = "extra == 'agy'", editable = "../dopflow/packages/dopflow-agy" },
-    { name = "dopflow-agy", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-agy" },
-    { name = "dopflow-backlog-md", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-backlog-md" },
-    { name = "dopflow-backlog-md", marker = "extra == 'backlog-md'", editable = "../dopflow/packages/dopflow-backlog-md" },
-    { name = "dopflow-claude", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-claude" },
-    { name = "dopflow-claude", marker = "extra == 'claude'", editable = "../dopflow/packages/dopflow-claude" },
-    { name = "dopflow-dir", editable = "../dopflow/packages/dopflow-dir" },
-    { name = "dopflow-dir", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-dir" },
-    { name = "dopflow-dir", marker = "extra == 'dir'", editable = "../dopflow/packages/dopflow-dir" },
-    { name = "dopflow-git-worktree", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-git-worktree" },
-    { name = "dopflow-git-worktree", marker = "extra == 'git-worktree'", editable = "../dopflow/packages/dopflow-git-worktree" },
-    { name = "dopflow-pm", marker = "extra == 'pm'", editable = "../dopflow/packages/dopflow-pm" },
-    { name = "dopflow-pr-live", marker = "extra == 'pr-live'", editable = "../dopflow/packages/dopflow-pr-live" },
-    { name = "dopflow-yaml", editable = "../dopflow/packages/dopflow-yaml" },
-    { name = "dopflow-yaml", marker = "extra == 'all'", editable = "../dopflow/packages/dopflow-yaml" },
-    { name = "dopflow-yaml", marker = "extra == 'yaml'", editable = "../dopflow/packages/dopflow-yaml" },
-    { name = "pydantic", specifier = ">=2.10" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "rich", specifier = ">=13.9" },
-    { name = "typer", specifier = ">=0.15" },
-]
-provides-extras = ["claude", "agy", "yaml", "backlog-md", "git-worktree", "dir", "pm", "pr-live", "all"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "cel-expr-python", specifier = ">=0.1.4" },
-    { name = "dopflow-agy", editable = "../dopflow/packages/dopflow-agy" },
-    { name = "dopflow-backlog-md", editable = "../dopflow/packages/dopflow-backlog-md" },
-    { name = "dopflow-claude", editable = "../dopflow/packages/dopflow-claude" },
-    { name = "dopflow-example-plugin", editable = "../dopflow/examples/plugin" },
-    { name = "dopflow-git-worktree", editable = "../dopflow/packages/dopflow-git-worktree" },
-    { name = "dopflow-pm", editable = "../dopflow/packages/dopflow-pm" },
-    { name = "dopflow-pr-live", editable = "../dopflow/packages/dopflow-pr-live" },
-    { name = "jsonschema", specifier = ">=4" },
-    { name = "mypy", specifier = ">=2.4.1" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "ruff", specifier = ">=0.8" },
-    { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
-]
-docs = [
-    { name = "mkdocstrings-python", specifier = "==2.0.11" },
-    { name = "zensical", specifier = "==0.1.6" },
-]
-
 [[package]]
 name = "dopflow-agy"
 version = "0.1.0"
-source = { editable = "../dopflow/packages/dopflow-agy" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-agy#6a203aaa838d3f1d307a93c8f0f929cdc6242585" }
 dependencies = [
     { name = "dopflow" },
 ]
-
-[package.metadata]
-requires-dist = [{ name = "dopflow", editable = "../dopflow" }]
 
 [[package]]
 name = "dopflow-claude"
 version = "0.1.0"
-source = { editable = "../dopflow/packages/dopflow-claude" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-claude#6a203aaa838d3f1d307a93c8f0f929cdc6242585" }
 dependencies = [
     { name = "dopflow" },
 ]
-
-[package.metadata]
-requires-dist = [{ name = "dopflow", editable = "../dopflow" }]
 
 [[package]]
 name = "dopflow-dir"
 version = "0.1.0"
-source = { editable = "../dopflow/packages/dopflow-dir" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-dir#6a203aaa838d3f1d307a93c8f0f929cdc6242585" }
 dependencies = [
     { name = "dopflow" },
 ]
-
-[package.metadata]
-requires-dist = [{ name = "dopflow", editable = "../dopflow" }]
 
 [[package]]
 name = "dopflow-yaml"
 version = "0.1.0"
-source = { editable = "../dopflow/packages/dopflow-yaml" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-yaml#6a203aaa838d3f1d307a93c8f0f929cdc6242585" }
 dependencies = [
     { name = "dopflow" },
     { name = "pyyaml" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "dopflow", editable = "../dopflow" },
-    { name = "pyyaml", specifier = ">=6.0" },
 ]
 
 [[package]]
