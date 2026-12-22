@@ -1,7 +1,8 @@
 import { captureException, init } from "@sentry/browser";
 
-/** Integrations of the SDK that would send more than the page's own errors (ADR-0002, H6). */
-const LEFT_OUT = new Set(["Breadcrumbs", "BrowserSession"]);
+/** Integrations of the SDK that would send more than the page's own errors: what the visitor did,
+ * that they came, their locale and time zone (ADR-0002, H6). */
+const LEFT_OUT = new Set(["Breadcrumbs", "BrowserSession", "CultureContext"]);
 
 /**
  * Report the errors of the page's own code to Sentry; without a DSN the page runs the same and
