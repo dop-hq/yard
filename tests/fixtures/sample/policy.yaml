@@ -1,0 +1,32 @@
+accounts:
+  seat-a:
+    harness: claude
+    models:
+      plan: {low: sonnet, high: opus}
+      task: {low: sonnet, high: opus}
+      review: {low: sonnet, high: opus}
+  seat-b:
+    harness: claude
+    max_concurrent: 2
+    models:
+      plan: {low: haiku, high: sonnet}
+      task: {low: haiku, high: sonnet}
+      review: {low: sonnet, high: sonnet}
+  metered:
+    harness: claude
+    opt_in: true
+    models:
+      task: {low: sonnet, high: opus}
+routes:
+  plan: {accounts: [seat-a, seat-b], prefer: order}
+  "task:low": {accounts: [seat-b, seat-a], prefer: least-busy}
+  "task:high": {accounts: [seat-a, metered]}
+  review: {accounts: [seat-a, seat-b]}
+experiments:
+  careful:
+    applies_to: "task:high"
+    hypothesis: A second review before the commit lands high-risk tasks with fewer wave fixes.
+    min_samples_per_arm: 6
+    arms:
+      plain: {account: seat-a}
+      careful: {account: seat-a, flow: careful-unit}

@@ -1,0 +1,47 @@
+# Architecture
+
+`dop-yard` is a companion tool of `dop flow`: a small HTTP server and two static pages, one that draws a wave from its journals and one that shows a workflow for review.
+It holds no state of its own; every request reads the runs directory again.
+
+## The read path
+
+A wave reaches the page in four steps, each owning one concern.
+
+```mermaid
+flowchart TB
+    J["runs/&lt;run&gt;/events.jsonl<br/>prompts, session logs"] --> R["dopflow.run_read<br/>(through dopflow.plugin)"]
+    H["harness adapter<br/>LogReader"] --> R
+    R --> M["dop_yard.model<br/>wave_payload, attempt_payload, workflow_payload"]
+    W["workflow.yaml<br/>prompts, policy.yaml"] --> R
+    M --> S["dop_yard.server<br/>127.0.0.1, GET only"]
+    S --> P["static/index.html<br/>app.js, app.css"]
+    S --> V["static/workflow.html<br/>workflow.js, workflow.css"]
+```
+
+- `dopflow.run_read` reads a wave and its unit runs from their journals into read models: lanes, attempts, edges taken, the wave's workflow, prompts and session logs.
+- The harness adapter's log reader structures an agent session's log; without one for the attempt's harness, the raw lines go to the page.
+- `dopflow.run_read` also reads the policy's experiments (`read_experiments`), so the page can name every arm an experiment declares.
+- `dopflow.run_read` reads a workflow for review (`read_workflow`, `read_journaled_workflow`): its descriptions, modules and prompts, the outputs and their readers, `dop validate`'s findings at their steps, and the routing from the policy.
+- `dop_yard.model` turns the read models into the JSON the pages read: `wave_payload` keeps each attempt slim (no outputs, no command, the error cut to `400` characters), `attempt_payload` serves one attempt whole, `workflow_payload` one workflow.
+- `dop_yard.server` answers `GET` on the loopback and names runs and attempts by id, never by path ([HTTP](http.md)).
+- The live view draws the train graph, the timetable, the departure board and the drawer in the browser, without a build step and without a framework ([Reading the view](view.md)).
+- The workflow view draws the workflow as BPMN lanes, as a grid of outputs between steps and as a book of flows, from one answer of `/api/workflow` ([Reading the workflow view](workflow-view.md)).
+
+## Modules
+
+- `src/dop_yard/cli.py`: the Typer command `yard`, mounted as `dop yard` through the `dop.commands` entry point and installed as the script `dop-yard` ([CLI](cli.md)).
+- `src/dop_yard/server.py`: `make_server`, the request handler, the asset whitelist `ASSETS` and the loopback `Host` check.
+- `src/dop_yard/model.py`: `wave_payload`, `attempt_payload` and `workflow_payload`, with `ERROR_CHARS` (`400`) and `LOG_LINES` (`4000`, the raw log lines an attempt sends, from its end).
+- `src/dop_yard/static/`: `index.html`, `app.js` and `app.css` (the live view), `workflow.html`, `workflow.js` and `workflow.css` (the workflow view), and the self-hosted fonts with their licence.
+
+## Polling
+
+The page asks `/api/wave` every `2` s while the wave runs and every `10` s once it has ended or no wave exists.
+A rebuild keeps the focused control, the open log entries and the scroll of the drawer, waits while text is selected, and replaces nothing whose HTML has not changed.
+The drawer asks `/api/attempt` for the chosen attempt when it opens and again on each poll while that attempt runs.
+The workflow view asks `/api/workflow` once, when it loads; a reload reads the workflow, its prompts and the policy again.
+
+## Boundary to dopflow
+
+`dop-yard` imports only `dopflow.plugin`: `read_wave`, `read_run`, `read_attempt_prompt`, `read_attempt_log`, `read_experiments`, `read_workflow`, `read_journaled_workflow`, `resolve_runs_dir` and their models.
+A fact the page needs that the read models lack goes into `dopflow.run_read` first ([ADR-0001](../adr/0001-architecture.md), Y1).

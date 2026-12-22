@@ -1,0 +1,177 @@
+version: 1
+name: atlas-build
+description: Builds the board tasks of the atlas map service in a lane per unit, reviews the wave as a whole, files what the review finds as new tasks, and lands every lane on main.
+entry: wave
+tasks:
+  provider: yaml
+  blocked_label: parked
+  transitions:
+    landed: {to: done, labels: {remove: [build]}}
+    parked: {to: todo, labels: {add: [parked]}, comment: "Ask ({{transition.kind}}): {{transition.reason}}"}
+    failure: {to: todo, labels: {add: [parked]}, comment: "Run {{run.id}} failed: {{transition.reason}}"}
+  comments:
+    - {node: review, template: "{{review.verdict}}"}
+intake:
+  labels: [build]
+units:
+  by: label
+  label_prefix: "unit:"
+scheduler:
+  land: land
+modules:
+  plan:
+    type: agent
+    description: Reads the task and the code it touches and writes a plan of small steps with the tests that prove each.
+    prompt: prompts/plan.md
+    access: read-only
+    requires: "llm(plan:{{task.tier}})"
+    outputs: [plan.steps, {name: plan.risk, enum: [low, high]}, {name: experiment.plan, optional: true}]
+  plan-review:
+    type: agent
+    description: Checks the plan against the task's acceptance criteria before any code is written.
+    prompt: prompts/plan-review.md
+    access: read-only
+    requires: "llm(review:{{task.tier}})"
+    outputs: [plan-review.findings]
+  implement:
+    type: agent
+    description: Changes the code until the plan's steps are done and their tests pass.
+    prompt: prompts/implement.md
+    resume_prompt: prompts/implement-again.md
+    requires: "llm(task:{{task.tier}})"
+    outputs: [implement.summary, {name: tokens.used, record: true}]
+  gate:
+    type: exec
+    description: Runs the linters and the test suite in the lane.
+    cmd: make check
+    outputs: [gate.findings]
+  review:
+    type: agent
+    description: Reviews the lane's diff for defects, missing tests and drift from the plan.
+    prompt: prompts/review.md
+    access: read-only
+    requires: "llm(review:{{task.tier}})"
+    outputs: [review.findings, review.verdict]
+  commit:
+    type: exec
+    description: Commits the lane with the task id and run id as a trailer.
+    cmd: "git commit -am '{{task.id}}' --trailer 'Dopflow: {{task.id}} | {{run.id}}'"
+  rebase:
+    type: exec
+    cmd: git rebase {{base.ref}}
+  land-gate:
+    type: exec
+    description: Runs the full gate on the rebased lane before it may land.
+    cmd: make check-all
+  merge:
+    type: exec
+    description: Fast-forwards main to the lane.
+    cmd: git -C {{base.dir}} merge --ff-only {{lane.branch}}
+    access: base-write
+    lock: main
+  resolve-conflicts:
+    type: agent
+    description: Resolves the conflicts a rebase left, keeping both sides' intent.
+    prompt: prompts/resolve.md
+    requires: "llm(task:high)"
+    outputs: [resolve.findings]
+  repair:
+    type: agent
+    description: Repairs what the land gate found on the rebased lane.
+    prompt: prompts/repair.md
+    requires: "llm(task:high)"
+  wave-review:
+    type: agent
+    description: Reads every lane that landed in this wave together and looks for what no single lane review could see.
+    prompt: prompts/wave-review.md
+    access: read-only
+    requires: "llm(review:high)"
+    outputs: [wave-review.findings, wave-review.summary]
+  triage:
+    type: agent
+    description: Turns the wave review's findings into task drafts, one per fix.
+    prompt: prompts/triage.md
+    access: read-only
+    requires: "llm(plan:high)"
+    outputs: [fix.drafts]
+  verify:
+    type: exec
+    description: Runs the full suite on main after the lanes landed.
+    cmd: make check-all
+    access: base-write
+flows:
+  wave:
+    description: The wave itself, once per dop run. It builds the admitted tasks, reviews what landed, files fixes and builds those.
+    steps:
+      - id: build-lanes
+        type: pool
+        items: wave.units
+        run: unit
+        concurrency: 4
+        land_per: task
+        description: One lane per unit of admitted tasks, four at a time.
+      - use: verify
+        id: verify-after-lanes
+      - use: wave-review
+        when: build-lanes.landed
+      - use: triage
+        when: wave-review.findings
+      - id: file-fixes
+        type: file-tasks
+        from: fix.drafts
+        into: fix.created
+        labels: [wave-fix, "from-{{wave.id}}"]
+        description: Files each fix draft as a board task.
+      - id: fix-lanes
+        type: pool
+        items: fix.created
+        run: unit
+        concurrency: 2
+        when: fix.created
+      - use: verify
+        id: final-verify
+  unit:
+    description: One task of a unit, in the unit's lane, from a reviewed plan to a reviewed commit.
+    steps:
+      - use: plan
+      - use: plan-review
+        description: Sends the plan back while the review finds a blocking issue.
+        on_findings: {goto: plan, max: 2, min_severity: medium}
+      - use: implement
+      - use: gate
+        on_fail: {goto: implement, session: resume, max: 3}
+      - use: review
+        when: "plan.risk == 'high'"
+        on_findings: {goto: implement, session: resume, max: 3, stop_on_stagnation: true, exhausted: pass, fail_severity: high}
+      - use: commit
+  land:
+    description: Lands one lane on main, under the main lock.
+    steps:
+      - use: rebase
+        on_fail: {call: resolve, max: 2, park: true}
+      - use: land-gate
+        on_fail: {call: repair, max: 1, park: true}
+      - use: merge
+  resolve:
+    description: Resolves a failed rebase and checks the result.
+    steps:
+      - use: resolve-conflicts
+      - use: land-gate
+        on_findings: {goto: resolve-conflicts, max: 2}
+  repair:
+    - use: repair
+    - use: land-gate
+  careful-unit:
+    description: The unit flow of the careful arm, with a second review before the commit.
+    steps:
+      - use: plan
+      - use: implement
+      - use: gate
+        on_fail: {goto: implement, max: 3}
+      - use: review
+        on_findings: {goto: implement, max: 4}
+      - use: review
+        id: second-review
+        description: Reads the diff once more when the first review left {{review.verdict}} in doubt.
+        when: "review.verdict == 'doubt' or tests.flaky"
+      - use: commit

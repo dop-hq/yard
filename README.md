@@ -1,0 +1,52 @@
+# dop-yard
+
+**A live, read-only web view of a wave, and a view of a workflow for review,** for `dop flow`, the orchestrator of the Deterministic Orchestration Platform (`dop`).
+
+> Every lane over time; every attempt opened.
+
+<!-- --8<-- [start:intro] -->
+`dop-yard` shows a running or finished wave the way a station shows its trains:
+
+1. **Train graph:** every lane of the wave is one line through the workflow's steps over time, with a now line while the wave runs, a mark where a loop sends a lane back, and the lane's name at the end of its line.
+2. **Timetable:** the steps down the left side, flow by flow; each step's rules (`when`, `on_fail`, `on_findings`) are letters beside its name and spelled out in its tooltip.
+3. **Departure board:** one row per lane with its step, state, last loop, time, cost and runner, sortable by each column.
+4. **Experiments:** when lanes sit in arms of an experiment, a strip over the board counts each arm's lanes, landings, median time and cost, and pressing an arm dims the lanes of the others.
+5. **Drawer:** following a lane turns the board into that lane's drawer: its attempts on the left, and for the chosen attempt its input (the prompt as sent, or the command), output (findings, declared outputs, exit code) and session (the log as the runner's adapter reads it).
+6. **Workflow view:** a workflow file, or the workflow a wave journaled, for review: its flows as BPMN lanes (Ablauf), the outputs between its steps (Fahrplan) and the workflow as a book of flows (Kursbuch), with each step's description, rules, prompt, routing and `dop validate` findings in a panel.
+
+It reads the runs directory through `dopflow.plugin` only, binds `127.0.0.1`, loads nothing from outside, and writes nothing: every action stays a `dop` command the page shows for copying.
+<!-- --8<-- [end:intro] -->
+
+<!-- --8<-- [start:quickstart] -->
+## Installation
+
+`dop-yard` needs `dopflow` and, for structured session logs, the harness adapters the runs used (`dopflow-claude`, `dopflow-agy`).
+In this repository, with a dopflow checkout next to it, `uv sync` installs all three as editable path dependencies:
+
+```bash
+uv sync --group docs                      # editable install plus docs build tools
+uv tool install --editable . --with-editable ../dopflow --with-editable ../dopflow/packages/dopflow-claude --with-editable ../dopflow/packages/dopflow-agy
+```
+
+## Quickstart
+
+```bash
+dop-yard                                  # the running wave, else the latest one, on http://127.0.0.1:8765/
+dop yard 20261215-2056-d899 --open        # a given wave, mounted into dop through dop.commands
+dop yard --runs-dir ../other/.dopflow/runs --port 0
+dop yard --workflow workflow.yaml          # the workflow view of a workflow file, on /workflow
+```
+<!-- --8<-- [end:quickstart] -->
+
+## Reference
+
+- [Architecture](docs/reference/architecture.md): the read path from the journals to the page, and the modules.
+- [Reading the view](docs/reference/view.md): train graph, timetable, departure board, drawer, states, keys and the shareable URL.
+- [Reading the workflow view](docs/reference/workflow-view.md): the Ablauf, Fahrplan and Kursbuch views and the panel.
+- [How the workflow view draws a workflow](docs/reference/workflow-drawing.md): which key of the workflow makes each lane, box, mark and fork.
+- [CLI](docs/reference/cli.md): `dop-yard` / `dop yard`, its argument and options.
+- [HTTP](docs/reference/http.md): the routes the page reads, their JSON, and what the server refuses.
+
+## Architecture
+
+- [ADR-0001: Architecture & premises](docs/adr/0001-architecture.md): premises Y1–Y5 and the placement test every design change is checked against.

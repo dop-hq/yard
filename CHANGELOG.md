@@ -1,0 +1,17 @@
+# Changelog
+
+Release notes for `dop-yard` are generated from commit messages (see [CONTRIBUTING.md](CONTRIBUTING.md#commit-form) for the commit format and [AGENTS.md](AGENTS.md) for the present-tense rule).
+
+During `0.x`, minor versions may change the command's options or the JSON of the HTTP endpoints; every such change is noted here.
+
+## Unreleased
+
+### Added
+
+- `dop yard` (also `dop-yard`): a read-only web view of a wave on 127.0.0.1. The train graph draws every lane over time against the workflow's steps, the timetable spells out each step's rules in its tooltip, the departure board lists one row per lane, and following a lane opens its drawer with each attempt's input (the prompt as sent), output (findings and outputs) and session (the harness's log reader, else the raw log).
+- The server answers only requests whose `Host` names the loopback.
+- Experiments: when lanes sit in arms of a policy experiment or of an `experiment.<name>` output, a strip over the departure board shows each arm's lanes, landings, median time and cost against the policy's `min_samples_per_arm`, with `dop compare <experiment>` to copy; pressing an arm dims the other arms' lanes in the graph and on the board. The board gains an `Arm` column and the drawer the attempt's and lane's arms. `--policy` now also names the policy whose experiments the page reads.
+- The workflow view: `dop yard --workflow <path>` shows a workflow file at `/workflow`, and the live view's `Workflow` link shows the workflow a wave journaled, with a notice when its file has changed since. Three views on one selection: Ablauf draws each flow as a BPMN lane with its conditions, loops, calls and ends; Fahrplan marks which step writes and reads each output and the outputs nobody reads; Kursbuch reads the workflow as a book of flows with their rules spelled out. The panel shows a step's description, rules, reads and writes, `dop validate` findings, folded prompt and routing from the policy, and for a pool how it runs its tasks: a lane per unit, its flow once per task. The board part names the task provider, the intake, how tasks form units and what the workflow writes to the board on each run event. Ablauf draws the board as a data store with dotted arrows to the steps that read the task and from the steps that write to the board, and each end of a task's flow says what the board gets; when several tasks form a unit, a frame marks the flow a pool runs as running once per task of the unit, one task after the other; Fahrplan gives the names the provider fills columns of their own. `GET /api/workflow[?run=<id>]` serves it; it needs dopflow's plugin contract 3.10.
+- Ablauf draws a `type: switch` step as a split gateway with `by` over it, one way per case flow labelled with its values and opening that flow's lane, meeting at a join gateway before the next step. It reads `by`, `cases` and `default` from `StepRead` in dopflow's plugin contract 3.11 and drops the fork inference from `runs_for`.
+- The workflow view's panel folds into a strip at the right edge with `Hide` and opens again from the strip, which names the choice; the browser keeps the fold.
+- A docs site (`zensical.toml`, `docs/`) with the architecture, the view, the CLI, the HTTP endpoints and ADR-0001.

@@ -1,0 +1,13 @@
+# dop-yard
+
+- **Premises:** before designing or changing the view, the server, the CLI or what the page reads, check the change against Y1–Y5 and the placement test in [ADR-0001](docs/adr/0001-architecture.md); a change that amends a premise adds a new ADR under `docs/adr/`.
+- **Terms:** use the canonical terms in [CONTEXT.md](CONTEXT.md) (`wave`, `unit run`, `attempt`, `lane`, `train graph`, `timetable`, `departure board`, `drawer`, `follow`, `peek`, `range`, `workflow view`, `Ablauf`, `Fahrplan`, `Kursbuch`, `rule letter`), one term per concept.
+- **Boundary:** dop-yard reads dopflow runs only through `dopflow.plugin` (`read_wave`, `read_run`, `read_attempt_prompt`, `read_attempt_log`, `read_experiments`, `read_workflow`, `read_journaled_workflow` and their models). It imports no other dopflow module and parses no journal itself; a field the page needs that the read models lack is added to `dopflow.run_read` in dopflow first.
+- **Read-only:** the server binds 127.0.0.1, answers only a loopback `Host`, names runs and attempts by id, never by path, reads only the workflow file the command names, serves only the assets in `ASSETS`, and writes nothing. Every action stays a `dop` command that the page shows for copying.
+- **No network:** the page loads nothing from outside the server: no CDN, no web fonts from elsewhere, no analytics. Fonts are self-hosted under `static/fonts/` with their licence.
+- **Frontend:** `static/index.html`, `app.css` and `app.js` (the live view) and `static/workflow.html`, `workflow.css` and `workflow.js` (the workflow view) are vanilla, without a build step. Every dynamic text goes through `esc()` before it reaches `innerHTML`.
+- **Design:** the visual world and its tokens are in [DESIGN.md](DESIGN.md); the direction contracts of the live view and the workflow view are in `.impeccable/surfaces/`. Check a visual change at 1440x900 and 390x844 against a real wave and a real workflow.
+- **Language:** code comments, docstrings, docs, ADRs and commit messages are in English.
+- **Present tense:** describe `dop-yard` as it behaves now, named by what it does; record history, rationale, and migration notes in commit bodies, ADRs, and `CHANGELOG.md`.
+- **Docs:** when changing the view, the CLI, the HTTP endpoints or a premise, follow [docs/contributing/documentation.md](docs/contributing/documentation.md) in the same commit.
+- **Checks and commits:** run `uv run pytest -q && uv run ruff check src tests && uv run ruff format --check src tests && uv run mypy && uv run --group docs zensical build --strict` and format commits per [CONTRIBUTING.md](CONTRIBUTING.md). dopflow is an editable path dependency (`../dopflow`).

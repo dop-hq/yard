@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workflow · dop yard</title>
+  <link rel="preload" href="/static/fonts/barlow-semi-condensed-500-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/workflow.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%2314215a%22/%3E%3Cpath d=%22M3 12 L6 5 L9 9 L13 4%22 stroke=%22%23ffd23f%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="bar" id="bar">
+    <span class="brand">dop yard</span>
+    <span class="bar-wf" id="bar-workflow">Workflow</span>
+    <span class="bar-source" id="bar-source"></span>
+    <dl class="bar-stats" id="bar-stats"></dl>
+  </header>
+  <nav class="tabs" aria-label="Views">
+    <div class="tablist" role="tablist">
+      <button type="button" role="tab" id="tab-ablauf" data-view="ablauf" aria-controls="view-ablauf" aria-selected="true">Ablauf</button>
+      <button type="button" role="tab" id="tab-fahrplan" data-view="fahrplan" aria-controls="view-fahrplan" aria-selected="false">Fahrplan</button>
+      <button type="button" role="tab" id="tab-kursbuch" data-view="kursbuch" aria-controls="view-kursbuch" aria-selected="false">Kursbuch</button>
+    </div>
+    <p class="tabs-lead" id="lead"></p>
+  </nav>
+  <div class="notices" id="notices" role="status"></div>
+  <main class="desk" id="desk">
+    <div class="views">
+      <section class="view" id="view-ablauf" role="tabpanel" aria-labelledby="tab-ablauf"><p class="loading">Reading the workflow…</p></section>
+      <section class="view" id="view-fahrplan" role="tabpanel" aria-labelledby="tab-fahrplan" hidden></section>
+      <section class="view" id="view-kursbuch" role="tabpanel" aria-labelledby="tab-kursbuch" hidden></section>
+    </div>
+    <aside class="side" id="side" aria-label="Detail">
+      <button type="button" class="side-toggle" id="side-toggle" aria-controls="panel" aria-expanded="true" title="Hide the detail panel">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3 L9 7 L5 11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span id="side-label">Hide</span>
+      </button>
+      <div class="panel" id="panel" aria-live="polite"></div>
+    </aside>
+  </main>
+  <script src="/static/workflow.js"></script>
+</body>
+</html>

@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T16:37:05.217440+00:00",
+  "title": "Design System: dop yard",
+  "extensions": {
+    "colorMeta": {
+      "board": {
+        "role": "primary",
+        "displayName": "Departure Board Blue",
+        "canonical": "#14215a",
+        "tonalRamp": [
+          "#050a1b",
+          "#192341",
+          "#313f6a",
+          "#4b5e97",
+          "#6b80bb",
+          "#91a4d6",
+          "#b9c8f0",
+          "#e3eeff"
+        ]
+      },
+      "board-raised": {
+        "role": "primary",
+        "displayName": "Board Raised",
+        "canonical": "#1b2a6c",
+        "tonalRamp": [
+          "#05091d",
+          "#182244",
+          "#2f3f6f",
+          "#495d9d",
+          "#687fc2",
+          "#8fa3db",
+          "#b8c8f4",
+          "#e2eeff"
+        ]
+      },
+      "board-high": {
+        "role": "primary",
+        "displayName": "Board High",
+        "canonical": "#24357f",
+        "tonalRamp": [
+          "#05091f",
+          "#172247",
+          "#2e3e73",
+          "#475ca2",
+          "#667ec8",
+          "#8da3e0",
+          "#b6c8f8",
+          "#e1eeff"
+        ]
+      },
+      "board-line": {
+        "role": "primary",
+        "displayName": "Board Divider",
+        "canonical": "#2e4090",
+        "tonalRamp": [
+          "#040820",
+          "#172149",
+          "#2e3d76",
+          "#475ba6",
+          "#667dcb",
+          "#8da2e3",
+          "#b6c8fb",
+          "#e1eeff"
+        ]
+      },
+      "board-ink": {
+        "role": "neutral",
+        "displayName": "Board Ink",
+        "canonical": "#eef1fb",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#242529",
+          "#404248",
+          "#5f6169",
+          "#80828a",
+          "#a3a5ac",
+          "#c7c9ce",
+          "#edeef2"
+        ]
+      },
+      "board-dim": {
+        "role": "neutral",
+        "displayName": "Board Dim",
+        "canonical": "#b3bde3",
+        "tonalRamp": [
+          "#080a14",
+          "#202434",
+          "#3b4158",
+          "#58607e",
+          "#7881a1",
+          "#9da4bf",
+          "#c2c8de",
+          "#eaeefd"
+        ]
+      },
+      "signal-yellow": {
+        "role": "secondary",
+        "displayName": "Signal Yellow",
+        "canonical": "#ffd23f",
+        "tonalRamp": [
+          "#150800",
+          "#352100",
+          "#593d00",
+          "#805b00",
+          "#a37d00",
+          "#c1a243",
+          "#dfc784",
+          "#feeec0"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Timetable Sheet",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "sheet-alt": {
+        "role": "neutral",
+        "displayName": "Alternate Row",
+        "canonical": "#f4f6fb",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#414245",
+          "#606165",
+          "#818286",
+          "#a4a5a8",
+          "#c8c9cc",
+          "#eeeef0"
+        ]
+      },
+      "sheet-band": {
+        "role": "neutral",
+        "displayName": "Flow Band",
+        "canonical": "#e8ecf6",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232529",
+          "#404248",
+          "#5e6169",
+          "#7f828a",
+          "#a2a5ac",
+          "#c7c9ce",
+          "#edeef2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#121620",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#22252b",
+          "#3e424b",
+          "#5c616d",
+          "#7d828e",
+          "#a1a5af",
+          "#c6c9d1",
+          "#eceef4"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Dim Ink",
+        "canonical": "#4a5366",
+        "tonalRamp": [
+          "#090b11",
+          "#21252e",
+          "#3c424f",
+          "#596173",
+          "#798295",
+          "#9ea5b5",
+          "#c3c9d6",
+          "#eaeff7"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "#d6dcea",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#23252b",
+          "#3e424a",
+          "#5c616c",
+          "#7d828e",
+          "#a1a5af",
+          "#c6c9d1",
+          "#eceef4"
+        ]
+      },
+      "hot-row": {
+        "role": "neutral",
+        "displayName": "Occupied Row",
+        "canonical": "#fff8db",
+        "tonalRamp": [
+          "#0d0b05",
+          "#282519",
+          "#464231",
+          "#67614b",
+          "#88836b",
+          "#aaa592",
+          "#cdc9ba",
+          "#f1efe4"
+        ]
+      },
+      "state-ok": {
+        "role": "state",
+        "displayName": "Landed Green",
+        "canonical": "#1d8049",
+        "tonalRamp": [
+          "#001003",
+          "#002e14",
+          "#0a4f2a",
+          "#1c7342",
+          "#449662",
+          "#77b68b",
+          "#a7d7b5",
+          "#d8f8e0"
+        ]
+      },
+      "state-wait": {
+        "role": "state",
+        "displayName": "Waiting Amber",
+        "canonical": "#a86a00",
+        "tonalRamp": [
+          "#170600",
+          "#3a1d00",
+          "#603700",
+          "#8a5300",
+          "#ae7529",
+          "#ca9b63",
+          "#e7c298",
+          "#ffeacd"
+        ]
+      },
+      "state-fail": {
+        "role": "state",
+        "displayName": "Failed Red",
+        "canonical": "#c42f27",
+        "tonalRamp": [
+          "#210000",
+          "#4c0303",
+          "#7b1511",
+          "#ad2821",
+          "#d55044",
+          "#ef8173",
+          "#ffafa3",
+          "#ffddd4"
+        ]
+      },
+      "state-ok-on-board": {
+        "role": "state",
+        "displayName": "Landed Green on Board",
+        "canonical": "#7fe0a6",
+        "tonalRamp": [
+          "#001104",
+          "#002e16",
+          "#01502d",
+          "#117445",
+          "#3f9665",
+          "#74b68d",
+          "#a5d7b7",
+          "#d6f9e2"
+        ]
+      },
+      "state-wait-on-board": {
+        "role": "state",
+        "displayName": "Waiting Amber on Board",
+        "canonical": "#ffc75a",
+        "tonalRamp": [
+          "#160800",
+          "#371f00",
+          "#5d3a00",
+          "#855700",
+          "#a87900",
+          "#c59e56",
+          "#e3c58f",
+          "#ffecc7"
+        ]
+      },
+      "state-fail-on-board": {
+        "role": "state",
+        "displayName": "Failed Red on Board",
+        "canonical": "#ff9a8c",
+        "tonalRamp": [
+          "#1b0302",
+          "#401511",
+          "#6a2c25",
+          "#97443b",
+          "#bc665b",
+          "#d88f85",
+          "#f3b9b0",
+          "#ffe4dd"
+        ]
+      },
+      "hairline-soft": {
+        "role": "neutral",
+        "displayName": "Soft Hairline",
+        "canonical": "#eef1f8",
+        "tonalRamp": [
+          "#1f2633",
+          "#3a4458",
+          "#5a6680",
+          "#7d89a3",
+          "#a3adc4",
+          "#c8d0e2",
+          "#dfe4f0",
+          "#eef1f8"
+        ]
+      },
+      "fail-tint": {
+        "role": "neutral",
+        "displayName": "Error Tint",
+        "canonical": "#fdf1f0",
+        "tonalRamp": [
+          "#3d0f0c",
+          "#6e1c17",
+          "#a32a23",
+          "#c42f27",
+          "#e0837c",
+          "#f0c4c0",
+          "#f8dedb",
+          "#fdf1f0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Open attempt's step name in the drawer; empty-state heading."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Brand, workflow and top-bar figures (17-20px)."
+      },
+      "board-row": {
+        "displayName": "Board Row",
+        "purpose": "Departure board cells."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Step names, timetable, drawer facts; tabular figures everywhere."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Column heads, axis ticks, meta and sub-lines."
+      },
+      "lane-tag": {
+        "displayName": "Lane Tag",
+        "purpose": "Lane ids at line ends on the graph, haloed in sheet white."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Prompts, dop commands, attempt references and logs only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "tooltip",
+        "value": "0 6px 18px rgba(20, 33, 90, 0.28)",
+        "purpose": "The one shadow: the board-blue tooltip over the sheet."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid #ffd23f; outline-offset: 2px; box-shadow: 0 0 0 4px #14215a",
+        "purpose": "Focus on every control."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All state transitions: lane fade 160ms, row hover 120ms, log disclosure 150ms."
+      },
+      {
+        "name": "beat",
+        "value": "1.6s infinite",
+        "purpose": "Live dot and the running attempt's head; stops under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "900px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Segmented Control",
+      "kind": "button",
+      "refersTo": "segmented-button",
+      "description": "Time range switch above the graph; the pressed button is board blue with yellow text.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">Whole wave</button><button>Last hour</button><button>Last 15 min</button></div>",
+      "css": ".ds-seg{display:inline-flex;border:1px solid var(--rule,#d6dcea);border-radius:6px;overflow:hidden;font-family: 'Barlow Semi Condensed', Bahnschrift, 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums;} .ds-seg button{font:inherit;font-size:15px;border:0;background:#fff;padding:5px 12px;cursor:pointer;font-weight:500;color:#4a5366} .ds-seg button+button{border-left:1px solid #d6dcea} .ds-seg button:hover{background:#f4f6fb;color:#121620} .ds-seg button[aria-pressed=true]{background:#14215a;color:#ffd23f} .ds-seg button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 4px #14215a}"
+    },
+    {
+      "name": "Departure Board Row",
+      "kind": "custom",
+      "refersTo": "board-row",
+      "description": "One lane on the departure board: lane, destination step in yellow, state word in its on-board state colour, measured cost with the dimmed estimate below.",
+      "html": "<table class=\"ds-board\"><tbody><tr tabindex=\"0\"><td class=\"u\">TASK-1106<small>TASK-1106.01</small></td><td class=\"at\">merge <small>land</small></td><td class=\"st\">landed</td><td class=\"num\">$14.00<small>≈$14.73 est.</small></td></tr><tr tabindex=\"0\"><td class=\"u\">TASK-1794</td><td class=\"at\">land-gate <small>resolve</small></td><td class=\"st bad\">failed</td><td class=\"num\">$38.35<small>≈$0.12 est.</small></td></tr></tbody></table>",
+      "css": ".ds-board{border-collapse:collapse;width:100%;background:#14215a;color:#eef1fb;font-family: 'Barlow Semi Condensed', Bahnschrift, 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums;} .ds-board td{padding:8px 12px;border-top:1px solid #2e4090;font-size:16px} .ds-board tr{cursor:pointer;transition:background-color 120ms cubic-bezier(0.16,1,0.3,1)} .ds-board tr:hover{background:#1b2a6c} .ds-board tr:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #ffd23f} .ds-board .u{font-weight:600} .ds-board small{display:block;font-weight:400;font-size:13px;color:#b3bde3} .ds-board .at{color:#ffd23f;font-weight:500} .ds-board .at small{display:inline;color:#b3bde3} .ds-board .st{font-weight:600;color:#7fe0a6} .ds-board .st.bad{color:#ff9a8c} .ds-board .num{text-align:right}"
+    },
+    {
+      "name": "Timetable Step Row",
+      "kind": "custom",
+      "description": "A step in the timetable column with footnote letters for its rules (spelled out in the step's tooltip) and the occupancy chip while lanes sit on it.",
+      "html": "<div class=\"ds-tt\"><div class=\"ds-step hot\"><span class=\"n\">land-gate<span class=\"fn\" aria-hidden=\"true\">ab</span></span><span class=\"occ\">2</span></div><div class=\"ds-step\"><span class=\"n\">resolve-review<span class=\"fn\" aria-hidden=\"true\">a</span></span></div></div>",
+      "css": ".ds-tt{width:272px;background:#fff;border-right:1px solid #d6dcea;font-family: 'Barlow Semi Condensed', Bahnschrift, 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums;} .ds-step{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 10px 0 20px;border-top:1px solid #e8ecf6;font-size:15px;font-weight:500;color:#121620} .ds-step.hot{background:#fff8db} .ds-step .fn{font-size:12px;font-weight:600;color:#14215a;vertical-align:super;margin-left:2px;border-bottom:1px dotted #14215a;cursor:help} .ds-step .fn:focus-visible{outline:2px solid #ffd23f;outline-offset:2px} .ds-step .occ{min-width:22px;padding:1px 6px;text-align:center;border-radius:3px;background:#14215a;color:#ffd23f;font-weight:600;font-size:14px}"
+    },
+    {
+      "name": "Train Graph Lanes",
+      "kind": "custom",
+      "description": "Lane lines on the sheet: finished, running, waiting, failed end with tag, loop round with arrowhead, landed lane receding.",
+      "html": "<svg class=\"ds-graph\" viewBox=\"0 0 360 120\" width=\"360\" height=\"120\"><defs><marker id=\"ds-arr\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 0 L8 4 L0 8Z\" fill=\"#14215a\"/></marker></defs><rect width=\"360\" height=\"30\" fill=\"#f4f6fb\"/><rect y=\"60\" width=\"360\" height=\"30\" fill=\"#f4f6fb\"/><g opacity=\".45\"><line x1=\"10\" y1=\"15\" x2=\"60\" y2=\"15\" class=\"done\"/><line x1=\"60\" y1=\"15\" x2=\"70\" y2=\"45\" class=\"lk\"/><line x1=\"70\" y1=\"45\" x2=\"120\" y2=\"45\" class=\"done\"/><rect x=\"120\" y=\"41.5\" width=\"7\" height=\"7\" fill=\"#1d8049\"/></g><text x=\"131\" y=\"41\" class=\"tag\">TASK-1106</text><line x1=\"20\" y1=\"45\" x2=\"80\" y2=\"45\" class=\"done\"/><path d=\"M80 45 L90 15\" class=\"loop\"/><line x1=\"90\" y1=\"15\" x2=\"150\" y2=\"15\" class=\"run\"/><circle cx=\"150\" cy=\"15\" r=\"3.5\" fill=\"#14215a\"/><line x1=\"160\" y1=\"75\" x2=\"210\" y2=\"75\" class=\"wait\"/><line x1=\"210\" y1=\"75\" x2=\"250\" y2=\"105\" class=\"lk\"/><line x1=\"250\" y1=\"105\" x2=\"290\" y2=\"105\" class=\"fail\"/><rect x=\"290\" y=\"100\" width=\"10\" height=\"10\" fill=\"#c42f27\"/><text x=\"304\" y=\"101\" class=\"tag bad\">TASK-1794 failed</text></svg>",
+      "css": ".ds-graph{background:#fff;font-family:'Barlow Semi Condensed',sans-serif} .ds-graph .done{stroke:#121620;stroke-width:3;opacity:.55} .ds-graph .run{stroke:#14215a;stroke-width:3.5} .ds-graph .wait{stroke:#a86a00;stroke-width:3;stroke-dasharray:5 4} .ds-graph .fail{stroke:#c42f27;stroke-width:3} .ds-graph .lk{stroke:#121620;stroke-width:1;opacity:.28} .ds-graph .loop{stroke:#14215a;stroke-width:1.8;opacity:.75;fill:none;marker-end:url(#ds-arr)} .ds-graph .tag{font-size:11.5px;font-weight:500;fill:#4a5366;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round} .ds-graph .tag.bad{fill:#c42f27;font-weight:600}"
+    },
+    {
+      "name": "Command Chip",
+      "kind": "chip",
+      "refersTo": "command-chip",
+      "description": "A copyable dop command in the drawer head; mono text, Barlow copy button that turns yellow on hover.",
+      "html": "<div class=\"ds-cmdbar\"><span class=\"ds-cmd\"><span>dop resume 20261215-2056-d899</span><button>Copy</button></span></div>",
+      "css": ".ds-cmdbar{background:#14215a;padding:8px} .ds-cmd{display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;border-radius:6px;background:#1b2a6c;border:1px solid #2e4090;font-family:ui-monospace,'Cascadia Mono',Menlo,Consolas,monospace;font-size:12.5px;color:#eef1fb} .ds-cmd button{border:0;background:#24357f;color:#eef1fb;border-radius:4px;padding:2px 8px;cursor:pointer;font-family:'Barlow Semi Condensed',sans-serif;font-size:13px} .ds-cmd button:hover{background:#ffd23f;color:#14215a} .ds-cmd button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}"
+    },
+    {
+      "name": "Attempt List",
+      "kind": "nav",
+      "refersTo": "attempt-current",
+      "description": "Attempts of the followed lane in the drawer; a state dot per attempt, the current one filled board blue.",
+      "html": "<div class=\"ds-atts\"><button class=\"ds-att\"><i style=\"background:#1d8049\"></i><span>implement #1</span><small>12m 04s</small></button><button class=\"ds-att\" aria-current=\"true\"><i style=\"background:#ffd23f\"></i><span>review #2</span><small>running</small></button><button class=\"ds-att\"><i style=\"background:#c42f27\"></i><span>checks #1</span><small>2m 10s</small></button></div>",
+      "css": ".ds-atts{width:300px;background:#f4f6fb;font-family: 'Barlow Semi Condensed', Bahnschrift, 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums;} .ds-att{display:grid;grid-template-columns:12px 1fr auto;column-gap:8px;align-items:center;width:100%;padding:6px 14px;border:0;background:none;text-align:left;cursor:pointer;font:inherit;font-size:15px;color:#121620} .ds-att i{width:9px;height:9px;border-radius:50%} .ds-att span{font-weight:500} .ds-att small{font-size:13px} .ds-att:hover{background:#e8ecf6} .ds-att[aria-current=true]{background:#14215a;color:#eef1fb} .ds-att:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}"
+    },
+    {
+      "name": "Drawer Tabs",
+      "kind": "nav",
+      "description": "Input / Output / Session tabs of the open attempt; the selected tab is board blue with a 3px underline.",
+      "html": "<div class=\"ds-tabs\"><button>Input</button><button aria-selected=\"true\">Output</button><button>Session</button></div>",
+      "css": ".ds-tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid #d6dcea;background:#fff;font-family: 'Barlow Semi Condensed', Bahnschrift, 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums;} .ds-tabs button{font:inherit;font-size:15px;border:0;background:none;padding:8px 12px 7px;cursor:pointer;font-weight:500;color:#4a5366;border-bottom:3px solid transparent} .ds-tabs button:hover{color:#121620} .ds-tabs button[aria-selected=true]{color:#14215a;border-bottom-color:#14215a;font-weight:600} .ds-tabs button:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}"
+    },
+    {
+      "name": "View Tabs",
+      "kind": "nav",
+      "refersTo": "view-tab",
+      "description": "Ablauf, Fahrplan and Kursbuch as folder tabs on the sheet-alt row; the selected tab opens into the sheet.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-selected=\"true\">Ablauf</button><button class=\"ds-tab\">Fahrplan</button><button class=\"ds-tab\">Kursbuch</button><span class=\"ds-tabs-lead\">Builds each board task in a lane of its own.</span></div>",
+      "css": ".ds-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 0 20px; min-height: 46px; background: #f4f6fb; border-bottom: 1px solid #d6dcea; font-family: 'Barlow Semi Condensed', 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif; } .ds-tab { font: inherit; font-size: 16px; font-weight: 500; color: #4a5366; background: none; padding: 9px 18px 8px; border: 1px solid transparent; border-bottom: 0; border-radius: 4px 4px 0 0; cursor: pointer; transition: color 160ms cubic-bezier(0.16,1,0.3,1), background-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-tab:hover { color: #14215a; background: #e8ecf6; } .ds-tab[aria-selected=\"true\"] { background: #fff; color: #14215a; font-weight: 600; border-color: #d6dcea; margin-bottom: -1px; padding-bottom: 9px; } .ds-tab:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; box-shadow: 0 0 0 4px #14215a; } .ds-tabs-lead { margin: 0 0 12px auto; font-size: 13px; color: #4a5366; }"
+    },
+    {
+      "name": "BPMN Task",
+      "kind": "custom",
+      "refersTo": "bpmn-task",
+      "description": "An Ablauf step: board-stroked box with id and kind, a pool's bars, a lock's padlock, a hollow ring for a warning; a when diamond and rule letter before it.",
+      "html": "<svg class=\"ds-bp\" width=\"230\" height=\"76\" viewBox=\"0 0 230 76\"><path class=\"ds-flow\" d=\"M0 38H64\"/><polygon class=\"ds-cond\" points=\"50,38 57,31 64,38 57,45\"/><text class=\"ds-ft\" x=\"53\" y=\"27\">a</text><path class=\"ds-flow\" d=\"M64 38H76\"/><g class=\"ds-task\" tabindex=\"0\"><rect class=\"ds-ring\" x=\"75\" y=\"6\" width=\"142\" height=\"64\" rx=\"8\"/><rect class=\"ds-box\" x=\"78\" y=\"9\" width=\"136\" height=\"58\" rx=\"6\"/><text class=\"ds-name\" x=\"146\" y=\"36\">build-lanes</text><text class=\"ds-kind\" x=\"146\" y=\"52\">pool · unit ×4</text><path class=\"ds-mi\" d=\"M90 53v8M95 53v8M100 53v8\"/><circle class=\"ds-warn\" cx=\"206\" cy=\"17\" r=\"4.5\"/></g></svg>",
+      "css": ".ds-bp text { font-family: 'Barlow Semi Condensed', 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif; fill: #121620; } .ds-flow { fill: none; stroke: #14215a; stroke-width: 1.4; } .ds-cond { fill: #fff; stroke: #14215a; stroke-width: 1.3; } .ds-ft { font-size: 11.5px; font-weight: 600; fill: #14215a !important; } .ds-box { fill: #fff; stroke: #14215a; stroke-width: 1.5; transition: fill 160ms cubic-bezier(0.16,1,0.3,1); } .ds-task { cursor: pointer; outline: none; } .ds-task:hover .ds-box { fill: #f4f6fb; } .ds-ring { fill: none; stroke: transparent; stroke-width: 3; } .ds-task:focus-visible .ds-box { stroke-width: 3; } .ds-task:focus-visible .ds-ring { stroke: #ffd23f; } .ds-task.ds-sel .ds-box { fill: #fff8db; stroke-width: 2.5; } .ds-name { font-size: 14px; font-weight: 600; text-anchor: middle; } .ds-kind { font-size: 11.5px; fill: #4a5366 !important; text-anchor: middle; } .ds-mi { stroke: #14215a; stroke-width: 1.6; } .ds-warn { fill: #fff; stroke: #14215a; stroke-width: 1.8; }"
+    },
+    {
+      "name": "Fahrplan Marks",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "The data timetable's key: writes, reads, reads in a condition, nobody reads it, all in board blue.",
+      "html": "<ul class=\"ds-key\"><li><span class=\"ds-mk ds-w\"></span>writes</li><li><span class=\"ds-mk ds-r\"></span>reads in a prompt, command or board text</li><li><span class=\"ds-mk ds-c\"></span>reads in a condition</li><li><span class=\"ds-mk ds-w ds-un\"></span>nobody reads it</li></ul>",
+      "css": ".ds-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-family: 'Barlow Semi Condensed', 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif; font-size: 13px; color: #4a5366; } .ds-key li { display: flex; align-items: center; gap: 10px; } .ds-mk { display: inline-block; width: 11px; height: 11px; flex: none; } .ds-w { border-radius: 50%; background: #14215a; } .ds-r { border-radius: 50%; border: 2px solid #14215a; } .ds-c { width: 9px; height: 9px; transform: rotate(45deg); border: 2px solid #14215a; } .ds-un { outline: 2px dashed #14215a; outline-offset: 2px; }"
+    },
+    {
+      "name": "Finding Tags",
+      "kind": "chip",
+      "refersTo": "warning-tag",
+      "description": "dop validate counts: an error on the error tint in red, a warning outlined in ink.",
+      "html": "<span class=\"ds-tag ds-error\">1 error</span> <span class=\"ds-tag ds-warning\">2 warnings</span>",
+      "css": ".ds-tag { display: inline-block; padding: 0 6px; border-radius: 3px; font-family: 'Barlow Semi Condensed', 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif; font-size: 12px; font-weight: 600; line-height: 18px; } .ds-error { background: #fdf1f0; color: #c42f27; } .ds-warning { background: #fff; color: #4a5366; box-shadow: 0 0 0 1px #d6dcea inset; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Station Timetable",
+    "overview": "A wave is read the way a dispatcher reads a railway: a white timetable sheet carries a Marey train graph (steps down the side, time across, one line per lane), and a deep board-blue departure board below lists every lane as a sortable row. Following a lane turns the board into that lane's drawer. The page is dense, quiet and legible at a glance; colour appears only where it carries state.\n\nA workflow is read in the same world before it runs: under the same board-blue bar, a tab row on the sheet switches between three views of one step selection, and the selected step's detail stands in a panel on the right. Ablauf draws each flow as a BPMN lane, Fahrplan sets steps down and outputs across like a timetable of what flows between steps, and Kursbuch reads the workflow as a course book, one chapter per flow, with a board-blue contents rail.\n\nLettering is DIN-like signage throughout, with tabular figures so times and costs line up in columns. Monospace is reserved for what the operator could paste or read verbatim: prompts, commands, attempt references and logs.",
+    "keyCharacteristics": [
+      "Two materials: a white timetable sheet for the graph, a board-blue shell for the top bar, the departure board and the drawer head.",
+      "Yellow is the signal: the followed lane, destinations, pressed controls, focus and selection.",
+      "State colours (green, amber, red) appear only on lines, end marks, state words, attempt dots and error findings.",
+      "In the workflow view the board is the bar and the Kursbuch rail; BPMN lanes, the Fahrplan grid and the chapters sit on the white sheet.",
+      "Flat; depth comes from the two materials and hairline rules, not shadows."
+    ],
+    "rules": [
+      {
+        "name": "The State-Only Colour Rule",
+        "body": "Green means landed or completed, red means failed or an error, amber means waiting or parked, and nothing else. Amber never marks a loop, a warning or a severity. On the blue board use the -on-board variant of the same state. The workflow view has no running lanes, so there red marks errors only (a dop validate error, a routing or policy error, a missing prompt file) and the failed end, amber the parked end only, and green the landed end only; an end that is neither (lane done, run done) is a board-blue ring.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Warning Rule",
+        "body": "A dop validate warning and an output nobody reads are set in ink and board blue, never in a state colour: an outlined tag (sheet ground, ink-dim text, rule hairline), a hollow board-blue ring dot on the step, a dashed board-blue ring round the Fahrplan write mark, the word \"Warning\" in board blue in a finding. Only errors take red and the fail-tint ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Loop Is Blue Rule",
+        "body": "A loop round is drawn in board blue with an arrowhead, never in a state colour: a loop is movement, not a state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Is Verbatim Rule",
+        "body": "Monospace appears only on text the operator copies or reads as-is: prompts, dop commands, <run>/<task>/<node>#<attempt> references, logs. Everything else is Barlow.",
+        "section": "typography"
+      },
+      {
+        "name": "The Footnote Mark Rule",
+        "body": "A step rule (loop limit, gate, condition) is a lowercase footnote letter in board blue (600) beside the step name. Rules are never badges or icons. The live view letters each step's rules from a and spells them out in the step's tooltip, which hovering the step or focusing it opens; no list of rules takes height under the timetable. The workflow view letters the rules once for the whole workflow (a, b, … z, aa), so one letter names one rule on the Ablauf, in the Fahrplan's step column, in the Kursbuch and in the panel; there the panel's Rules list and each Kursbuch chapter's footnotes spell every rule out beside its letter. A BPMN mark (the when diamond, the pool bars, the padlock) shows that a step has a condition, a pool or a lock; the rule itself is still read from its letter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Arm Rule",
+        "body": "An experiment's arms never get a hue of their own: colour marks state only. An arm is a button in the experiment strip over the board, board-raised at rest and signal yellow when pressed; pressing it dims the other arms' lanes the way peek does. An arm's own flow shows as its own block in the timetable.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep a poll from taking focus, open log entries or a text selection away: rebuilds restore the focused control and open <details>, and pause while the operator selects text.",
+      "Do show measured and estimated cost apart: the estimate is dimmed, prefixed ≈, and on its own line on the board.",
+      "Do end a failed or parked lane with the larger mark and a labelled tag.",
+      "Do use yellow for focus everywhere (2px outline plus a board-blue ring).",
+      "Do use one rule letter for one rule across all of the workflow view's views and spell it out beside its letter in the panel and the Kursbuch.",
+      "Do put the panel's heading first and place it with a meta line under it."
+    ],
+    "donts": [
+      "Don't use amber for anything but waiting or parked.",
+      "Don't set a warning or an unread output in a state colour; it is ink and board blue.",
+      "Don't draw a loop in a state colour; it is board blue with an arrowhead.",
+      "Don't set UI text in monospace, or verbatim text in Barlow.",
+      "Don't add shadows, gradients or cards to the sheet; separate with hairlines and the board/sheet change."
+    ]
+  }
+}
