@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="%CSP%">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#14215a">
+  <meta name="description" content="A wave of coding agents as a train graph: which lanes run, land or wait for you, how long the wave took and what it cost.">
+  <title>dop yard</title>
+  <link rel="stylesheet" href="%CSS%">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%2314215a%22/%3E%3Cpath d=%22M3 12 L6 5 L9 9 L13 4%22 stroke=%22%23ffd23f%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">dop yard</span>
+    <span class="workflow" id="workflow"></span>
+    <a class="code" href="https://github.com/dop-hq/yard" rel="noreferrer">Code on GitHub</a>
+  </header>
+  <p class="source" id="source">Loading the wave</p>
+  <p class="notice" id="notice" role="status" hidden></p>
+  <main>
+    <section class="summary" id="summary" aria-label="Wave summary"></section>
+    <section class="board" aria-labelledby="board-title">
+      <h2 id="board-title">Lanes</h2>
+      <p class="empty" id="empty">The first lane starts in a moment.</p>
+      <ol class="lanes" id="lanes"></ol>
+      <p class="about">Every lane is one task on its way from plan to merge, walked by coding agents while nobody watches. A parked lane waits for a person. Select a lane to follow it.</p>
+    </section>
+    <section class="graph" id="graph" aria-label="Train graph"></section>
+  </main>
+  <div class="replay" role="group" aria-label="Replay">
+    <button type="button" id="play">Play</button>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Moment of the wave">
+    <span class="position" id="position"></span>
+  </div>
+  <noscript><p class="notice">This page draws the wave with JavaScript.</p></noscript>
+  <script type="module" src="%JS%"></script>
+</body>
+</html>
