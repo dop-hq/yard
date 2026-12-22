@@ -1,0 +1,20 @@
+{
+  "name": "dop-yard-hosted",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The hosted yard: a replayed dopflow wave on Convex, readable on a phone",
+  "license": "MIT",
+  "dependencies": {
+    "@convex-dev/static-hosting": "^0.2.2",
+    "@sentry/browser": "^11.29.0",
+    "convex": "^1.52.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "convex-test": "^0.0.76",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
