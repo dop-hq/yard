@@ -10,3 +10,11 @@ dist/
 .impeccable/review/
 site/
 .cache/
+
+# local environment variables (secrets, deployment names)
+.env*.local
+.env
+
+# the hosted yard's packages and local Convex state
+node_modules/
+.convex/
