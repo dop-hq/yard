@@ -25,6 +25,8 @@ A wave is drawn the way a railway dispatcher reads a timetable, with time as its
 
 ## Operating Context
 
+The local view:
+
 A local developer machine (Linux, WSL), a browser on `127.0.0.1`, next to a terminal running `dop`.
 Waves run unattended; the operator checks in, follows one lane, and types the command the page shows.
 A workflow is reviewed before a wave starts and after it is edited, often with large workflows (six flows, dozens of steps, long prompt templates).
@@ -37,6 +39,7 @@ A workflow is reviewed before a wave starts and after it is edited, often with l
 - Every fact comes from dopflow through `dopflow.plugin`; a missing fact is added to `dopflow.run_read` first (Y1).
 - The inside of a session is read through the harness adapter's log reader (Y5).
 - Vanilla HTML, CSS and JS without a build step; every dynamic text passes `esc()`.
+- The hosted yard (`hosted/`, ADR-0002) is a second, public surface for a phone: a replayed recording with the lanes, the reason a lane is parked, and the wave's duration and cost. It holds metadata only, and the constraints above on network, loopback and vanilla pages bind the local view, not it.
 - Terms: those of `CONTEXT.md`, one term per concept.
 
 ## Evidence on Hand

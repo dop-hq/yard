@@ -70,6 +70,23 @@ The pressed arm of the experiment strip: the graph and the board dim every unit 
 **Range**:
 The time window the graph shows: the whole wave, the last hour, the last 15 minutes, or the followed lane's span.
 
+### In the hosted yard
+
+**Hosted yard**:
+The public web page and its Convex functions in `hosted/`, beside the local view and with premises of its own (ADR-0002).
+
+**Recording**:
+The metadata of one ended wave that may leave the machine, as `dop-yard --export` prints it; its source is `recorded` for a wave that ran and `simulated` for demo data written by a script.
+
+**Replay**:
+A recording played on the hosted page with a compressed clock, so a wave of an hour or more passes in about two minutes.
+
+**Moment**:
+The point of the wave's own time a replay stands at.
+
+**Wave summary**:
+The hosted page's result line: lanes landed and parked, the wave's duration and its cost.
+
 ### In the workflow view
 
 **Workflow view**:

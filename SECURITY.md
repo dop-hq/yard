@@ -1,5 +1,7 @@
 # Security Policy
 
+This page covers the local view first, then the [hosted yard](#the-hosted-yard).
+
 `dop-yard` serves a `dop flow` wave on `127.0.0.1`: its lanes, and every attempt's prompt, outputs and session log.
 Prompts and session logs can hold source code, file contents, command output, and whatever secrets a session printed.
 
@@ -13,6 +15,15 @@ By design ([ADR-0001](docs/adr/0001-architecture.md), Y2 and Y3), `dop-yard` rea
 - **Paths:** runs and attempts are named by id, never by path; ids with `/`, `\`, `..` or `.` are refused, and only the assets in `ASSETS` are served.
 - **Rendering:** every text from a run passes `esc()` before it reaches the page, so a prompt or log cannot inject markup or script.
 - **Actions:** the page changes nothing; every action stays a `dop` command it shows for copying.
+
+## The hosted yard
+
+The hosted yard ([ADR-0002](docs/adr/0002-hosted-yard.md)) is a public web page on Convex, and everything it stores can be read by anyone who has its address.
+
+- **Data:** it holds recordings only: ids, step names, states, times, tokens and cost, and the reason a task was parked with. Prompts, session logs, outputs, errors and paths never leave the machine; `dop_yard.recording` copies a fixed list of fields.
+- **Before you publish:** read the JSON `dop-yard --export` prints. Task ids, workflow and step names and park reasons are yours to judge.
+- **Writes:** every public function is a query; seeding a recording needs a login to the Convex project.
+- **Errors:** with a Sentry DSN configured at build time, the page sends the errors of its own code to Sentry, without cookies, user data or replay content. The DSN is part of the published script, as with every browser client of Sentry; it only allows sending events.
 
 ## Reporting a vulnerability
 
