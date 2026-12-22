@@ -253,6 +253,8 @@ def test_a_recording_keeps_what_the_page_draws(runs: Path) -> None:
         "the password is hunter2",
         "set the API key",
         "commit 0a1b2c3d4e5f",
+        "clear \x1b[2J the screen",
+        "read \u202ebackwards",
         "",
     ],
 )
@@ -266,7 +268,7 @@ def test_a_reason_is_one_short_line() -> None:
     assert long is not None and len(long) <= REASON_CHARS and long.endswith("…")
 
 
-@pytest.mark.parametrize("kind", ["10.0.0.12", "intern.example.com", SECRET, "a/b"])
+@pytest.mark.parametrize("kind", ["10.0.0.12", "intern.example.com", SECRET, "a/b", "ask Someone", "password"])
 def test_a_kind_that_is_no_plain_name_becomes_a_question(runs: Path, kind: str) -> None:
     journal = runs / PARKED / "events.jsonl"
     journal.write_text(journal.read_text(encoding="utf-8").replace('"decision"', f'"{kind}"'), encoding="utf-8")

@@ -19,6 +19,7 @@ REASON_CHARS = 160
 PARK_OUTPUT = "task.park"
 
 _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
+_KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
 # what neither a name nor a reason may hold
 _PRIVATE = (
@@ -38,9 +39,11 @@ _PRIVATE_TEXT = (
 
 
 def public_reason(text: str) -> str | None:
-    """`text` as one line of at most `REASON_CHARS` characters; None when it is empty or holds what
-    looks like a path, an address, a host, a file name or a credential."""
+    """`text` as one line of at most `REASON_CHARS` characters; None when it is empty, holds a
+    character that does not print, or holds what looks like a path, an address, a host, a file name or a credential."""
     line = " ".join(text.split())
+    if not line.isprintable():  # a control or a direction character
+        return None
     if not line or any(pattern.search(line) for pattern in (*_PRIVATE, *_PRIVATE_TEXT)):
         return None
     return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
@@ -108,7 +111,7 @@ def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
         if isinstance(park, dict):
             kind = str(park.get("kind") or "")
             return {
-                "kind": kind if _plain(kind) else "question",
+                "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
                 "step": _name("step", attempt.step_id),
                 "reason": public_reason(str(park.get("reason") or "")),
             }
