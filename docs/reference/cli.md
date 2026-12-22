@@ -36,9 +36,10 @@ A port in use ends the command with an `OSError` (`Address already in use`) befo
 
 `--export` prints what of a wave may leave the machine ([ADR-0002](../adr/0002-hosted-yard.md)): the wave, its workflow's flows and steps, one lane per unit run, and every attempt with its times, state, runner, tokens, cost, number of findings and loop.
 It holds no prompt, command, output, error, account, lane name, commit or path.
-A parked lane carries the kind and the reason of its park; a reason that looks like it holds a path, an address, a host, a file name or a token is left out as `null`.
-Read the JSON before you publish it: task ids, workflow and step names and park reasons go out as they are.
-The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is a path or an address.
+A parked lane carries the kind and the reason of its park; a reason that looks like it holds a path, an address, a host, a file name or a credential is left out as `null`.
+The command repeats every reason that goes out on standard error, one line per lane.
+The check knows patterns, not meaning, so read the JSON before you publish it: task ids, workflow and step names and park reasons go out as they are.
+The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is a path, an address or a key.
 
 ## Several views
 

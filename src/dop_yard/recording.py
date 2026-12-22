@@ -20,27 +20,40 @@ PARK_OUTPUT = "task.park"
 
 _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
+# what neither a name nor a reason may hold
 _PRIVATE = (
     re.compile(r"[/\\~@]"),  # a path, a URL or an address
     re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),  # an IPv4 address
-    re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b"),  # a host or a file name
-    re.compile(r"[\w-]{20,}"),  # a key or a token
+    re.compile(r"(?:[0-9A-Fa-f]{0,4}:){2,}"),  # an IPv6 address
+    re.compile(r"\b\w[\w-]*\.[A-Za-z]\w*\b"),  # a host or a file name
+    re.compile(r"\b(?:sk|pk|ghp|gho|ghs|xox[a-z]|AKIA|eyJ)[-_\w]{8,}"),  # a key with a known prefix
+    re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{12,}\b"),  # letters and digits mixed, as in a key or a hash
+)
+# what a reason may not hold either
+_PRIVATE_TEXT = (
+    re.compile(r"[\w-]{20,}"),
+    re.compile(r"\b[\w-]+:\d{2,5}\b"),  # a host with its port
+    re.compile(r"\b(?:password|passwd|secret|token|credential|api[ _-]?key)s?\b", re.IGNORECASE),
 )
 
 
 def public_reason(text: str) -> str | None:
     """`text` as one line of at most `REASON_CHARS` characters; None when it is empty or holds what
-    looks like a path, an address, a host, a file name or a token."""
+    looks like a path, an address, a host, a file name or a credential."""
     line = " ".join(text.split())
-    if not line or any(pattern.search(line) for pattern in _PRIVATE):
+    if not line or any(pattern.search(line) for pattern in (*_PRIVATE, *_PRIVATE_TEXT)):
         return None
     return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
 
 
+def _plain(value: str) -> bool:
+    return bool(_NAME.fullmatch(value)) and not any(pattern.search(value) for pattern in _PRIVATE)
+
+
 def _name(what: str, value: str) -> str:
-    """`value` when it is a plain name. A step, task or flow is never named by a path or an address,
-    so one that is stops the export instead of reaching the page."""
-    if not _NAME.fullmatch(value):
+    """`value` when it is a plain name. A step, task or flow is not named by a path, an address or a
+    key, so one that is stops the export instead of reaching the page."""
+    if not _plain(value):
         raise ValueError(f"the {what} {value!r} is no plain name; the recording leaves it out by not being written")
     return value
 
@@ -78,7 +91,7 @@ def _attempt(attempt: AttemptRead) -> dict[str, Any]:
         "status": attempt.status,
         "started_at": attempt.started_at,
         "ended_at": attempt.ended_at,
-        "runner": attempt.runner if attempt.runner and _NAME.fullmatch(attempt.runner) else None,
+        "runner": attempt.runner if attempt.runner and _plain(attempt.runner) else None,
         **_totals(attempt),
         "findings": sum(len(found) for found in findings) if findings else None,
         "edge": {"edge": edge.edge, "target": _name("edge target", edge.target), "count": edge.count} if edge else None,
@@ -95,7 +108,7 @@ def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
         if isinstance(park, dict):
             kind = str(park.get("kind") or "")
             return {
-                "kind": kind if _NAME.fullmatch(kind) else "question",
+                "kind": kind if _plain(kind) else "question",
                 "step": _name("step", attempt.step_id),
                 "reason": public_reason(str(park.get("reason") or "")),
             }
@@ -139,7 +152,7 @@ def recording(runs_dir: Path, run_id: str | None = None) -> dict[str, Any]:
 
     Raises:
         LookupError: no such wave.
-        ValueError: the wave still runs, or a name in it is a path or an address.
+        ValueError: the wave still runs, or a name in it is a path, an address or a key.
     """
     wave = read_wave(runs_dir, run_id)
     if wave is None:

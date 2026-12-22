@@ -247,6 +247,12 @@ def test_a_recording_keeps_what_the_page_draws(runs: Path) -> None:
         "open intern.example.com",
         "reach 10.0.0.12",
         f"use {SECRET}",
+        "reach fe80::1ff:fe23:4567:890a",
+        "reach buildbox:8080",
+        "see main.c",
+        "the password is hunter2",
+        "set the API key",
+        "commit 0a1b2c3d4e5f",
         "",
     ],
 )
@@ -260,15 +266,24 @@ def test_a_reason_is_one_short_line() -> None:
     assert long is not None and len(long) <= REASON_CHARS and long.endswith("…")
 
 
+@pytest.mark.parametrize("kind", ["10.0.0.12", "intern.example.com", SECRET, "a/b"])
+def test_a_kind_that_is_no_plain_name_becomes_a_question(runs: Path, kind: str) -> None:
+    journal = runs / PARKED / "events.jsonl"
+    journal.write_text(journal.read_text(encoding="utf-8").replace('"decision"', f'"{kind}"'), encoding="utf-8")
+    lane = next(lane for lane in recording(runs, WAVE)["lanes"] if lane["label"] == "T-2")
+    assert lane["park"]["kind"] == "question"
+
+
 def test_a_private_reason_leaves_the_kind_and_the_step(tmp_path: Path) -> None:
     _write_wave(tmp_path, reason=f"use {SECRET} in /home/someone")
     lane = next(lane for lane in recording(tmp_path, WAVE)["lanes"] if lane["label"] == "T-2")
     assert lane["park"] == {"kind": "decision", "step": "ask", "reason": None}
 
 
-def test_a_name_that_is_a_path_or_an_address_refuses_the_export(runs: Path) -> None:
+@pytest.mark.parametrize("name", ["someone@example.com", "10.0.0.12", "fe80::1", "intern.example.com", SECRET])
+def test_a_name_that_is_a_path_an_address_or_a_key_refuses_the_export(runs: Path, name: str) -> None:
     journal = runs / PARKED / "events.jsonl"
-    journal.write_text(journal.read_text(encoding="utf-8").replace('"ask"', '"someone@example.com"'), encoding="utf-8")
+    journal.write_text(journal.read_text(encoding="utf-8").replace('"ask"', f'"{name}"'), encoding="utf-8")
     with pytest.raises(ValueError, match="step"):
         recording(runs, WAVE)
 
@@ -278,6 +293,7 @@ def test_the_cli_prints_the_recording_and_writes_nothing(runs: Path) -> None:
     result = CliRunner().invoke(app, [WAVE, "--runs-dir", str(runs), "--export"])
     assert result.exit_code == 0
     assert json.loads(result.stdout) == recording(runs, WAVE)
+    assert "T-2: Round to 2.5 kg or 1.25 kg?" in result.stderr
     assert sorted(p for p in runs.rglob("*")) == before
 
 

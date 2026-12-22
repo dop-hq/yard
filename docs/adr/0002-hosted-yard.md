@@ -32,8 +32,9 @@ The hosted yard stores and shows the fields of a **recording** and nothing else.
 
 **H2. An allowlist decides, on the machine.**
 `dop_yard.recording` copies the listed fields one by one, so a field that dopflow adds later stays on the machine until this ADR lists it.
-A name that is a path or an address stops the export.
-The reason of a park is the only free text: it becomes one line of at most `160` characters, and stays behind when it looks like it holds a path, an address, a host, a file name or a token.
+A name that is a path, an address or a key stops the export.
+The reason of a park is the only free text: it becomes one line of at most `160` characters, and stays behind when it looks like it holds a path, an address, a host, a file name or a credential.
+The check knows patterns, not meaning: the operator reads what the export prints before they publish it.
 The table definitions in Convex refuse a field they do not name.
 
 **H3. Visitors read.**

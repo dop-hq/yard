@@ -75,9 +75,13 @@ def yard(
     directory = runs_dir if runs_dir is not None else resolve_runs_dir(Path.cwd(), policy_file)
     if export:
         try:
-            typer.echo(json.dumps(recording(directory, wave), ensure_ascii=False, indent=1))
+            data = recording(directory, wave)
         except (LookupError, ValueError) as exc:
             raise typer.BadParameter(str(exc), param_hint="--export") from exc
+        typer.echo(json.dumps(data, ensure_ascii=False, indent=1))
+        for lane in data["lanes"]:
+            if lane["park"] and lane["park"]["reason"]:
+                typer.echo(f"free text in the recording, {lane['label']}: {lane['park']['reason']}", err=True)
         return
     if workflow is not None and not workflow.is_file():
         raise typer.BadParameter(f"no workflow file {workflow}", param_hint="--workflow")
