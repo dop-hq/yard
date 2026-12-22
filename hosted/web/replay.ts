@@ -14,6 +14,8 @@ export interface WaveView {
   start: number;
   end: number;
   ended: boolean;
+  /** `running` until the wave ended, then the state it was recorded with. */
+  status: string;
   lanes: LaneView[];
   /** The attempts of the wave's own steps. */
   steps: Attempt[];
@@ -102,7 +104,8 @@ export function waveAt(recording: Recording, moment: number): WaveView {
     .filter((lane) => ended || opened.has(lane.pool))
     .map((lane) => laneAt(lane, byLane.get(lane.key) ?? [], now, ended));
   const steps = byLane.get(recording.wave.run_id) ?? [];
-  return { now, start, end, ended, lanes, steps, ...sum([...lanes, ended ? recording.wave : sum(steps)]) };
+  const status = ended ? recording.wave.status : "running";
+  return { now, start, end, ended, status, lanes, steps, ...sum([...lanes, ended ? recording.wave : sum(steps)]) };
 }
 
 export interface Clock {

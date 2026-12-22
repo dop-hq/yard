@@ -37,6 +37,13 @@ describe("the page", () => {
     expect(text(summary(waveAt(recording, end)))).toBe("Wave ended · 1 parked Landed 6 / 7 Duration 1h 34m Cost $15.30");
   });
 
+  test("a wave that failed after its lanes landed says so", () => {
+    const attempts = recording.attempts.map((a) => (a.step_id === "final-verify" ? { ...a, status: "failed" as const } : a));
+    const lanes = recording.lanes.map((lane) => ({ ...lane, status: "ok" as const, park: null }));
+    const failed: Recording = { ...recording, wave: { ...recording.wave, status: "failed" }, lanes, attempts };
+    expect(text(summary(waveAt(failed, end)))).toMatch(/^Wave failed at final-verify Landed 7 \/ 7/);
+  });
+
   test("a running wave names what runs now, and never a step that ended", () => {
     const headline = (moment: number) => text(summary(waveAt(recording, moment)).split("</h1>")[0] ?? "");
     const review = recording.attempts.find((a) => a.step_id === "wave-review");

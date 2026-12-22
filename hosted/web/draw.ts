@@ -32,7 +32,14 @@ function headline(view: WaveView): string {
   const waiting = count("parked", "interrupted");
   const failed = count("failed", "not_started");
   const stopped = [waiting ? `${waiting} parked` : "", failed ? `${failed} failed` : ""].filter(Boolean);
-  if (view.ended) return ["Wave ended", ...(stopped.length ? stopped : ["everything landed"])].join(" · ");
+  if (view.ended && view.status === "completed") {
+    return ["Wave ended", ...(stopped.length ? stopped : ["everything landed"])].join(" · ");
+  }
+  if (view.ended) {
+    const last = view.steps.at(-1);
+    const at = last?.status === "failed" ? ` at ${last.step_id}` : "";
+    return [`Wave ${stateWord(view.status)}${at}`, ...stopped].join(" · ");
+  }
   const running = count("running");
   if (running) return [`${plural(running, "lane")} running`, ...stopped].join(" · ");
   const step = view.steps.find((attempt) => attempt.ended_at === null);
