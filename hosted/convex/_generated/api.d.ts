@@ -8,13 +8,21 @@
  * @module
  */
 
+import type * as recording from "../recording.js";
+import type * as recordings from "../recordings.js";
+import type * as waves from "../waves.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
-declare const fullApi: ApiFromModules<{}>;
+declare const fullApi: ApiFromModules<{
+  recording: typeof recording;
+  recordings: typeof recordings;
+  waves: typeof waves;
+}>;
 
 /**
  * A utility for referencing Convex functions in your app's public API.
