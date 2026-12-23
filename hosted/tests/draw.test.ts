@@ -1,22 +1,45 @@
 import { describe, expect, test } from "vitest";
-import type { Recording } from "../convex/recording";
+import type { Detail, Recording } from "../convex/recording";
 import demo from "../demo/recording.json";
-import { boardOrder, graph, laneAttempts, laneRow, layout, sourceLabel, summary } from "../web/draw";
+import {
+  attemptHead,
+  attemptId,
+  attemptPane,
+  attemptRow,
+  boardOrder,
+  graph,
+  laneRow,
+  layout,
+  sourceLabel,
+  summary,
+  TABS,
+  waveLane,
+} from "../web/draw";
 import { cost, duration, esc } from "../web/format";
 import { span, waveAt } from "../web/replay";
 
-const recording = demo as Recording;
+type Full = Recording & { details: Detail[] };
+const recording = demo as Full;
 const { start, end } = span(recording);
 const size = { width: 390, names: 112, row: 19 };
 const text = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const everything = (data: Recording, moment: number) => {
+const everything = (data: Full, moment: number) => {
   const view = waveAt(data, moment);
-  const lanes = boardOrder(view.lanes);
+  const own = waveLane(view, data);
+  const lanes = [...boardOrder(view.lanes), ...(own ? [own] : [])];
+  const contents = new Map(data.details.map((detail) => [attemptId(detail), detail]));
   return [
     sourceLabel(data),
     summary(view),
     graph(view, data, layout(data), size, lanes[0]?.key ?? null),
-    ...lanes.flatMap((lane) => [laneRow(lane, view, data), laneAttempts(lane, view)]),
+    ...lanes.flatMap((lane) => [
+      laneRow(lane, view, data),
+      ...lane.attempts.flatMap((a) => [
+        attemptRow(a, view),
+        attemptHead(a, view, lane.label),
+        ...TABS.map((tab) => attemptPane(a, contents.get(attemptId(a)) ?? null, tab)),
+      ]),
+    ]),
   ].join("\n");
 };
 
@@ -86,20 +109,75 @@ describe("the page", () => {
 
   test("escapes every text of a recording, at every moment", () => {
     const evil = `<b onclick="x">&'`;
-    const free = new Set(["run_id", "name", "label", "reason", "kind", "runner", "step", "step_id", "flow", "entry", "land", "target", "node_type"]);
+    const free = new Set(["run_id", "name", "label", "reason", "kind", "runner", "step", "step_id", "flow", "entry", "land", "target", "node_type", "input", "error", "title", "text", "output", "key"]);
     const poison = (value: unknown, key = ""): unknown => {
       if (Array.isArray(value)) return value.map((item) => poison(item, key));
       if (value !== null && typeof value === "object") {
-        return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, poison(item, name)]));
+        return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, name === "kind" && "output" in value ? item : poison(item, name)]));
       }
       return typeof value === "string" && free.has(key) ? evil + value : value;
     };
-    const poisoned = poison(recording) as Recording;
+    const poisoned = poison(recording) as Full;
     for (const share of [0.1, 0.4, 1]) {
       const markup = everything(poisoned, start + share * (end - start));
       expect(markup).toContain("&lt;b onclick=&quot;x&quot;&gt;&amp;&#39;");
       expect(markup).not.toContain("<b onclick");
     }
+  });
+
+  test("the wave's own steps have a row of their own", () => {
+    const row = (moment: number) => {
+      const view = waveAt(recording, moment);
+      const own = waveLane(view, recording);
+      return own ? text(laneRow(own, view, recording)) : null;
+    };
+    expect(row(start)).toBeNull();
+    expect(row(end)).toMatch(/^Wave steps completed .* \$1\.17/);
+    const review = recording.attempts.find((a) => a.step_id === "wave-review");
+    expect(row(Date.parse(review?.started_at ?? "") + 1)).toMatch(/running .* wave-review · claude:opus/);
+  });
+
+  describe("an open attempt", () => {
+    const view = waveAt(recording, end);
+    const find = (step: string, status = "completed") => {
+      const a = recording.attempts.find((one) => one.step_id === step && one.status === status);
+      const detail = recording.details.find((one) => a && attemptId(one) === attemptId(a));
+      if (!a || !detail) throw new Error(`the demo has no ${status} ${step}`);
+      return { a, detail };
+    };
+
+    test("shows what went in, what came out and the session", () => {
+      const { a, detail } = find("implement");
+      expect(text(attemptHead(a, view, "ATLAS-11"))).toMatch(/^implement #1 ATLAS-11 · claude:sonnet completed Started 6m into the wave Took 11m/);
+      expect(text(attemptPane(a, detail, "input"))).toContain("ATLAS-11: Cache map tiles on disk");
+      expect(text(attemptPane(a, detail, "output"))).toBe("exit code 0");
+      expect(text(attemptPane(a, detail, "session"))).toContain("Bash pytest -q tests/test_tile_cache.py 6 passed");
+    });
+
+    test("a failed gate shows its error and its log", () => {
+      const { a, detail } = find("gate", "failed");
+      expect(text(attemptPane(a, detail, "output"))).toBe("error simulated: 1 test failed exit code 1");
+      expect(text(attemptPane(a, detail, "session"))).toContain("1 failed, 41 passed");
+      expect(text(attemptPane(a, detail, "input"))).toBe("This step sent no prompt.");
+    });
+
+    test("while it runs in the replay, it shows its input and nothing of its end", () => {
+      const { a, detail } = find("implement");
+      const running = waveAt(recording, Date.parse(a.started_at) + 1000)
+        .lanes.flatMap((lane) => lane.attempts)
+        .find((one) => attemptId(one) === attemptId(a));
+      if (!running) throw new Error("the attempt does not show");
+      expect(attemptPane(running, detail, "input")).toContain("Cache map tiles");
+      for (const tab of ["output", "session"] as const) {
+        expect(text(attemptPane(running, detail, tab))).toBe(`The ${tab} shows once the attempt ends in the replay.`);
+      }
+    });
+
+    test("says when a recording holds no content, and when a session was cut", () => {
+      const { a, detail } = find("implement");
+      expect(text(attemptPane(a, null, "session"))).toContain("metadata only");
+      expect(text(attemptPane(a, { ...detail, left_out: 3 }, "session"))).toMatch(/3 later steps left out/);
+    });
   });
 
   test("draws no NaN and no undefined", () => {

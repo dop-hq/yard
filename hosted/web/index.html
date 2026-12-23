@@ -25,9 +25,19 @@
       <h2 id="board-title">Lanes</h2>
       <p class="empty" id="empty">The first lane starts in a moment.</p>
       <ol class="lanes" id="lanes"></ol>
-      <p class="about">Every lane is one task on its way from plan to merge, walked by coding agents while nobody watches. A parked lane waits for a person. Select a lane to follow it.</p>
+      <p class="about">Every lane is one task on its way from plan to merge, walked by coding agents while nobody watches. A parked lane waits for a person. Select a lane to follow it, then one of its steps to read what went in and what came out.</p>
     </section>
     <section class="graph" id="graph" aria-label="Train graph"></section>
+    <dialog class="detail" id="detail" aria-labelledby="detail-title">
+      <button type="button" class="close" id="detail-close">Close</button>
+      <header id="detail-head"></header>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Attempt">
+        <button type="button" role="tab" id="tab-input" aria-controls="pane">Input</button>
+        <button type="button" role="tab" id="tab-output" aria-controls="pane">Output</button>
+        <button type="button" role="tab" id="tab-session" aria-controls="pane">Session</button>
+      </div>
+      <div class="pane" id="pane" role="tabpanel" tabindex="0"></div>
+    </dialog>
   </main>
   <div class="replay" role="group" aria-label="Replay">
     <button type="button" id="play">Play</button>

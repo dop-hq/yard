@@ -93,11 +93,47 @@ small { font-size: 13px; font-weight: 400; }
 .lane-time, .lane-cost { text-align: right; font-weight: 500; white-space: nowrap; }
 .lane-note { grid-column: 1 / -1; font-size: 14px; color: var(--board-dim); }
 .lane-note.wait { margin-top: 2px; font-size: 15px; color: var(--board-ink); }
-.attempts { padding: 2px 16px 10px; background: var(--board-2); }
-.attempts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 5px 0; border-top: 1px solid var(--board-line); font-size: 14px; }
+.attempts { padding: 2px 0 10px; background: var(--board-2); }
+.lanes .attempts button { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; padding-top: 5px; padding-bottom: 5px; border-top: 1px solid var(--board-line); font-size: 14px; }
+.lanes .attempts button:hover { background: var(--board-3); }
+.lanes .attempts button[aria-pressed="true"] { background: var(--board-3); box-shadow: inset 3px 0 0 var(--yellow); }
 .attempts small { grid-column: 1 / -1; color: var(--board-dim); }
 .attempts small:empty { display: none; }
-.attempts .failed span:first-child { color: var(--fail-on-board); }
+.attempts .step.failed { color: var(--fail-on-board); }
+
+/* ---------------------------------------------------------------- an open attempt */
+.detail[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
+.detail { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--sheet); color: var(--ink); }
+.detail header { padding: 12px 96px 10px 16px; background: var(--board); color: var(--board-ink); }
+.detail h2 { font-size: 20px; font-weight: 600; line-height: 1.25; }
+.detail h2 small { font-size: 14px; color: var(--board-dim); }
+.detail .state { font-size: 15px; }
+.detail .state.ok { color: var(--ok-on-board); }
+.detail .state.fail { color: var(--fail-on-board); }
+.detail .state.wait { color: var(--wait-on-board); }
+.detail header dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px -80px 0 0; font-size: 14px; }
+.detail dt { font-size: 13px; color: var(--board-dim); }
+.detail dd { font-weight: 500; }
+.detail .close { position: absolute; top: 6px; right: 12px; min-width: 64px; min-height: 44px; border: 0; background: none; color: var(--yellow); font-weight: 600; cursor: pointer; }
+.tabs { display: flex; border-bottom: 1px solid var(--rule); }
+.tabs button { min-width: 88px; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-2); font-weight: 500; cursor: pointer; }
+.tabs button:hover { background: var(--sheet-2); }
+.tabs button[aria-selected="true"] { border-color: var(--board); color: var(--board); font-weight: 600; }
+.pane { overflow: auto; overscroll-behavior: contain; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }
+.pane:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--board); outline-offset: -3px; box-shadow: none; }
+.pane h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.pane h3:first-child { margin-top: 0; }
+.pane pre, .pane code { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; }
+.pane pre { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.pane code { overflow-wrap: anywhere; }
+.pane .muted { color: var(--ink-2); }
+.pane .say { max-width: 110ch; margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pane .divider { margin: 10px 0; color: var(--ink-2); font-size: 14px; }
+.pane .bad { color: var(--fail); font-weight: 600; }
+.pane details, .pane .call { border-top: 1px solid var(--rule); }
+.pane summary, .pane .call { padding: 11px 0; cursor: pointer; overflow-wrap: anywhere; }
+.pane .call { cursor: auto; }
+.pane details pre { padding: 8px 12px; background: var(--sheet-2); }
 
 /* ---------------------------------------------------------------- replay */
 .replay {
@@ -118,9 +154,14 @@ small { font-size: 13px; font-weight: 400; }
   .replay { grid-row: 5; position: static; }
   .bar, .source, .replay { padding-left: 20px; padding-right: 20px; }
   .graph { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto; }
+  .detail-open .graph { align-self: start; height: 42%; }
+  .detail { position: relative; inset: auto; grid-column: 1; grid-row: 1 / -1; align-self: end; height: 58%; }
+  .detail header { padding-left: 20px; }
+  .detail .close { right: 20px; }
+  .tabs, .pane { padding-left: 20px; padding-right: 20px; }
   .summary { grid-column: 2; grid-row: 1; padding: 16px 20px; }
   .board { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--board-line) transparent; }
-  .board h2, .empty, .about, .lanes button, .attempts { padding-left: 20px; padding-right: 20px; }
+  .board h2, .empty, .about, .lanes button { padding-left: 20px; padding-right: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

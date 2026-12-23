@@ -274,7 +274,8 @@ The workflow view takes a tighter 4px corner (`control-tight`) on its tabs (top 
 - Phone first: under 900px the summary and the lanes stand above the graph, stopped lanes first, so the answer shows without scrolling; from 900px on the graph takes the left side and a 440px board the right.
 - The source line under the bar is `board-high` with the kind of recording in yellow. It never hides.
 - The replay bar stays at the bottom within reach of the thumb: one yellow button, a slider and the wave's time; every control is at least 44px high.
-- A lane's row unfolds its attempts in place; the page has no drawer, no tooltip and no hover-only content.
+- A lane's row unfolds its attempts in place. An open attempt has a board-blue head and a sheet body with the tabs Input, Output and Session: over the whole page on a phone, the lower 58% beside the lanes on a desktop.
+- The page has no tooltip and no hover-only content.
 
 ## Do's and Don'ts
 

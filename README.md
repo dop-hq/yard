@@ -4,7 +4,7 @@
 
 > Every lane over time; every attempt opened.
 
-**On a phone:** <https://original-dinosaur-861.convex.site> replays a demo wave from the [hosted yard](docs/reference/hosted.md), a separate page on Convex that shows metadata only.
+**On a phone:** <https://original-dinosaur-861.convex.site> replays a demo wave from the [hosted yard](docs/reference/hosted.md), a separate page on Convex.
 
 <!-- --8<-- [start:intro] -->
 `dop-yard` shows a running or finished wave the way a station shows its trains:

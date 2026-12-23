@@ -76,6 +76,35 @@ export const attemptFields = {
   ),
 };
 
+/** What an attempt read and wrote, for a wave whose content may be public (ADR-0002, H7). */
+export const detailFields = {
+  lane: v.string(),
+  flow: v.string(),
+  step_id: v.string(),
+  started_at: v.string(),
+  input_kind: v.union(v.literal("prompt"), v.literal("command")),
+  input: nullable.text,
+  error: nullable.text,
+  exit_code: nullable.number,
+  outputs: v.array(v.object({ key: v.string(), text: v.string() })),
+  session: v.array(
+    v.object({
+      kind: v.union(
+        v.literal("session"),
+        v.literal("text"),
+        v.literal("tool"),
+        v.literal("result"),
+        v.literal("raw"),
+      ),
+      title: v.string(),
+      text: v.string(),
+      output: v.string(),
+      failed: v.boolean(),
+    }),
+  ),
+  left_out: v.number(),
+};
+
 export const source = v.union(v.literal("recorded"), v.literal("simulated"));
 
 export const recordingValidator = v.object({
@@ -87,7 +116,13 @@ export const recordingValidator = v.object({
   attempts: v.array(v.object(attemptFields)),
 });
 
+/** A recording as the page gets it: `details` says whether its attempts have content to open. */
+export const shownValidator = v.object({ ...recordingValidator.fields, details: v.boolean() });
+export const detailValidator = v.object(detailFields);
+
 export type Recording = Infer<typeof recordingValidator>;
+export type Shown = Infer<typeof shownValidator>;
+export type Detail = Infer<typeof detailValidator>;
 export type Lane = Recording["lanes"][number];
 export type Attempt = Recording["attempts"][number];
 export type Workflow = Recording["workflow"];

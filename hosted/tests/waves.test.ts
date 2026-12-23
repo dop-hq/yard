@@ -1,12 +1,13 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import type { Recording } from "../convex/recording";
+import type { Detail, Recording } from "../convex/recording";
 import schema from "../convex/schema";
 import demo from "../demo/recording.json";
+import { parts } from "../scripts/parts.mjs";
 
 const modules = import.meta.glob("../convex/**/*.*s");
-const recording = demo as Recording;
+const { details, ...recording } = demo as Recording & { details: Detail[] };
 const backend = () => convexTest({ schema, modules });
 const other = (run_id: string, started_at: string): Recording => ({
   ...recording,
@@ -43,17 +44,50 @@ test("show takes the latest wave, or the one it is asked for", async () => {
 
 test("storing a wave again replaces it, and removing it leaves no document", async () => {
   const t = backend();
-  await t.mutation(internal.recordings.store, recording);
-  await t.mutation(internal.recordings.store, recording);
+  await t.mutation(internal.recordings.store, { ...recording, details });
+  await t.mutation(internal.recordings.store, { ...recording, details });
   const count = () =>
     t.run(async (ctx) => {
-      const tables = ["waves", "lanes", "attempts"] as const;
+      const tables = ["waves", "lanes", "attempts", "details"] as const;
       return Promise.all(tables.map(async (table) => (await ctx.db.query(table).collect()).length));
     });
-  expect(await count()).toEqual([1, recording.lanes.length, recording.attempts.length]);
+  expect(await count()).toEqual([1, recording.lanes.length, recording.attempts.length, details.length]);
   expect(await t.mutation(internal.recordings.remove, { run_id: recording.wave.run_id })).toBe(true);
-  expect(await count()).toEqual([0, 0, 0]);
+  expect(await count()).toEqual([0, 0, 0, 0]);
   expect(await t.mutation(internal.recordings.remove, { run_id: recording.wave.run_id })).toBe(false);
+});
+
+test("a recording in parts shows once its last part arrived", async () => {
+  const t = backend();
+  await t.mutation(internal.recordings.store, other("older", "2026-12-01T00:00:00.000000Z"));
+  const calls = parts({ ...recording, details }, 20_000);
+  expect(calls.length).toBeGreaterThan(3);
+  for (const { args } of calls) expect(new TextEncoder().encode(JSON.stringify(args)).length).toBeLessThanOrEqual(20_000);
+  for (const part of calls) {
+    expect((await t.query(api.waves.show, {}))?.wave.run_id).toBe("older");
+    if (part.call === "recordings:store") await t.mutation(internal.recordings.store, part.args);
+    else await t.mutation(internal.recordings.append, part.args);
+  }
+  const shown = await t.query(api.waves.show, {});
+  expect(shown).toMatchObject({ wave: recording.wave, details: true, lanes: recording.lanes });
+  expect(shown?.attempts).toHaveLength(recording.attempts.length);
+  const late = { run_id: recording.wave.run_id, attempts: [], details: [], more: false };
+  await expect(t.mutation(internal.recordings.append, late)).rejects.toThrow(/waits for no part/);
+});
+
+test("detail returns what one attempt read and wrote, or null", async () => {
+  const t = backend();
+  const [first] = details;
+  if (!first) throw new Error("the demo has no content");
+  const { lane, flow, step_id, started_at } = first;
+  const key = { run_id: recording.wave.run_id, lane, flow, step_id, started_at };
+  expect(await t.query(api.waves.detail, key)).toBeNull();
+  await t.mutation(internal.recordings.store, recording);
+  expect((await t.query(api.waves.show, {}))?.details).toBe(false);
+  expect(await t.query(api.waves.detail, key)).toBeNull();
+  await t.mutation(internal.recordings.store, { ...recording, details });
+  expect(await t.query(api.waves.detail, key)).toEqual(first);
+  expect(await t.query(api.waves.detail, { ...key, step_id: "none" })).toBeNull();
 });
 
 test("a field that the recording does not name is refused", async () => {

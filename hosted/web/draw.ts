@@ -1,6 +1,6 @@
-import type { Attempt, Recording } from "../convex/recording";
+import type { Attempt, Detail, Recording } from "../convex/recording";
 import { cost, duration, esc, plural } from "./format";
-import { type LaneView, span, speed, type WaveView } from "./replay";
+import { type LaneView, span, speed, sum, type WaveView } from "./replay";
 
 // What the page shows at a moment, as markup. Every text of a recording passes `esc`.
 
@@ -12,7 +12,7 @@ const STATES: Record<string, string> = {
 };
 export const stateWord = (status: string): string => STATES[status] ?? status;
 const tone = (status: string): string =>
-  status === "ok"
+  status === "ok" || status === "completed"
     ? "ok"
     : status === "parked" || status === "interrupted"
       ? "wait"
@@ -90,7 +90,8 @@ function whatNow(lane: LaneView, recording: Recording): string {
     return lane.park.reason ?? `${lane.park.kind}${at}; the reason stays on the machine`;
   }
   const loop = lastLoop(lane, recording);
-  if (lane.status === "running" && last) {
+  const own = lane.key === recording.wave.run_id; // the wave's own steps pause while its lanes run
+  if (lane.status === "running" && last && (!own || last.ended_at === null)) {
     return [`${last.step_id}${last.attempt > 1 ? ` #${last.attempt}` : ""}`, last.runner, loop].filter(Boolean).join(" · ");
   }
   if (lane.status === "failed" && last) return [`stopped at ${last.step_id}`, loop].filter(Boolean).join(" · ");
@@ -110,20 +111,97 @@ export function laneRow(lane: LaneView, view: WaveView, recording: Recording): s
     ${note ? `<span class="lane-note${lane.park ? " wait" : ""}">${esc(note)}</span>` : ""}`;
 }
 
-/** The attempts of a followed lane. */
-export function laneAttempts(lane: LaneView, view: WaveView): string {
-  if (!lane.attempts.length) return `<li class="none">This lane has not started yet.</li>`;
-  return lane.attempts
-    .map((a) => {
-      const took = (a.ended_at === null ? view.now : ms(a.ended_at)) - ms(a.started_at);
-      const notes = [
-        a.runner,
-        a.findings === null ? null : plural(a.findings, "finding"),
-        a.edge ? `back to ${a.edge.target}` : null,
-      ].filter(Boolean);
-      return `<li class="${esc(a.status)}"><span>${esc(a.flow)} · ${esc(a.step_id)} #${a.attempt}</span><span>${duration(took)}</span><small>${esc(notes.join(" · "))}</small></li>`;
-    })
-    .join("");
+/** The wave's own steps as a row of the board, beside its lanes; null before the first one started. */
+export function waveLane(view: WaveView, recording: Recording): LaneView | null {
+  const { wave } = recording;
+  if (!view.steps.length) return null;
+  return {
+    ...(view.ended ? wave : sum(view.steps)),
+    key: wave.run_id,
+    label: "Wave steps",
+    tasks: [],
+    order: 0,
+    pool: null,
+    earlier: false,
+    status: view.status,
+    park: null,
+    started_at: view.steps[0]?.started_at ?? null,
+    finished_at: view.ended ? wave.finished_at : null,
+    attempts: view.steps,
+  };
+}
+
+export const attemptId = (a: Pick<Attempt, "lane" | "flow" | "step_id" | "started_at">): string =>
+  [a.lane, a.flow, a.step_id, a.started_at].join(" ");
+
+const took = (a: Attempt, view: WaveView): string =>
+  duration((a.ended_at === null ? view.now : ms(a.ended_at)) - ms(a.started_at));
+
+/** One attempt of a followed lane; the page puts it into a button that opens the attempt. */
+export function attemptRow(a: Attempt, view: WaveView): string {
+  const notes = [
+    a.runner,
+    a.findings === null ? null : plural(a.findings, "finding"),
+    a.edge ? `back to ${a.edge.target}` : null,
+  ].filter(Boolean);
+  return `<span class="step ${esc(a.status)}">${esc(a.flow)} · ${esc(a.step_id)} #${a.attempt}</span><span>${took(a, view)}</span><small>${esc(notes.join(" · "))}</small>`;
+}
+
+// ------------------------------------------------------------------ an open attempt
+
+export type Tab = "input" | "output" | "session";
+export const TABS: Tab[] = ["input", "output", "session"];
+
+/** The head of an open attempt: what ran, how it ended, and what the recording's metadata says. */
+export function attemptHead(a: Attempt, view: WaveView, label: string): string {
+  const facts: [string, string][] = [
+    ["Started", `${duration(ms(a.started_at) - view.start)} into the wave`],
+    [a.ended_at === null ? "Running for" : "Took", took(a, view)],
+    ["Tokens", a.tokens ? a.tokens.toLocaleString("en-US") : "–"],
+    ["Cost", cost(a.cost_usd, a.cost_usd_estimated)],
+  ];
+  if (a.findings !== null) facts.push(["Findings", String(a.findings)]);
+  if (a.edge) facts.push(["Loop", `back to ${a.edge.target}, round ${a.edge.count}`]);
+  return `<h2 id="detail-title">${esc(a.step_id)} #${a.attempt} <small>${esc(label)} · ${esc(a.runner ?? a.node_type)}</small> <span class="state ${tone(a.status === "completed" ? "ok" : a.status === "waiting" ? "parked" : a.status)}">${esc(a.status)}</span></h2>
+    <dl>${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>`;
+}
+
+const block = (title: string, text: string): string => `<h3>${esc(title)}</h3><pre>${esc(text)}</pre>`;
+const muted = (text: string): string => `<p class="muted">${esc(text)}</p>`;
+
+function sessionStep(step: Detail["session"][number]): string {
+  const { kind, title, text, output, failed } = step;
+  if (kind === "raw") return `<pre>${esc(text)}</pre>`;
+  if (kind === "session") return `<p class="divider">Session started · ${esc(title)}</p>`;
+  if (kind === "result") {
+    return `<p class="divider${failed ? " bad" : ""}">Session ${failed ? "failed" : "ended"} · ${esc(title)}</p>${text ? `<p class="say">${esc(text)}</p>` : ""}`;
+  }
+  if (kind === "text") return `<p class="say">${title ? `<b>${esc(title)}:</b> ` : ""}${esc(text.trim())}</p>`;
+  const short = text !== "" && !text.includes("\n") && text.length <= 140;
+  const body = [short ? "" : text, output].filter(Boolean).join("\n\n— output —\n");
+  const head = `<b>${esc(title)}</b>${short ? ` <code>${esc(text)}</code>` : ""}${failed ? ` <span class="bad">failed</span>` : ""}`;
+  return body ? `<details><summary>${head}</summary><pre>${esc(body)}</pre></details>` : `<p class="call">${head}</p>`;
+}
+
+/** What a tab of an open attempt shows. `detail` is undefined while it loads, null when there is none. */
+export function attemptPane(a: Attempt, detail: Detail | null | undefined, tab: Tab): string {
+  if (detail === undefined) return muted("Loading.");
+  if (detail === null) return muted("This recording holds metadata only: no prompt, output or session.");
+  if (tab === "input") {
+    return detail.input === null ? muted("This step sent no prompt.") : block(detail.input_kind, detail.input);
+  }
+  if (a.ended_at === null) return muted(`The ${tab} shows once the attempt ends in the replay.`);
+  if (tab === "output") {
+    const parts = [
+      detail.error === null ? "" : block("error", detail.error),
+      detail.exit_code === null ? "" : block("exit code", String(detail.exit_code)),
+      ...detail.outputs.map(({ key, text }) => block(key, text)),
+    ];
+    return parts.join("") || muted("This step declared no outputs.");
+  }
+  if (!detail.session.length && !detail.left_out) return muted("This step left no session.");
+  const more = detail.left_out ? muted(`${plural(detail.left_out, "later step")} left out of the recording.`) : "";
+  return detail.session.map(sessionStep).join("") + more;
 }
 
 // ------------------------------------------------------------------ the train graph

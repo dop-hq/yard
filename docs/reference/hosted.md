@@ -9,28 +9,33 @@ It lies in `hosted/`, runs on [Convex](https://docs.convex.dev), and is no part 
 ```mermaid
 flowchart LR
     W["an ended wave"] --> E["dop-yard --export<br/>allowlist"]
-    E --> S["recordings:store<br/>internal mutation"]
-    S --> D[("waves, lanes,<br/>attempts")]
+    E --> S["npm run store<br/>internal mutations"]
+    S --> D[("waves, lanes,<br/>attempts, details")]
     D --> Q["waves:show<br/>public query"]
     Q --> R["waveAt<br/>the wave at a moment"]
     R --> P["the page"]
 ```
 
 - `dop-yard --export` prints the [recording](cli.md#the-recording) of an ended wave.
-- `recordings:store` checks it and writes it to three tables; a recording of the same wave replaces the earlier one.
+- `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one, and the page shows a wave once its last part arrived.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
+- `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
 
 ## The page
 
 - **Source line:** `Demo data` for a simulated wave or `Recording` for one that ran, and how much faster than the wave the page plays it.
 - **Summary:** what the wave does or how it ended, the lanes that landed, the elapsed time or the duration, and the cost.
-- **Lanes:** one row per lane with its state, time, cost and last loop; a stopped lane stands first, and a parked one shows its reason.
+- **Lanes:** one row per lane with its state, time, cost and last loop; a stopped lane stands first, and a parked one shows its reason; the last row holds the wave's own steps.
+- **Attempt:** its start, duration, tokens, cost and findings, and three tabs: Input (the prompt or command), Output (error, exit code, declared outputs) and Session.
 - **Train graph:** each lane as a line through the workflow's steps over time, as in the [live view](view.md).
 - **Replay bar:** pause, play, replay, and a slider over the wave's time.
 
 Pressing a lane follows it: the graph dims the others and the row lists the lane's attempts.
-Pressing it again or `Esc` lets it go.
+Pressing an attempt opens it, over the whole page on a phone and under the graph on a desktop.
+While the attempt still runs in the replay, only its input shows.
+`Esc` closes the attempt, then lets the lane go.
+A recording without content shows the attempt's metadata and says that the rest is missing.
 
 A replay takes two minutes; a wave shorter than that plays at its own pace.
 It starts when the page opens and stands still while the page is hidden.
@@ -65,11 +70,12 @@ Both end up in the published script: a visitor can read the DSN, which only lets
 
 ```bash
 dop-yard <wave> --export > recording.json   # read it before you store it
-npx convex run recordings:store "$(cat recording.json)"
+npm run store -- recording.json
 npx convex run recordings:remove '{"run_id": "<wave>"}'
 ```
 
-Add `--prod` to reach the production deployment.
+Add `--prod` to `store`, or to `convex run`, to reach the production deployment.
+[`--details`](cli.md#the-content-of-attempts) adds prompts, outputs and sessions to the recording, for a wave that may be public.
 `demo/recording.json` holds the demo data, which `tests/simulated_wave.py` writes from a wave that never ran.
 
 ## Publish
