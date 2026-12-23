@@ -38,12 +38,15 @@ _CREDENTIAL = (
 )
 _COUNTER = re.compile(r"(?i)[\w-]{0,60}tokens")  # `total_tokens: 1234567` counts and opens nothing
 _CREDENTIAL_NAME = re.compile(rf"(?i){_CREDENTIAL}")
-# a value in quotes up to the closing one, in escaped quotes up to the escaped one, or bare up to a space;
-# the last form takes what opens in another way, such as with three quotes or a backslash
+# a value in three quotes or one, up to the closing ones, plain or escaped as in JSON; bare up to a
+# space; the last form takes what opens in another way, such as with a backslash, but not after an
+# empty text, where it would swallow the name of the next credential
 _VALUE = (
-    r"(?:\"(?:\\.|[^\"\\]){4,}|'(?:\\.|[^'\\]){4,}"
-    r"|\\{1,8}[\"'](?:(?!\\{1,8}[\"']).){4,}|(?![\\\"'])[^\s\"',}]{6,}"
-    r"|[\\\"']{1,8}[^\s\"',}]{6,})"
+    r"(?:\"{3}(?:\\[\s\S]|(?!\"{3})[^\\]){4,}|'{3}(?:\\[\s\S]|(?!'{3})[^\\]){4,}"
+    r"|(?:\\{1,8}\"){3}(?:(?!(?:\\{1,8}\"){3})[\s\S]){4,}|(?:\\{1,8}'){3}(?:(?!(?:\\{1,8}'){3})[\s\S]){4,}"
+    r"|\"(?:\\[\s\S]|[^\"\\]){4,}|'(?:\\[\s\S]|[^'\\]){4,}"
+    r"|\\{1,8}[\"'](?:(?!\\{1,8}[\"'])[\s\S]){4,}|(?![\\\"'])[^\s\"',}]{6,}"
+    r"|(?!(?:(?:\\{0,8}\"){2}|(?:\\{0,8}\"){6})(?!\\{0,8}\")|(?:(?:\\{0,8}'){2}|(?:\\{0,8}'){6})(?!\\{0,8}'))[\\\"']{1,8}[^\s\"',}]{6,})"
 )
 _KEYS = (
     re.compile(r"-----BEGIN [A-Z ]*KEY-----.*?(?:-----END [A-Z ]*KEY-----|\Z)", re.DOTALL),

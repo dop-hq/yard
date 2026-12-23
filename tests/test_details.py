@@ -172,3 +172,28 @@ def test_long_texts_take_no_time() -> None:
     for text in ("a-" * 50_000, "x" * 100_000, "password" * 12_000, "a:" * 50_000, "/home/a" * 14_000, "\\" * 100_000):
         Scrubber(["someone"])(text)
     assert time.monotonic() - begin < 5
+
+
+QUOTES = ('"', "'", '"""', "'''")
+
+
+@pytest.mark.parametrize("escaped", [0, 1, 2])
+@pytest.mark.parametrize("quote", QUOTES)
+@pytest.mark.parametrize("name", ["password", "API_TOKEN", "AWS_SECRET_ACCESS_KEY", '"secret"'])
+def test_a_credential_goes_in_every_way_to_quote_it(name: str, quote: str, escaped: int) -> None:
+    """Plain, and as JSON inside a text holds it once or twice; also behind an empty credential."""
+    values = ["hunter2222", "1234567890", "blue horse, red moon", "horse\\battery", "a#b;c/d=e+f"]
+    values += ["it's blue horse"] if quote != "'" else []
+    values += ["blue\nhorse", "\nblue horse"] if len(quote) == 3 else []
+    for value in values:
+        for before in ("", f"password={quote}{quote};", f"x = 1; secret: {quote}{quote}\n"):
+            for sign in ("=", ": ", " = "):
+                text = f"{before}{name}{sign}{quote}{value}{quote} and the rest"
+                for _ in range(escaped):
+                    text = json.dumps(text)[1:-1]
+                clean = Scrubber([])(text)
+                left = [
+                    word for word in ("hunter", "12345", "blue", "horse", "moon", "battery", "c/d") if word in clean
+                ]
+                assert not left, (text, clean)
+                assert clean.endswith(" and the rest"), (text, clean)
