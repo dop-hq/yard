@@ -8,6 +8,7 @@ was parked with, as `public_reason` lets it through, unless the caller asks for 
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -175,7 +176,7 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
         lanes += [_lane(run, unit, order) for run in earlier if all(lane["key"] != run.run_id for lane in lanes)]
         lanes.append(_lane(latest, unit, order))
     workflow = wave.workflow
-    return {
+    data: dict[str, Any] = {
         "version": VERSION,
         "source": "recorded",
         "wave": {
@@ -196,5 +197,18 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
         },
         "lanes": lanes,
         "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
-        **({"details": details(runs_dir, wave, scrub)} if scrub is not None else {}),
     }
+    if scrub is not None:
+        _hide_names(data, scrub)
+        data["details"] = details(runs_dir, wave, scrub)
+    return data
+
+
+def _hide_names(data: dict[str, Any], scrub: Scrubber) -> None:
+    """Replace the names in the park reasons, and stop the export when one stands in an id or a name
+    of the workflow: a replacement there would tear lanes, steps and attempts apart."""
+    for lane in data["lanes"]:
+        if lane["park"] and lane["park"]["reason"]:
+            lane["park"]["reason"] = scrub.names(lane["park"]["reason"])
+    if found := scrub.named(json.dumps(data, ensure_ascii=False)):
+        raise ValueError(f"{found!r} stands in a task id or a name of the workflow; rename it there or do not hide it")

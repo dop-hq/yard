@@ -36,6 +36,18 @@ RUN = "20261221-1700-14dd"
         ('"password": "hunter2222"', '"[key]"'),
         ("https://me:hunter22@host.example/x", "https://[key]@host.example/x"),
         ("0123456789abcdef0123456789abcdef", "[key]"),
+        ("AWS_SECRET_ACCESS_KEY=abcd/efgh+ijkl", "[key]"),
+        ("SECRET_KEY: hunter2222", "[key]"),
+        ("DB_PWD='hunter2222'", "[key]'"),
+        (r"{\"password\": \"hunter2222\"}", r"{\"[key]\"}"),
+        ("Authorization: Basic dXNlcjpwYXNz", "Authorization[key]"),
+        ("redis://:hunter22@cache/0", "redis://[key]@cache/0"),
+        ("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "[key]"),
+        (r"a\nsk-abcdefgh1234\nb", r"a\n[key]\nb"),
+        (r"a\n/tmp/x/out.txt\tb", r"a\n…/out.txt\tb"),
+        ("to 2001:db8::7 and fe80::1, not ::1", "to [host] and [host], not ::1"),
+        ("at 12:30:45 in test_a.py::test_x", "at 12:30:45 in test_a.py::test_x"),
+        ("total_tokens: 1234567", "total_tokens: 1234567"),
         ("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "[key]"),
         ("Someone wrote it, SOMEONE did", "[name] wrote it, [name] did"),
         ("\x1b[31mred\x1b[0m \x07bell\u202e", "red bell"),
@@ -94,10 +106,29 @@ def test_cli_prints_content_only_with_details(tmp_path: Path) -> None:
     args = [WAVE, "--runs-dir", str(tmp_path), "--export"]
     plain = CliRunner().invoke(app, args)
     assert "details" not in json.loads(plain.stdout)
-    full = CliRunner().invoke(app, [*args, "--details", "--hide", "atlas"])
+    full = CliRunner().invoke(app, [*args, "--details", "--hide", "contour"])
     assert full.exit_code == 0
     assert "holds prompts, outputs and sessions of 66 attempts" in full.stderr
     assert "read the rest before you publish it" in full.stderr
-    assert "atlas" not in json.dumps(json.loads(full.stdout)["details"]).lower()
+    assert "contour" not in full.stdout.lower()
     alone = CliRunner().invoke(app, [WAVE, "--runs-dir", str(tmp_path), "--details"])
     assert alone.exit_code == 2
+
+
+def test_a_short_name_is_replaced_as_a_word_and_never_dropped() -> None:
+    assert Scrubber(["Al", " "])("Al asked al, also ALL and al_x") == "[name] asked [name], also ALL and [name]_x"
+
+
+def test_texts_inside_a_structured_output_are_replaced() -> None:
+    value = {"someone": ["line\n/home/someone/a.py", {"cmd": 'export API_TOKEN="abc defgh"'}], "n": 3}
+    public = {"[name]": ["line\n…/a.py", {"cmd": 'export [key]"'}], "n": 3}
+    assert Scrubber(["someone"]).value(value) == public
+
+
+def test_a_hidden_name_leaves_the_park_reason_and_stops_an_export_that_needs_it(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    data = recording(tmp_path, WAVE, Scrubber(["tile"]))
+    parked = next(lane for lane in data["lanes"] if lane["park"])
+    assert parked["park"]["reason"].startswith("Old [name] links")
+    with pytest.raises(ValueError, match="'atlas' stands in a task id"):
+        recording(tmp_path, WAVE, Scrubber(["atlas"]))

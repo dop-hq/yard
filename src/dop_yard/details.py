@@ -11,6 +11,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
 
@@ -30,43 +31,85 @@ _WINDOWS = re.compile(r"\b[A-Za-z]:(?:\\{1,2}[^\s\"'`<>|;,()\\]+)+")
 _SLUG = re.compile(r"-(?:home|Users)-[\w.-]+")  # a path as a harness writes it into a folder name
 _ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _IP = re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b")
+_IPV6 = re.compile(r"(?<![\w:.])(?=[^:\s]*:[^:\s]*:)[0-9A-Fa-f:]{3,}(?:\d*\.\d+){0,3}(?![\w:])")
 _KEYS = (
     re.compile(r"-----BEGIN [A-Z ]*KEY-----.*?(?:-----END [A-Z ]*KEY-----|\Z)", re.DOTALL),
     re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|ghu|glpat|xox[a-z]|AKIA|AIza|eyJ|github_pat)[-_\w.]{8,}"),
     re.compile(r"\b[0-9a-fA-F]{32,}\b|\b(?=[\w-]*\d)(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{32,}\b"),
+    re.compile(r"(?<![\w/+=-])(?=[\w/+-]*\d)(?=[\w/+-]*[a-z])(?=[\w/+-]*[A-Z])[\w/+-]{40,}={0,2}"),  # base64
     re.compile(r"(?i)\bbearer\s+[\w.~+/=-]{8,}"),
-    re.compile(r"(?i)(?<=://)[^\s/:@]+:[^\s/@]+(?=@)"),  # user and password in a URL
+    re.compile(r"(?i)(?<=authorization)[\\\"']*\s*[:=]\s*[\\\"']*\w+\s+[\w.~+/=-]{6,}"),
+    re.compile(r"(?i)(?<=://)[^\s/:@]*:[^\s/@]+(?=@)"),  # user and password in a URL
     re.compile(
-        r"(?i)\b[\w-]{0,40}(?:password|passwd|secret|token|api[_-]?key|dsn)\b[\"']?\s*[=:]\s*[\"']?[^\s\"',}]{6,}"
+        r"(?i)\b[\w-]{0,40}(?:passw(?:or)?d|passphrase|pwd|secret|token|credential|(?:api|access|private)[_-]?key|dsn)"
+        r"[\w-]{0,40}[\\\"']*\s*[=:]\s*(?:[\\]*[\"'][^\"'\\\x1c]{6,}|[\\\"']*(?!\d+\b)[^\s\"',}\\]{6,})"
     ),
 )
+# an escaped line break in quoted code or JSON, which would glue its letter to the next word; while
+# the patterns run, a control character that counts as white space stands for it
+_ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
 
 
 class Scrubber:
-    """Replaces what may not be public in a text and counts it by kind in `counts`."""
+    """Replaces what may not be public in a text and counts it by kind in `counts`.
+
+    A name of up to three letters is replaced as a whole word only, a longer one wherever it stands.
+    """
 
     def __init__(self, names: Iterable[str]) -> None:
         self.counts: Counter[str] = Counter()
-        words = sorted({name for name in names if len(name) >= 3}, key=len, reverse=True)
-        self._names = re.compile("|".join(map(re.escape, words)), re.IGNORECASE) if words else None
+        words = sorted({name.strip() for name in names} - {""}, key=len, reverse=True)
+        parts = [re.escape(w) if len(w) > 3 else rf"(?<![^\W_]){re.escape(w)}(?![^\W_])" for w in words]
+        self._names = re.compile("|".join(parts), re.IGNORECASE) if parts else None
 
     def _sub(self, kind: str, pattern: re.Pattern[str], to: str | Callable[[re.Match[str]], str], text: str) -> str:
         text, n = pattern.subn(to, text)
         self.counts[kind] += n
         return text
 
+    def _host(self, found: re.Match[str]) -> str:
+        try:
+            address = ip_address(found.group())
+        except ValueError:
+            return found.group()
+        if address.is_loopback or address.is_unspecified:
+            return found.group()
+        self.counts["addresses"] += 1
+        return "[host]"
+
+    def named(self, text: str) -> str | None:
+        """The first name in `text` that may not go out."""
+        found = self._names.search(text) if self._names is not None else None
+        return found.group() if found else None
+
+    def names(self, text: str) -> str:
+        """`text` with the names replaced and nothing else."""
+        return self._sub("names", self._names, "[name]", text) if self._names is not None else text
+
     def __call__(self, text: str) -> str:
         text = "".join(c for c in _ANSI.sub("", text) if c in "\n\t" or c.isprintable())
-        text = self._sub("paths", _PATH, _shorten, text)
         text = self._sub("paths", _WINDOWS, "[path]", text)
+        for escape, stand_in in _ESCAPES.items():
+            text = text.replace(escape, stand_in)
+        text = self._sub("paths", _PATH, _shorten, text)
         text = self._sub("paths", _SLUG, "[path]", text)
         for pattern in _KEYS:
             text = self._sub("keys", pattern, "[key]", text)
         text = self._sub("addresses", _ADDRESS, "[address]", text)
         text = self._sub("addresses", _IP, "[host]", text)
-        if self._names is not None:
-            text = self._sub("names", self._names, "[name]", text)
+        text = _IPV6.sub(self._host, text)
+        text = self.names(text)
+        for escape, stand_in in _ESCAPES.items():
+            text = text.replace(stand_in, escape)
         return text
+
+    def value(self, value: Any) -> Any:
+        """`value` with every text in it replaced, keys of mappings included."""
+        if isinstance(value, str):
+            return self(value)
+        if isinstance(value, dict):
+            return {self(str(key)): self.value(item) for key, item in value.items()}
+        return [self.value(item) for item in value] if isinstance(value, list | tuple) else value
 
 
 def _shorten(path: re.Match[str]) -> str:
@@ -135,7 +178,7 @@ def _detail(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -
         "input": _cut(scrub(text), INPUT_CHARS) if text else None,
         "error": _cut(scrub(attempt.error)) if attempt.error else None,
         "exit_code": attempt.exit_code,
-        "outputs": [{"key": scrub(k), "text": _cut(scrub(_value(k, v)))} for k, v in outputs[:OUTPUTS]],
+        "outputs": [{"key": scrub(k), "text": _cut(scrub(_value(k, scrub.value(v))))} for k, v in outputs[:OUTPUTS]],
         "session": [],
         "left_out": 0,
     }

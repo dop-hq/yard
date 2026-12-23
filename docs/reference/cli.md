@@ -49,12 +49,13 @@ Use it for a wave that may be public, such as one on a toy repository.
 | Replaced by | What |
 |---|---|
 | `…/<last part>` or `~` | paths under a home, temporary or mounted directory |
-| `[address]`, `[host]` | mail addresses, IPv4 addresses other than the loopback |
+| `[address]`, `[host]` | mail addresses, IP addresses other than the loopback |
 | `[key]` | known key formats, passwords and tokens in assignments and URLs, private keys, long hashes |
-| `[name]` | your user name and every word given with `--hide` |
+| `[name]` | your user name and every word given with `--hide`; one of up to three letters only as a whole word |
 
 A prompt keeps `12000` characters, any other text `4000`, and an attempt `90000` bytes; what is left out is marked.
 A session of a harness without a log reader stays behind.
+A hidden name is replaced in the park reasons as well, and the command ends with exit code `2` when one stands in a task id or a name of the workflow.
 Standard error says how many attempts have content and what was replaced.
 The patterns know no meaning: names of people, customers and projects that you do not `--hide` go out, and so does source code.
 
