@@ -38,10 +38,12 @@ _CREDENTIAL = (
 )
 _COUNTER = re.compile(r"(?i)[\w-]{0,60}tokens")  # `total_tokens: 1234567` counts and opens nothing
 _CREDENTIAL_NAME = re.compile(rf"(?i){_CREDENTIAL}")
-# a value in quotes up to the closing one, in escaped quotes up to the escaped one, or bare up to a space
+# a value in quotes up to the closing one, in escaped quotes up to the escaped one, or bare up to a space;
+# the last form takes what opens in another way, such as with three quotes or a backslash
 _VALUE = (
     r"(?:\"(?:\\.|[^\"\\]){4,}|'(?:\\.|[^'\\]){4,}"
-    r"|\\{1,8}[\"'](?:(?!\\{1,8}[\"']).){4,}|(?![\\\"'])[^\s\"',}]{6,})"
+    r"|\\{1,8}[\"'](?:(?!\\{1,8}[\"']).){4,}|(?![\\\"'])[^\s\"',}]{6,}"
+    r"|[\\\"']{1,8}[^\s\"',}]{6,})"
 )
 _KEYS = (
     re.compile(r"-----BEGIN [A-Z ]*KEY-----.*?(?:-----END [A-Z ]*KEY-----|\Z)", re.DOTALL),
