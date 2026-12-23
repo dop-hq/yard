@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import time
 from pathlib import Path
 
@@ -197,3 +198,33 @@ def test_a_credential_goes_in_every_way_to_quote_it(name: str, quote: str, escap
                 ]
                 assert not left, (text, clean)
                 assert clean.endswith(" and the rest"), (text, clean)
+
+
+def test_a_credential_of_any_text_goes_however_deep_it_is_quoted() -> None:
+    """Random values with quotes, backslashes and line breaks, written as Python and JSON write them."""
+    pick = random.Random(7)
+    parts = ["hunter", "horse", " ", ",", ";", '"', "'", "\\", "\n", "}", "=", '""', "\\\\"]
+    for _ in range(4000):
+        value = "horse" + "".join(pick.choices(parts, k=pick.randint(0, 6)))
+        written = pick.choice([json.dumps, repr])(value)
+        first = pick.choice(["", 'token="";', "secret='' ", 'password="C:\\\\";'])
+        text = f"{first}{pick.choice(['password=', 'api_key: '])}{written} and the rest"
+        for _ in range(pick.randint(0, 3)):
+            text = json.dumps(text)[1:-1]
+        clean = Scrubber([])(text)
+        assert "hunter" not in clean and "horse" not in clean, (text, clean)
+        assert clean.endswith(" and the rest"), (text, clean)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'password=""hunter2222"" next',
+        "password=''hunter2222'' next",
+        r"password=\"\"hunter2222\"\" next",
+        r"{\"password\": \"ab\\\"hunter2222\"}",
+        r'password="C:\"; token="hunter2222"',
+    ],
+)
+def test_odd_quotes_hide_no_credential(text: str) -> None:
+    assert "hunter" not in Scrubber([])(text)
