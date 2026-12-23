@@ -57,6 +57,7 @@ A prompt keeps `12000` characters, any other text `4000`, and an attempt `90000`
 A session of a harness without a log reader stays behind.
 A hidden name is replaced in the park reasons as well, and the command ends with exit code `2` when one stands in a task id or a name of the workflow.
 Standard error says how many attempts have content and what was replaced.
+A credential is found by its name, such as `password=`, or by its form; in a shell command with several nested quotes a part of it can stay.
 The patterns know no meaning: names of people, customers and projects that you do not `--hide` go out, and so does source code.
 
 ```bash

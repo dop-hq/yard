@@ -45,8 +45,12 @@ _ASSIGNED = re.compile(
 )
 _OPENING = re.compile(r"(\\*[\"'])\1*")
 _QUOTE = re.compile(r"(?<!\\)(\\*)([\"'])")
-_BARE = re.compile(r"[^\s\"',}]{6,}")
-_BEHIND_EMPTY = re.compile(r"[\s;,)}\]\\\"']|$")
+_BARE = re.compile(r"(?:[^\s\"',}]|[,}](?=[^\s\"']))+")
+# what stands right behind a closing quote and carries the value on, as in a shell: another quote or
+# plain text; a quote before a separator closes a text around the value instead
+_GOES_ON = re.compile(r"(?:\\*[\"'])(?=[^\s;,:)}\]|&<>`\\]|\\+')|(?=[^\s;,:)}\]|&<>`\\\"'])")
+_LITERAL_QUOTE = re.compile(r"\\+'(?=')")
+_PIECES = 200
 _KEYS = (
     re.compile(r"-----BEGIN [A-Z ]*KEY-----.*?(?:-----END [A-Z ]*KEY-----|\Z)", re.DOTALL),
     re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|ghu|glpat|xox[a-z]|AKIA|AIza|eyJ|github_pat)[-_\w.]{8,}"),
@@ -61,47 +65,84 @@ _KEYS = (
 _ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
 
 
-def _value_end(text: str, at: int) -> int | None:
-    """Where the value of a credential that begins at `at` ends, or None when there is none.
+def _quoted_end(text: str, at: int, quote: str, wide: int) -> tuple[int, int]:
+    """Where the content of a quoted text that begins at `at` ends, and where the text behind its closing
+    quotes begins; both are the same when nothing closes it.
 
-    A value may stand bare, in one quote or in three, and its quotes may be escaped, once or more
-    often, when the text is code or JSON inside another text. A quote closes the value when it is
-    escaped as deep as the opening one; an even number of further escapes are backslashes of the value.
-    JSON doubles backslashes but leaves a single quote as it is, so an escaped one may or may not
-    close: then the value is read on, up to the last quote if no plain one follows.
+    A quote closes when it is escaped as deep as the opening one; an even number of further escapes are
+    backslashes of the content. JSON doubles backslashes but leaves a single quote as it is, so an
+    escaped one may or may not close: then the content is read on, up to the last quote if no plain
+    one follows.
     """
-    opening = _OPENING.match(text, at)
-    if opening is None:
-        bare = _BARE.match(text, at)
-        if bare is None:
-            return None
-        # backslashes before a quote belong to the quote, which closes a text around the value
-        return (
-            bare.start() + len(bare.group().rstrip("\\")) if text[bare.end() : bare.end() + 1] in "\"'" else bare.end()
-        )
-    quote = opening.group(1)
-    depth, times = len(quote) - 1, len(opening.group()) // len(quote)
-    if times in (2, 6) and _BEHIND_EMPTY.match(text, opening.end()):
-        return None
-    wide = 3 if 3 <= times < 6 else min(times, 2)
-    begin = at + wide * len(quote)
-    end = len(text)
-    for found in _QUOTE.finditer(text, begin):
+    depth, end = len(quote) - 1, len(text)
+    for found in _QUOTE.finditer(text, at):
         escapes, mark = len(found.group(1)), found.group(2)
         if mark != quote[-1]:
             continue
-        if escapes < depth:  # closes a text around the value
-            end = found.start()
-            break
+        if escapes < depth:  # closes a text around this one
+            return found.start(), found.start()
         if quote == "'" and escapes:
             end = found.start()
             continue
         close = found.end() - len(quote)
         further, odd = divmod(escapes - depth, depth + 1)
         if not odd and further % 2 == 0 and text.startswith(quote * wide, close):
-            end = close
+            return close, close + wide * len(quote)
+    return end, end
+
+
+def _bare_end(text: str, at: int) -> int:
+    bare = _BARE.match(text, at)
+    if bare is None:
+        return at
+    # backslashes before a quote belong to the quote
+    closed = text[bare.end() : bare.end() + 1] in ('"', "'")
+    return at + len(bare.group().rstrip("\\")) if closed else bare.end()
+
+
+def _value_end(text: str, at: int) -> int | None:
+    """Where the value of a credential that begins at `at` ends, or None when there is none.
+
+    A value may stand bare, in one quote or in three, and its quotes may be escaped, once or more
+    often, when the text is code or JSON inside another text. A shell joins pieces without a space
+    between them to one value.
+    """
+    opening = _OPENING.match(text, at)
+    if opening is None:
+        end = behind = _bare_end(text, at)
+        least = at + 6
+    else:
+        quote = opening.group(1)
+        times = len(opening.group()) // len(quote)
+        wide = 3 if 3 <= times < 6 else 1
+        if times in (2, 6):  # an empty text, unless something goes on right behind it
+            on = _GOES_ON.match(text, opening.end())
+            if on is None and _LITERAL_QUOTE.match(text, opening.end()) is None:
+                return None
+            if times == 2 and on is not None and not on.group():
+                wide = 2
+        begin = at + wide * len(quote)
+        end, behind = _quoted_end(text, begin, quote, wide)
+        least = begin + 4
+    for _ in range(_PIECES):
+        if opening is not None and behind == end:  # nothing closed the last piece
             break
-    return end if end - begin >= 4 else None
+        # a shell writes a quote inside quotes as '\\'' or '"'"': behind it a quote always opens
+        literal = _LITERAL_QUOTE.match(text, behind)
+        if literal:
+            behind = literal.end()
+        if literal or text[end - 1] == "'" and text[behind : behind + 1] == "'" != text[behind - 1]:
+            on = _QUOTE.match(text, behind)
+        else:
+            on = _GOES_ON.match(text, behind)
+        if on is None:
+            break
+        opening = on if on.group() else None
+        if opening is None:
+            end = behind = _bare_end(text, behind)
+        else:
+            end, behind = _quoted_end(text, on.end(), on.group(), 1)
+    return end if end >= least else None
 
 
 class Scrubber:
@@ -141,19 +182,17 @@ class Scrubber:
         return self._sub("names", self._names, "[name]", text) if self._names is not None else text
 
     def _keys(self, text: str) -> str:
-        for pattern in _KEYS:
-            text = self._sub("keys", pattern, "[key]", text)
-        # each name counts by itself, also inside the value of another: a value read too far must not
-        # hide the name of the next one
-        out, done = [], 0
+        # all are looked for in the text as it stands, so that no find hides the name another needs
+        spans = [found.span() for pattern in _KEYS for found in pattern.finditer(text)]
         for found in _ASSIGNED.finditer(text):
-            end = _value_end(text, found.end())
-            if end is None or end <= done:
-                continue
-            if found.start() >= done:
-                out += [text[done : found.start()], "[key]"]
+            if (end := _value_end(text, found.end())) is not None:
+                spans.append((found.start(), end))
+        out, done = [], 0
+        for start, end in sorted(spans):
+            if start >= done:
+                out += [text[done:start], "[key]"]
                 self.counts["keys"] += 1
-            done = end
+            done = max(done, end)
         return "".join([*out, text[done:]])
 
     def __call__(self, text: str) -> str:
