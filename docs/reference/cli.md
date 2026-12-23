@@ -41,6 +41,27 @@ The command repeats every reason that goes out on standard error, one line per l
 The check knows patterns, not meaning, so read the JSON before you publish it: task ids, workflow and step names and park reasons go out as they are.
 The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is a path, an address or a key.
 
+## The content of attempts
+
+`--export --details` adds what each attempt read and wrote: the prompt or command, the outputs, the error, the exit code and the session as the harness's log reader reads it.
+Use it for a wave that may be public, such as one on a toy repository.
+
+| Replaced by | What |
+|---|---|
+| `…/<last part>` or `~` | paths under a home, temporary or mounted directory |
+| `[address]`, `[host]` | mail addresses, IPv4 addresses other than the loopback |
+| `[key]` | known key formats, passwords and tokens in assignments and URLs, private keys, long hashes |
+| `[name]` | your user name and every word given with `--hide` |
+
+A prompt keeps `12000` characters, any other text `4000`, and an attempt `90000` bytes; what is left out is marked.
+A session of a harness without a log reader stays behind.
+Standard error says how many attempts have content and what was replaced.
+The patterns know no meaning: names of people, customers and projects that you do not `--hide` go out, and so does source code.
+
+```bash
+dop-yard <wave> --export --details --hide <word> --hide <word> > recording.json
+```
+
 ## Several views
 
 Each `dop-yard` process serves one runs directory; start one per directory on its own port.

@@ -12,6 +12,7 @@ import typer
 from dopflow.plugin import resolve_runs_dir
 
 from dop_yard import __version__
+from dop_yard.details import Scrubber
 from dop_yard.recording import recording
 from dop_yard.server import make_server
 
@@ -60,6 +61,14 @@ def yard(
         bool,
         typer.Option("--export", help="Print the ended wave's recording for the hosted yard as JSON, then exit"),
     ] = False,
+    with_details: Annotated[
+        bool,
+        typer.Option("--details", help="With --export: add prompts, outputs and sessions; for a public wave"),
+    ] = False,
+    hide: Annotated[
+        list[str] | None,
+        typer.Option("--hide", metavar="<word>", help="With --details: a name to replace, besides your user name"),
+    ] = None,
     version: Annotated[bool, typer.Option("--version", help="Print the version and exit")] = False,
 ) -> None:
     """Serve the wave's lanes over time and each attempt's input, output and session, read-only;
@@ -73,15 +82,22 @@ def yard(
         return
     policy_file = policy_path(policy)
     directory = runs_dir if runs_dir is not None else resolve_runs_dir(Path.cwd(), policy_file)
+    if (with_details or hide) and not export:
+        raise typer.BadParameter("--details and --hide belong to --export", param_hint="--details")
     if export:
+        scrub = Scrubber([Path.home().name, *(hide or [])]) if with_details else None
         try:
-            data = recording(directory, wave)
+            data = recording(directory, wave, scrub)
         except (LookupError, ValueError) as exc:
             raise typer.BadParameter(str(exc), param_hint="--export") from exc
         typer.echo(json.dumps(data, ensure_ascii=False, indent=1))
         for lane in data["lanes"]:
             if lane["park"] and lane["park"]["reason"]:
                 typer.echo(f"free text in the recording, {lane['label']}: {lane['park']['reason']}", err=True)
+        if scrub is not None:
+            taken = ", ".join(f"{n} {kind}" for kind, n in sorted(scrub.counts.items()) if n) or "nothing"
+            typer.echo(f"holds prompts, outputs and sessions of {len(data['details'])} attempts", err=True)
+            typer.echo(f"replaced {taken}; read the rest before you publish it", err=True)
         return
     if workflow is not None and not workflow.is_file():
         raise typer.BadParameter(f"no workflow file {workflow}", param_hint="--workflow")

@@ -22,18 +22,19 @@ The code of the hosted yard lies in `hosted/`, and neither surface needs the oth
 
 ## Premises
 
-**H1. Metadata only.**
-The hosted yard stores and shows the fields of a **recording** and nothing else.
+**H1. Metadata, unless the operator says otherwise.**
+The hosted yard stores and shows the fields of a **recording** and nothing else; the content of attempts joins it only under H7.
 
 | | |
 |---|---|
 | **May be sent, stored and shown** | wave and unit run ids, task ids, flow and step names, step kind and access, the target and limit of a step's loops, attempt numbers, states, start and end times, the runner (harness and model), token counts, measured and estimated cost, the number of findings, the loop an attempt took, the kind of a park and its reason |
-| **Never leaves the machine** | prompts, session logs, commands, outputs, the text of findings, errors, task titles and descriptions, `when` conditions, policy, account and experiment names, lane and branch names, commits, paths, host names and addresses |
+| **Leaves the machine only under H7** | prompts, sessions, commands, outputs, the text of findings, errors |
+| **Never leaves the machine as a field** | task titles and descriptions, `when` conditions, policy, account and experiment names, lane and branch names, commits, paths, host names and addresses |
 
 **H2. An allowlist decides, on the machine.**
 `dop_yard.recording` copies the listed fields one by one, so a field that dopflow adds later stays on the machine until this ADR lists it.
 A name that is a path, an address or a key stops the export.
-The reason of a park is the only free text: it becomes one line of at most `160` characters, and stays behind when it looks like it holds a path, an address, a host, a file name or a credential.
+The reason of a park is the only free text of the metadata: it becomes one line of at most `160` characters, and stays behind when it looks like it holds a path, an address, a host, a file name or a credential.
 The check knows patterns, not meaning: the operator reads what the export prints before they publish it.
 The table definitions in Convex refuse a field they do not name.
 
@@ -55,10 +56,17 @@ The page talks to its Convex deployment, which also serves it, and to Sentry whe
 Sentry receives the errors of the page's own code, without cookies, user data or replay content.
 The page loads no script, style or font from anywhere else.
 
+**H7. Content on request, for waves that may be public.**
+`dop-yard --export --details` adds what each attempt read and wrote: its prompt or command, its outputs, its error and its session.
+It is a switch of its own, off by default, meant for a demo on a toy repository.
+`dop_yard.details` replaces paths, addresses, keys, the user's name and the names the operator gives it, and cuts long texts.
+Free text cannot be vouched for by patterns: a task title, a customer's name or source code pass, so the operator reads the export and decides.
+Everyone can read the hosted page, so the content of a private wave does not belong there; that needs a sign-in, which is a further decision.
+
 ## Placement test
 
 ADR-0001's test applies first.
-A feature of `dop-yard` that needs a network, an account or a write belongs in `hosted/`; one that needs a prompt, an output or a session log belongs in the local view.
+A feature of `dop-yard` that needs a network, an account or a write belongs in `hosted/`; one that needs the prompts, outputs or sessions of private work belongs in the local view.
 
 ## Consequences
 

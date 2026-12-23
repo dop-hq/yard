@@ -1477,5 +1477,2293 @@
    "findings": null,
    "edge": null
   }
+ ],
+ "details": [
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "verify-after-lanes",
+   "started_at": "2026-12-21T17:58:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ verify-after-lanes\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "wave-review",
+   "started_at": "2026-12-21T18:02:24.000000Z",
+   "input_kind": "prompt",
+   "input": "# atlas-build: The whole wave\n\nSimulated prompt; no agent read it.\n\nReview what the landed tasks changed together. Look for what no single task could see.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "wave-review.findings",
+     "text": "medium · tile_cache.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 1 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "triage",
+   "started_at": "2026-12-21T18:09:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# atlas-build: The whole wave\n\nSimulated prompt; no agent read it.\n\nDecide for each finding whether it is fixed now, becomes a task, or is dropped.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "file-fixes",
+   "started_at": "2026-12-21T18:12:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ file-fixes\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "final-verify",
+   "started_at": "2026-12-21T18:30:12.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ final-verify\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:24.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:04:27.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:06:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_cache.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:17:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:20:06.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:20:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:20:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:24:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:05:33.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:08:06.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_queue.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:21:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": "simulated: 1 test failed",
+   "exit_code": 1,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n1 failed, 41 passed in 63.20s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:23:12.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_queue.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:28:15.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:30:54.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:31:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:31:24.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:34:57.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:36.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:06:39.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:09:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_contours.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:27:45.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "started_at": "2026-12-21T17:30:12.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the change against the task. Report each defect with its file and line.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "review.findings",
+     "text": "medium · contours.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid.\n\nmedium · contours.py:42 · The last column is skipped\nThe range ends one short, so the right edge of the map stays without a line."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 2 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:36:15.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_contours.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "started_at": "2026-12-21T17:45:51.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the change against the task. Report each defect with its file and line.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:49:54.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:50:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:50:24.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:54:27.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:05:45.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:08:18.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "task.park",
+     "text": "{\n  \"kind\": \"decision\",\n  \"reason\": \"Old tile links would break. Keep them for one release, or drop them now?\"\n}"
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_links.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_links.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_links.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I stop here, because this needs a decision. Old tile links would break. Keep them for one release, or drop them now?",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:17:00.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:22:03.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "medium · scale_bar.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 1 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:24:36.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:27:39.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:29:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_scale_bar.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "scale_bar.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_scale_bar.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:45.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:46:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:46:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:46:48.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:50:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:25:00.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:29:03.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:31:06.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_place_search.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:45:42.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:45:57.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:46:12.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": "simulated: 1 test failed",
+   "exit_code": 1,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n1 failed, 41 passed in 63.20s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "repair",
+   "started_at": "2026-12-21T17:49:15.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nThe gate failed after the rebase. Find the cause and repair it without changing the task's scope.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_place_search.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:54:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:57:51.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T18:12:54.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T18:15:57.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T18:17:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_cache.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T18:23:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T18:26:06.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T18:26:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T18:26:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T18:29:39.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  }
  ]
 }

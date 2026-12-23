@@ -3,7 +3,7 @@
 `recording` copies an allowlist of fields out of `dopflow.plugin`'s read models. A field that is not
 listed here stays on the machine, one that dopflow adds later included: no prompt, command, output,
 error, session log, account, lane, commit or path. The one free text it carries is the reason a task
-was parked with, as `public_reason` lets it through.
+was parked with, as `public_reason` lets it through, unless the caller asks for `dop_yard.details`.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from dopflow.plugin import AttemptRead, EdgeRead, RunRead, StepRead, UnitRead, read_wave
+
+from dop_yard.details import Scrubber, details
 
 VERSION = 1
 REASON_CHARS = 160
@@ -150,8 +152,9 @@ def _pool(unit: UnitRead | None) -> str | None:
     return "/".join(_name("pool", part) for part in unit.pool.split("/", 1))
 
 
-def recording(runs_dir: Path, run_id: str | None = None) -> dict[str, Any]:
-    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it.
+def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None) -> dict[str, Any]:
+    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
+    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
 
     Raises:
         LookupError: no such wave.
@@ -193,4 +196,5 @@ def recording(runs_dir: Path, run_id: str | None = None) -> dict[str, Any]:
         },
         "lanes": lanes,
         "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
+        **({"details": details(runs_dir, wave, scrub)} if scrub is not None else {}),
     }

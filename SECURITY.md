@@ -20,8 +20,8 @@ By design ([ADR-0001](docs/adr/0001-architecture.md), Y2 and Y3), `dop-yard` rea
 
 The hosted yard ([ADR-0002](docs/adr/0002-hosted-yard.md)) is a public web page on Convex, and everything it stores can be read by anyone who has its address.
 
-- **Data:** it holds recordings only: ids, step names, states, times, tokens and cost, and the reason a task was parked with. Prompts, session logs, outputs, errors and paths never leave the machine; `dop_yard.recording` copies a fixed list of fields.
-- **Before you publish:** read the JSON `dop-yard --export` prints. Task ids, workflow and step names and park reasons are yours to judge.
+- **Data:** it holds recordings only: ids, step names, states, times, tokens and cost, and the reason a task was parked with. Prompts, session logs, outputs and errors join it only when the operator exports with `--details`, meant for a wave on a toy repository; paths, addresses, known keys and given names are replaced, the rest goes out as it is. The page has no sign-in, so private waves do not belong there.
+- **Before you publish:** read the JSON `dop-yard --export` prints. Task ids, workflow and step names, park reasons and everything `--details` adds are yours to judge.
 - **Writes:** every public function is a query; seeding a recording needs a login to the Convex project.
 - **Errors:** with a Sentry DSN configured at build time, the page sends the errors of its own code to Sentry, without cookies, user data or replay content. The DSN is part of the published script, as with every browser client of Sentry; it only allows sending events.
 

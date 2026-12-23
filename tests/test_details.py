@@ -1,0 +1,103 @@
+"""The content export: what of prompts, outputs and sessions a public demo gets, and what is taken out."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from simulated_wave import WAVE, write_wave
+from typer.testing import CliRunner
+
+from dop_yard.cli import app
+from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber
+from dop_yard.recording import recording
+
+RUN = "20261221-1700-14dd"
+
+
+@pytest.mark.parametrize(
+    ("text", "public"),
+    [
+        ("open /home/someone/work/repo/a.py:12", "open …/a.py:12"),
+        ("file:///home/someone/a.py", "file://…/a.py"),
+        ("cd /home/someone && ls", "cd ~ && ls"),
+        ('{"cwd": "/Users/someone/x y"}', '{"cwd": "…/x y"}'),
+        ("~/.config/dop/policy.yaml", "…/policy.yaml"),
+        ("/tmp/claude-1000/scratch/out.txt", "…/out.txt"),
+        (r"C:\Users\someone\a.py", "[path]"),
+        (r"C:\\Users\\someone\\a.py", "[path]"),
+        ("projects/-home-someone-work/x", "projects/[path]/x"),
+        ("mail someone@example.com now", "mail [address] now"),
+        ("http://10.1.2.3:80 and http://127.0.0.1:80", "http://[host]:80 and http://127.0.0.1:80"),
+        ("sk-ant-REDACTED", "[key]"),
+        ("Authorization: Bearer abcdefgh12345", "Authorization: [key]"),
+        ("API_KEY=abcdef123456 run", "[key] run"),
+        ('"password": "hunter2222"', '"[key]"'),
+        ("https://me:hunter22@host.example/x", "https://[key]@host.example/x"),
+        ("0123456789abcdef0123456789abcdef", "[key]"),
+        ("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "[key]"),
+        ("Someone wrote it, SOMEONE did", "[name] wrote it, [name] did"),
+        ("\x1b[31mred\x1b[0m \x07bell\u202e", "red bell"),
+        ("tests/test_a.py::test_x passed, src/a/b.py", "tests/test_a.py::test_x passed, src/a/b.py"),
+        ("@pytest.mark.parametrize 42 tokens: 1200", "@pytest.mark.parametrize 42 tokens: 1200"),
+    ],
+)
+def test_scrubber_takes_out_what_names_a_machine_or_a_person(text: str, public: str) -> None:
+    assert Scrubber(["someone"])(text) == public
+
+
+def test_the_recording_holds_no_content_unless_asked(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    assert "details" not in recording(tmp_path, WAVE)
+
+
+def test_every_attempt_has_its_content(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    data = recording(tmp_path, WAVE, Scrubber([]))
+    keys = ("lane", "flow", "step_id", "started_at")
+    assert [[d[k] for k in keys] for d in data["details"]] == [[a[k] for k in keys] for a in data["attempts"]]
+    parked = next(d for d in data["details"] if d["lane"] == RUN and d["step_id"] == "implement")
+    assert parked["input_kind"] == "prompt"
+    assert "Give every tile a stable address" in parked["input"]
+    assert parked["outputs"][0]["key"] == "task.park"
+    assert [step["kind"] for step in parked["session"]] == ["session", *["tool"] * 4, "text", "result"]
+    review = next(d for d in data["details"] if d["step_id"] == "review" and "medium" in d["outputs"][0]["text"])
+    assert review["outputs"][0]["text"].startswith("medium · contours.py:12 · An empty grid raises\n")
+    gate = next(d for d in data["details"] if d["step_id"] == "gate" and d["exit_code"] == 1)
+    assert gate["session"][0]["kind"] == "raw"
+    assert "1 failed" in gate["session"][0]["text"]
+
+
+def test_content_passes_the_scrubber_and_stays_within_its_size(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    log = tmp_path / RUN / "logs" / "unit_plan-1.jsonl"
+    text = "look at /home/someone/secret.txt " + "é" * 9000
+    line = {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+    log.write_text("\n".join([json.dumps(line, ensure_ascii=False)] * 60), encoding="utf-8")
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("ask someone@example.com", encoding="utf-8")
+    scrub = Scrubber([])
+    data = recording(tmp_path, WAVE, scrub)
+    plan = next(d for d in data["details"] if d["lane"] == RUN and d["step_id"] == "plan")
+    assert plan["input"] == "ask [address]"
+    assert "/home" not in json.dumps(plan)
+    assert plan["session"][0]["text"].endswith("characters left out]")
+    assert len(plan["session"][0]["text"]) < TEXT_CHARS + 60
+    assert plan["left_out"] == 60 - len(plan["session"]) > 0
+    assert len(json.dumps(plan, ensure_ascii=False).encode()) <= ATTEMPT_BYTES
+    assert scrub.counts["addresses"] == 1
+    assert scrub.counts["paths"] == 60
+
+
+def test_cli_prints_content_only_with_details(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    args = [WAVE, "--runs-dir", str(tmp_path), "--export"]
+    plain = CliRunner().invoke(app, args)
+    assert "details" not in json.loads(plain.stdout)
+    full = CliRunner().invoke(app, [*args, "--details", "--hide", "atlas"])
+    assert full.exit_code == 0
+    assert "holds prompts, outputs and sessions of 66 attempts" in full.stderr
+    assert "read the rest before you publish it" in full.stderr
+    assert "atlas" not in json.dumps(json.loads(full.stdout)["details"]).lower()
+    alone = CliRunner().invoke(app, [WAVE, "--runs-dir", str(tmp_path), "--details"])
+    assert alone.exit_code == 2
