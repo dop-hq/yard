@@ -2,22 +2,23 @@
 
 - **Project:** dop-yard
 - **Event:** Build Break
-- **What it does:** Read-only local web view of dopflow waves (train graph, timetable, departure board, attempt drawer) and workflows for review (Ablauf, Fahrplan, Kursbuch).
-- **Live app:** not deployed
+- **What it does:** Shows waves of coding agents run by dopflow: a read-only local web view (train graph, timetable, departure board, attempt drawer, workflow review) and a public page, made for a phone, that replays a recorded wave with its lanes, duration and cost.
+- **Live app:** https://original-dinosaur-861.convex.site
 - **Repo:** https://github.com/dop-hq/yard
-- **Frontend:** not deployed
-- **Convex deployment:** not deployed
-- **Components:** none
-- **Partner stack:** none yet
-- **Convex features:** none yet
+- **Frontend:** Convex static hosting
+- **Convex deployment:** https://original-dinosaur-861.convex.cloud
+- **Components:** @convex-dev/static-hosting
+- **Partner stack:** convex, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations (internal), realtime queries, registered component
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-18T14:49:29Z
-- **Last updated:** 2026-12-22T17:42:36Z
+- **Last updated:** 2026-12-23T00:07:19Z
 
 ## Partner evidence
 
-None yet.
+- **Convex:** stores recordings of waves in four indexed tables, serves them through public queries, one of which the page subscribes to, takes them in through internal mutations, and hosts the page through the static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/convex/convex.config.ts`, `hosted/web/main.ts`)
+- **Sentry:** reports the errors of the hosted page's own code, without user data, cookies, locale or replay content; on in the published page, off in a build without a DSN (`hosted/web/errors.ts`, `hosted/web/main.ts`, `hosted/scripts/build.mjs`)
 
 ## Log
 
@@ -38,3 +39,12 @@ Added optional `started_at` disambiguation to `/api/attempt`, `attempt_payload`,
 
 ### 2026-12-22 - 48c1753
 Published at `dop-hq/yard` under the MIT license, with the earlier history squashed into e74deab; the commit ids in the entries above are not part of the public history. The publication includes the `started_at` change above. dopflow and its harness adapters now resolve from `github.com/dop-hq/flow`, so an install from GitHub can find them (`LICENSE`, `pyproject.toml`, `README.md`).
+
+### 2026-12-22 - 9e4b677
+Gave a hosted page its own premises beside the local view, which stays offline and read-only (`docs/adr/0002-hosted-yard.md`). `dop-yard --export` prints the recording of an ended wave: an allowlist of metadata without prompts, logs, commands, errors or paths (`src/dop_yard/recording.py`). Convex stores recordings and returns one to the page; tests run the functions without a deployment. Convex features: schema, indexes, query, internal mutations, static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/tests/waves.test.ts`).
+
+### 2026-12-22 - 86fd239
+Built and deployed the hosted yard: a page that replays a wave of an hour and a half in two minutes, with the lanes, the reason a lane is parked, the train graph, and the wave's duration and cost (`hosted/web/replay.ts`, `hosted/web/draw.ts`, `hosted/web/main.ts`, `hosted/scripts/build.mjs`). Sentry receives the page's own errors; a test error from the live page arrived (`hosted/web/errors.ts`). The wave shown is demo data and labelled so: a script writes its journals, because the one real wave run for the demo failed in its review step (`tests/simulated_wave.py`, `hosted/demo/recording.json`).
+
+### 2026-12-23 - 43e92d9
+The hosted page opens each attempt with its input, output and session, on a phone and on a desktop (`hosted/web/draw.ts`, `hosted/web/main.ts`). The content comes from a second Convex query when an attempt is opened, and leaves the machine only when the operator exports with `--details`, which replaces paths, addresses, keys and given names (`src/dop_yard/details.py`, `hosted/convex/waves.ts`). A wave larger than one command line is stored in parts (`hosted/scripts/store.mjs`, `hosted/convex/recordings.ts`). A failed wave now says so in the headline.

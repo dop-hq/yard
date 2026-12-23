@@ -1,0 +1,214 @@
+"""The recording of an ended wave: the metadata that may leave the machine (ADR-0002).
+
+`recording` copies an allowlist of fields out of `dopflow.plugin`'s read models. A field that is not
+listed here stays on the machine, one that dopflow adds later included: no prompt, command, output,
+error, session log, account, lane, commit or path. The one free text it carries is the reason a task
+was parked with, as `public_reason` lets it through, unless the caller asks for `dop_yard.details`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from dopflow.plugin import AttemptRead, EdgeRead, RunRead, StepRead, UnitRead, read_wave
+
+from dop_yard.details import Scrubber, details
+
+VERSION = 1
+REASON_CHARS = 160
+PARK_OUTPUT = "task.park"
+
+_NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
+_KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
+_TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
+# what neither a name nor a reason may hold
+_PRIVATE = (
+    re.compile(r"[/\\~@]"),  # a path, a URL or an address
+    re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),  # an IPv4 address
+    re.compile(r"(?:[0-9A-Fa-f]{0,4}:){2,}"),  # an IPv6 address
+    re.compile(r"\b\w[\w-]*\.[A-Za-z]\w*\b"),  # a host or a file name
+    re.compile(r"\b(?:sk|pk|ghp|gho|ghs|xox[a-z]|AKIA|eyJ)[-_\w]{8,}"),  # a key with a known prefix
+    re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{12,}\b"),  # letters and digits mixed, as in a key or a hash
+)
+# what a reason may not hold either
+_PRIVATE_TEXT = (
+    re.compile(r"[\w-]{20,}"),
+    re.compile(r"\b[\w-]+:\d{2,5}\b"),  # a host with its port
+    re.compile(r"\b(?:password|passwd|secret|token|credential|api[ _-]?key)s?\b", re.IGNORECASE),
+)
+
+
+def public_reason(text: str) -> str | None:
+    """`text` as one line of at most `REASON_CHARS` characters; None when it is empty, holds a
+    character that does not print, or holds what looks like a path, an address, a host, a file name or a credential."""
+    line = " ".join(text.split())
+    if not line.isprintable():  # a control or a direction character
+        return None
+    if not line or any(pattern.search(line) for pattern in (*_PRIVATE, *_PRIVATE_TEXT)):
+        return None
+    return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
+
+
+def _plain(value: str) -> bool:
+    return bool(_NAME.fullmatch(value)) and not any(pattern.search(value) for pattern in _PRIVATE)
+
+
+def _name(what: str, value: str) -> str:
+    """`value` when it is a plain name. A step, task or flow is not named by a path, an address or a
+    key, so one that is stops the export instead of reaching the page."""
+    if not _plain(value):
+        raise ValueError(f"the {what} {value!r} is no plain name; the recording leaves it out by not being written")
+    return value
+
+
+def _totals(of: RunRead | AttemptRead) -> dict[str, Any]:
+    return {key: getattr(of, key) for key in _TOTALS}
+
+
+def _edge(edge: EdgeRead | None) -> dict[str, Any] | None:
+    if edge is None:
+        return None
+    return {"target": _name("edge target", edge.goto or edge.call or "end"), "max": edge.max}
+
+
+def _step(step: StepRead) -> dict[str, Any]:
+    return {
+        "step_id": _name("step", step.step_id),
+        "type": _name("step type", step.type),
+        "access": step.access,
+        "run": _name("flow", step.run) if step.run else None,
+        "on_fail": _edge(step.on_fail),
+        "on_findings": _edge(step.on_findings),
+    }
+
+
+def _attempt(attempt: AttemptRead) -> dict[str, Any]:
+    findings = [v for k, v in attempt.outputs.items() if k.endswith(".findings") and isinstance(v, list)]
+    edge = attempt.edge
+    return {
+        "lane": attempt.run_id,
+        "flow": _name("flow", attempt.flow),
+        "step_id": _name("step", attempt.step_id),
+        "node_type": _name("node type", attempt.node_type),
+        "attempt": attempt.attempt,
+        "status": attempt.status,
+        "started_at": attempt.started_at,
+        "ended_at": attempt.ended_at,
+        "runner": attempt.runner if attempt.runner and _plain(attempt.runner) else None,
+        **_totals(attempt),
+        "findings": sum(len(found) for found in findings) if findings else None,
+        "edge": {"edge": edge.edge, "target": _name("edge target", edge.target), "count": edge.count} if edge else None,
+    }
+
+
+def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
+    """Why the lane is parked: the kind and reason its last step delivered as `task.park`, or, for a
+    lane held on a step or an account limit, the step alone."""
+    if run is None or status not in ("parked", "interrupted"):
+        return None
+    for attempt in reversed(run.attempts):
+        park = attempt.outputs.get(PARK_OUTPUT)
+        if isinstance(park, dict):
+            kind = str(park.get("kind") or "")
+            return {
+                "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
+                "step": _name("step", attempt.step_id),
+                "reason": public_reason(str(park.get("reason") or "")),
+            }
+    step = _name("step", run.attempts[-1].step_id) if run.attempts else None
+    return {"kind": "waiting", "step": step, "reason": None}
+
+
+def _lane(run: RunRead | None, unit: UnitRead | None, order: int) -> dict[str, Any]:
+    earlier = run is not None and (unit is None or unit.run_id != run.run_id)
+    if unit is not None and not earlier:
+        status = "queued" if unit.status == "waiting" and run is None else unit.status
+    else:
+        assert run is not None
+        status = "ok" if run.status == "completed" else run.status
+    tasks = unit.tasks if unit is not None else run.tasks if run is not None else []
+    label = unit.id if unit is not None else ", ".join(tasks)
+    return {
+        "key": run.run_id if run is not None else f"unit:{label}",
+        "label": _name("lane", label),
+        "tasks": [_name("task", task) for task in tasks],
+        "order": order,
+        "pool": _pool(unit),
+        "earlier": earlier,
+        "status": status,
+        "park": _park(run, status),
+        "started_at": run.started_at if run is not None else None,
+        "finished_at": run.finished_at if run is not None else None,
+        **(_totals(run) if run is not None else {"tokens": 0, "cost_usd": None, "cost_usd_estimated": None}),
+    }
+
+
+def _pool(unit: UnitRead | None) -> str | None:
+    """The pool's node id `<flow>/<step>`, each half checked as a name."""
+    if unit is None:
+        return None
+    return "/".join(_name("pool", part) for part in unit.pool.split("/", 1))
+
+
+def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None) -> dict[str, Any]:
+    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
+    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
+
+    Raises:
+        LookupError: no such wave.
+        ValueError: the wave still runs, or a name in it is a path, an address or a key.
+    """
+    wave = read_wave(runs_dir, run_id)
+    if wave is None:
+        raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
+    if wave.live:
+        raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
+    runs = {run.run_id: run for run in wave.runs}
+    pools = list(dict.fromkeys(unit.pool for unit in wave.units))
+    units = sorted(wave.units, key=lambda unit: (pools.index(unit.pool), unit.order))
+    lanes: list[dict[str, Any]] = []
+    for order, unit in enumerate(units, start=1):
+        latest = runs.get(unit.run_id) if unit.run_id else None
+        earlier = [r for r in wave.runs if r is not latest and set(r.tasks) & set(unit.tasks)]
+        lanes += [_lane(run, unit, order) for run in earlier if all(lane["key"] != run.run_id for lane in lanes)]
+        lanes.append(_lane(latest, unit, order))
+    workflow = wave.workflow
+    data: dict[str, Any] = {
+        "version": VERSION,
+        "source": "recorded",
+        "wave": {
+            "run_id": wave.wave.run_id,
+            "status": wave.wave.status,
+            "started_at": wave.wave.started_at,
+            "finished_at": wave.wave.finished_at,
+            **_totals(wave.wave),
+        },
+        "workflow": {
+            "name": _name("workflow", workflow.name if workflow else wave.wave.workflow),
+            "entry": _name("flow", workflow.entry if workflow else wave.wave.entry),
+            "land": _name("flow", workflow.land) if workflow and workflow.land else None,
+            "flows": [
+                {"name": _name("flow", name), "steps": [_step(step) for step in steps]}
+                for name, steps in (workflow.flows if workflow else {}).items()
+            ],
+        },
+        "lanes": lanes,
+        "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
+    }
+    if scrub is not None:
+        _hide_names(data, scrub)
+        data["details"] = details(runs_dir, wave, scrub)
+    return data
+
+
+def _hide_names(data: dict[str, Any], scrub: Scrubber) -> None:
+    """Replace the names in the park reasons, and stop the export when one stands in an id or a name
+    of the workflow: a replacement there would tear lanes, steps and attempts apart."""
+    for lane in data["lanes"]:
+        if lane["park"] and lane["park"]["reason"]:
+            lane["park"]["reason"] = scrub.names(lane["park"]["reason"])
+    if found := scrub.named(json.dumps(data, ensure_ascii=False)):
+        raise ValueError(f"{found!r} stands in a task id or a name of the workflow; rename it there or do not hide it")

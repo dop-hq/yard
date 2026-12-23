@@ -1,0 +1,309 @@
+import { ConvexClient } from "convex/browser";
+import { api } from "../convex/_generated/api";
+import type { Attempt, Detail, Shown } from "../convex/recording";
+import {
+  attemptHead,
+  attemptId,
+  attemptPane,
+  attemptRow,
+  boardOrder,
+  graph,
+  type Layout,
+  laneRow,
+  layout,
+  rowHeight,
+  sourceLabel,
+  summary,
+  TABS,
+  type Tab,
+  waveLane,
+} from "./draw";
+import { report, startErrorReporting } from "./errors";
+import { duration } from "./format";
+import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
+
+// The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
+// starts anew for every visitor. It writes nothing.
+
+declare const CONVEX_URL: string;
+declare const SENTRY_DSN: string;
+declare const RELEASE: string;
+
+startErrorReporting(SENTRY_DSN, RELEASE);
+
+const FRAME_MS = 100;
+const SLOW_MS = 8000;
+const PHONE = matchMedia("(max-width: 899px)");
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`the page has no #${id}`);
+  return element as T;
+};
+const scrub = $<HTMLInputElement>("scrub");
+const query = new URLSearchParams(location.search);
+
+let recording: Shown | null = null;
+let plan: Layout | null = null;
+let clock: Clock = { moment: 0, since: null };
+let followed: string | null = null;
+let opened: string | null = null; // the id of the open attempt
+let tab: Tab = "output";
+/** Contents by run and attempt; undefined while one loads. */
+const contents = new Map<string, Detail | null | undefined>();
+let hiddenWhilePlaying = false;
+const html = new WeakMap<Element, string>();
+
+/** Set an element's markup when it changed. */
+function put(element: Element, markup: string): void {
+  if (html.get(element) === markup) return;
+  html.set(element, markup);
+  element.innerHTML = markup;
+}
+
+function notice(text: string | null): void {
+  $("notice").hidden = text === null;
+  $("notice").textContent = text ?? "";
+}
+
+const now = (): number => {
+  if (!recording) return 0;
+  return momentOf(clock, performance.now(), speed(recording), span(recording).end);
+};
+
+function play(from: number): void {
+  clock = { moment: from, since: performance.now() };
+  render();
+}
+
+function pause(): void {
+  clock = { moment: now(), since: null };
+  render();
+}
+
+/**
+ * Fill a list with one `<li>` per item. An item keeps its elements from frame to frame, so a press
+ * or the focus survives; `fill` gets the row's button and the element after it.
+ */
+function rows<T>(list: Element, items: [string, T][], after: string, fill: (row: HTMLElement[], item: T) => void): void {
+  const had = new Map([...list.children].map((row) => [(row as HTMLElement).dataset.key, row as HTMLElement]));
+  const wanted = items.map(([key, item]) => {
+    const row = had.get(key) ?? document.createElement("li");
+    if (!row.dataset.key) {
+      row.dataset.key = key;
+      row.innerHTML = `<button type="button"></button>${after}`;
+    }
+    fill([...row.children] as HTMLElement[], item);
+    return row;
+  });
+  if (wanted.length === list.children.length && wanted.every((row, i) => list.children[i] === row)) return;
+  const held = document.activeElement;
+  list.replaceChildren(...wanted);
+  if (held instanceof HTMLElement && list.contains(held)) held.focus({ preventScroll: true });
+}
+
+function renderBoard(view: WaveView, data: Shown): void {
+  const own = waveLane(view, data);
+  const lanes = [...boardOrder(view.lanes), ...(own ? [own] : [])];
+  const items = lanes.map((lane): [string, typeof lane] => [lane.key, lane]);
+  rows($("lanes"), items, `<ol class="attempts" hidden></ol>`, ([button, attempts], lane) => {
+    if (!button || !attempts) return;
+    const open = followed === lane.key;
+    put(button, laneRow(lane, view, data));
+    button.setAttribute("aria-expanded", String(open));
+    attempts.hidden = !open;
+    if (!open) return;
+    const own = lane.attempts.map((attempt): [string, Attempt] => [attemptId(attempt), attempt]);
+    rows(attempts, own, "", ([row], attempt) => {
+      if (!row) return;
+      put(row, attemptRow(attempt, view));
+      row.setAttribute("aria-pressed", String(opened === attemptId(attempt)));
+    });
+  });
+  $("empty").hidden = lanes.length > 0;
+}
+
+/** Fetch what the open attempt read and wrote, once. */
+function load(data: Shown, attempt: Attempt, key: string): void {
+  if (contents.has(key)) return;
+  contents.set(key, data.details ? undefined : null);
+  if (!data.details) return;
+  const { lane, flow, step_id, started_at } = attempt;
+  client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at }).then(
+    (detail) => {
+      contents.set(key, detail);
+      render();
+    },
+    (error) => {
+      contents.delete(key);
+      close();
+      notice("The attempt could not be read. Open it again to try once more.");
+      report(error);
+    },
+  );
+}
+
+function renderDetail(view: WaveView, data: Shown): void {
+  const panel = $<HTMLDialogElement>("detail");
+  const lane = view.lanes.find((one) => one.key === followed);
+  const attempts = lane?.attempts ?? (followed === data.wave.run_id ? view.steps : []);
+  const attempt = attempts.find((one) => attemptId(one) === opened);
+  if (!attempt) opened = null;
+  document.body.classList.toggle("detail-open", attempt !== undefined);
+  if (!attempt) {
+    if (panel.open) panel.close();
+    return;
+  }
+  const key = `${data.wave.run_id} ${attemptId(attempt)}`;
+  load(data, attempt, key);
+  put($("detail-head"), attemptHead(attempt, view, lane?.label ?? "wave"));
+  for (const name of TABS) {
+    const button = $(`tab-${name}`);
+    button.setAttribute("aria-selected", String(name === tab));
+    button.tabIndex = name === tab ? 0 : -1;
+  }
+  $("pane").setAttribute("aria-labelledby", `tab-${tab}`);
+  const pane = attemptPane(attempt, contents.get(key), tab);
+  if (html.get($("pane")) !== pane) $("pane").scrollTop = 0;
+  put($("pane"), pane);
+  if (!panel.open) PHONE.matches ? panel.showModal() : panel.show();
+}
+
+function close(): void {
+  opened = null;
+  render();
+}
+
+function render(): void {
+  if (!recording || !plan) return;
+  const moment = now();
+  const view = waveAt(recording, moment);
+  if (view.ended) clock = { moment: view.end, since: null };
+  const own = view.steps.length ? recording.wave.run_id : null;
+  if (followed !== own && !view.lanes.some((lane) => lane.key === followed)) followed = null;
+  put($("summary"), summary(view));
+  renderBoard(view, recording);
+  renderDetail(view, recording);
+  const box = $("graph");
+  const width = box.clientWidth;
+  const row = PHONE.matches ? 19 : rowHeight(plan.rows.length, box.clientHeight);
+  put(box, graph(view, recording, plan, { width, names: PHONE.matches ? 112 : 176, row }, followed));
+
+  const playing = clock.since !== null;
+  $("play").textContent = playing ? "Pause" : view.ended ? "Replay" : "Play";
+  scrub.value = String(Math.round(((moment - view.start) / (view.end - view.start || 1)) * 1000));
+  const position = `${duration(moment - view.start)} of ${duration(view.end - view.start)}`;
+  scrub.setAttribute("aria-valuetext", `${position} of the wave`);
+  $("position").textContent = position;
+  document.title = `${view.lanes.filter((lane) => lane.status === "ok").length} landed · dop yard`;
+}
+
+function show(data: Shown): void {
+  const first = recording === null;
+  recording = data;
+  plan = layout(data);
+  put($("source"), sourceLabel(data));
+  $("workflow").textContent = data.workflow.name;
+  document.body.classList.add("ready");
+  if (!first) return render();
+  const { start, end } = span(data);
+  const asked = momentFromQuery(query.get("at"), start, end);
+  if (asked === null) return play(start);
+  clock = { moment: asked, since: null };
+  render();
+}
+
+$("play").addEventListener("click", () => {
+  if (!recording) return;
+  if (clock.since !== null) return pause();
+  const { start, end } = span(recording);
+  play(clock.moment >= end ? start : clock.moment);
+});
+scrub.addEventListener("input", () => {
+  if (!recording) return;
+  const { start, end } = span(recording);
+  const moment = start + (Number(scrub.value) / 1000) * (end - start);
+  clock = { moment, since: clock.since === null ? null : performance.now() };
+  render();
+});
+$("lanes").addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("button") : null;
+  const key = button?.closest<HTMLElement>("[data-key]")?.dataset.key;
+  if (!button || !key) return;
+  if (button.closest(".attempts")) {
+    opened = opened === key ? null : key;
+  } else {
+    followed = followed === key ? null : key;
+    opened = null;
+  }
+  render();
+});
+$("tabs").addEventListener("click", (event) => {
+  const name = event.target instanceof Element ? event.target.closest("button")?.id.replace("tab-", "") : null;
+  tab = TABS.find((one) => one === name) ?? tab;
+  render();
+});
+$("tabs").addEventListener("keydown", (event) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!step) return;
+  tab = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length] ?? tab;
+  render();
+  $(`tab-${tab}`).focus();
+});
+$("detail-close").addEventListener("click", close);
+$("detail").addEventListener("cancel", (event) => {
+  event.preventDefault();
+  close();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || $<HTMLDialogElement>("detail").matches(":modal")) return;
+  if (opened) return close();
+  followed = null;
+  render();
+});
+// the panel is a sheet of its own on a phone and stands beside the lanes on a desktop
+PHONE.addEventListener("change", () => {
+  $<HTMLDialogElement>("detail").close();
+  render();
+});
+// a phone in the pocket misses nothing: the replay stands while the page is hidden
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    hiddenWhilePlaying = clock.since !== null;
+    if (hiddenWhilePlaying) pause();
+  } else if (hiddenWhilePlaying) {
+    hiddenWhilePlaying = false;
+    play(clock.moment);
+  }
+});
+new ResizeObserver(() => render()).observe($("graph"));
+
+let drawn = 0;
+requestAnimationFrame(function frame(at) {
+  requestAnimationFrame(frame);
+  if (clock.since === null || at - drawn < FRAME_MS) return;
+  drawn = at;
+  render();
+});
+
+const client = new ConvexClient(CONVEX_URL);
+const run_id = query.get("wave");
+const slow = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
+client.onUpdate(
+  api.waves.show,
+  run_id === null ? {} : { run_id },
+  (data) => {
+    clearTimeout(slow);
+    if (!data && recording) return; // the wave is being replaced; what is on the page stays
+    notice(data ? null : run_id === null ? "No wave is stored here yet." : `There is no wave ${run_id} here.`);
+    if (data) {
+      contents.clear();
+      show(data);
+    }
+  },
+  (error) => {
+    clearTimeout(slow);
+    notice("The wave could not be read. Reload the page to try again.");
+    report(error);
+  },
+);

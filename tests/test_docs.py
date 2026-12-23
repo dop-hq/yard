@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 REFERENCE = DOCS / "reference"
-PAGES = ["architecture.md", "view.md", "workflow-view.md", "workflow-drawing.md", "cli.md", "http.md"]
+PAGES = ["architecture.md", "view.md", "workflow-view.md", "workflow-drawing.md", "cli.md", "http.md", "hosted.md"]
 SITE_PAGES = ["contributing/documentation.md"]
 _SECOND_SENTENCE = re.compile(r"[.!?] +[A-Z`]")
 _LIST_NUMBER = re.compile(r"^\s*\d+\. ")

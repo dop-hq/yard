@@ -12,6 +12,6 @@
 
 ## Where to read on
 
-- [Reference](reference/architecture.md): architecture, how to read the view, the command and the HTTP endpoints.
-- [Architecture](adr/0001-architecture.md): premises Y1–Y5 and the placement test every design change is checked against.
+- [Reference](reference/architecture.md): architecture, how to read the view, the command, the HTTP endpoints and the [hosted yard](reference/hosted.md).
+- [Architecture](adr/0001-architecture.md): premises Y1–Y5 of the local view and the placement test, and the [premises H1–H6](adr/0002-hosted-yard.md) of the hosted yard.
 - [Contributing](contributing/index.md): setup, checks, commit form, and how to write these docs.

@@ -1,0 +1,3769 @@
+{
+ "version": 1,
+ "source": "simulated",
+ "wave": {
+  "run_id": "20261221-1700-a71a",
+  "status": "completed",
+  "started_at": "2026-12-21T17:00:00.000000Z",
+  "finished_at": "2026-12-21T18:34:24.000000Z",
+  "tokens": 210600,
+  "cost_usd": 1.17,
+  "cost_usd_estimated": null
+ },
+ "workflow": {
+  "name": "atlas-build",
+  "entry": "wave",
+  "land": "land",
+  "flows": [
+   {
+    "name": "wave",
+    "steps": [
+     {
+      "step_id": "build-lanes",
+      "type": "pool",
+      "access": null,
+      "run": "unit",
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "verify-after-lanes",
+      "type": "exec",
+      "access": "base-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "wave-review",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "triage",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "file-fixes",
+      "type": "file-tasks",
+      "access": null,
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "fix-lanes",
+      "type": "pool",
+      "access": null,
+      "run": "unit",
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "final-verify",
+      "type": "exec",
+      "access": "base-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     }
+    ]
+   },
+   {
+    "name": "unit",
+    "steps": [
+     {
+      "step_id": "plan",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "plan-review",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": {
+       "target": "plan",
+       "max": 2
+      }
+     },
+     {
+      "step_id": "implement",
+      "type": "agent",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "gate",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": {
+       "target": "implement",
+       "max": 3
+      },
+      "on_findings": null
+     },
+     {
+      "step_id": "review",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": {
+       "target": "implement",
+       "max": 3
+      }
+     },
+     {
+      "step_id": "commit",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     }
+    ]
+   },
+   {
+    "name": "land",
+    "steps": [
+     {
+      "step_id": "rebase",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": {
+       "target": "resolve",
+       "max": 2
+      },
+      "on_findings": null
+     },
+     {
+      "step_id": "land-gate",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": {
+       "target": "repair",
+       "max": 1
+      },
+      "on_findings": null
+     },
+     {
+      "step_id": "merge",
+      "type": "exec",
+      "access": "base-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     }
+    ]
+   },
+   {
+    "name": "resolve",
+    "steps": [
+     {
+      "step_id": "resolve-conflicts",
+      "type": "agent",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "land-gate",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": {
+       "target": "resolve-conflicts",
+       "max": 2
+      }
+     }
+    ]
+   },
+   {
+    "name": "repair",
+    "steps": [
+     {
+      "step_id": "repair",
+      "type": "agent",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "land-gate",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     }
+    ]
+   },
+   {
+    "name": "careful-unit",
+    "steps": [
+     {
+      "step_id": "plan",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "implement",
+      "type": "agent",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "gate",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": {
+       "target": "implement",
+       "max": 3
+      },
+      "on_findings": null
+     },
+     {
+      "step_id": "review",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": {
+       "target": "implement",
+       "max": 4
+      }
+     },
+     {
+      "step_id": "second-review",
+      "type": "agent",
+      "access": "read-only",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     },
+     {
+      "step_id": "commit",
+      "type": "exec",
+      "access": "worktree-write",
+      "run": null,
+      "on_fail": null,
+      "on_findings": null
+     }
+    ]
+   }
+  ]
+ },
+ "lanes": [
+  {
+   "key": "20261221-1700-11aa",
+   "label": "ATLAS-11",
+   "tasks": [
+    "ATLAS-11"
+   ],
+   "order": 1,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T17:00:24.000000Z",
+   "finished_at": "2026-12-21T17:24:24.000000Z",
+   "tokens": 273600,
+   "cost_usd": 1.52,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1700-12bb",
+   "label": "ATLAS-12",
+   "tasks": [
+    "ATLAS-12"
+   ],
+   "order": 2,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T17:00:30.000000Z",
+   "finished_at": "2026-12-21T17:35:12.000000Z",
+   "tokens": 383400,
+   "cost_usd": 2.13,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1700-13cc",
+   "label": "ATLAS-13",
+   "tasks": [
+    "ATLAS-13"
+   ],
+   "order": 3,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T17:00:36.000000Z",
+   "finished_at": "2026-12-21T17:54:42.000000Z",
+   "tokens": 730800,
+   "cost_usd": 4.06,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1700-14dd",
+   "label": "ATLAS-14",
+   "tasks": [
+    "ATLAS-14"
+   ],
+   "order": 4,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "parked",
+   "park": {
+    "kind": "decision",
+    "step": "implement",
+    "reason": "Old tile links would break. Keep them for one release, or drop them now?"
+   },
+   "started_at": "2026-12-21T17:00:42.000000Z",
+   "finished_at": "2026-12-21T17:16:21.000000Z",
+   "tokens": 219600,
+   "cost_usd": 1.22,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1717-15ee",
+   "label": "ATLAS-15",
+   "tasks": [
+    "ATLAS-15"
+   ],
+   "order": 5,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T17:17:00.000000Z",
+   "finished_at": "2026-12-21T17:50:36.000000Z",
+   "tokens": 414000,
+   "cost_usd": 2.3,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1725-16ff",
+   "label": "ATLAS-16",
+   "tasks": [
+    "ATLAS-16"
+   ],
+   "order": 6,
+   "pool": "wave/build-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T17:25:00.000000Z",
+   "finished_at": "2026-12-21T17:58:06.000000Z",
+   "tokens": 361800,
+   "cost_usd": 2.0100000000000002,
+   "cost_usd_estimated": null
+  },
+  {
+   "key": "20261221-1812-17ab",
+   "label": "ATLAS-17",
+   "tasks": [
+    "ATLAS-17"
+   ],
+   "order": 7,
+   "pool": "wave/fix-lanes",
+   "earlier": false,
+   "status": "ok",
+   "park": null,
+   "started_at": "2026-12-21T18:12:54.000000Z",
+   "finished_at": "2026-12-21T18:29:54.000000Z",
+   "tokens": 160200,
+   "cost_usd": 0.89,
+   "cost_usd_estimated": null
+  }
+ ],
+ "attempts": [
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "verify-after-lanes",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:58:18.000000Z",
+   "ended_at": "2026-12-21T18:02:18.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "wave-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:02:24.000000Z",
+   "ended_at": "2026-12-21T18:09:24.000000Z",
+   "runner": "claude:opus",
+   "tokens": 158400,
+   "cost_usd": 0.88,
+   "cost_usd_estimated": null,
+   "findings": 1,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "triage",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:09:30.000000Z",
+   "ended_at": "2026-12-21T18:12:30.000000Z",
+   "runner": "claude:opus",
+   "tokens": 52200,
+   "cost_usd": 0.29,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "file-fixes",
+   "node_type": "file-tasks",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:12:36.000000Z",
+   "ended_at": "2026-12-21T18:12:42.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "final-verify",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:30:12.000000Z",
+   "ended_at": "2026-12-21T18:34:12.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:00:24.000000Z",
+   "ended_at": "2026-12-21T17:04:24.000000Z",
+   "runner": "claude:opus",
+   "tokens": 75600,
+   "cost_usd": 0.42,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:04:27.000000Z",
+   "ended_at": "2026-12-21T17:06:27.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 25200,
+   "cost_usd": 0.14,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:06:30.000000Z",
+   "ended_at": "2026-12-21T17:17:30.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 172800,
+   "cost_usd": 0.96,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:17:33.000000Z",
+   "ended_at": "2026-12-21T17:20:03.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:20:06.000000Z",
+   "ended_at": "2026-12-21T17:20:18.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:20:21.000000Z",
+   "ended_at": "2026-12-21T17:20:33.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:20:36.000000Z",
+   "ended_at": "2026-12-21T17:24:06.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:24:09.000000Z",
+   "ended_at": "2026-12-21T17:24:21.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:00:30.000000Z",
+   "ended_at": "2026-12-21T17:05:30.000000Z",
+   "runner": "claude:opus",
+   "tokens": 84600,
+   "cost_usd": 0.47,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:05:33.000000Z",
+   "ended_at": "2026-12-21T17:08:03.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 28800,
+   "cost_usd": 0.16,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:08:06.000000Z",
+   "ended_at": "2026-12-21T17:21:06.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 201600,
+   "cost_usd": 1.12,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "failed",
+   "started_at": "2026-12-21T17:21:09.000000Z",
+   "ended_at": "2026-12-21T17:23:09.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": {
+    "edge": "on_fail",
+    "target": "implement",
+    "count": 1
+   }
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:23:12.000000Z",
+   "ended_at": "2026-12-21T17:28:12.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 68400,
+   "cost_usd": 0.38,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:28:15.000000Z",
+   "ended_at": "2026-12-21T17:30:51.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:30:54.000000Z",
+   "ended_at": "2026-12-21T17:31:06.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:31:09.000000Z",
+   "ended_at": "2026-12-21T17:31:21.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:31:24.000000Z",
+   "ended_at": "2026-12-21T17:34:54.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:34:57.000000Z",
+   "ended_at": "2026-12-21T17:35:09.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:00:36.000000Z",
+   "ended_at": "2026-12-21T17:06:36.000000Z",
+   "runner": "claude:opus",
+   "tokens": 109800,
+   "cost_usd": 0.61,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:06:39.000000Z",
+   "ended_at": "2026-12-21T17:09:39.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 36000,
+   "cost_usd": 0.2,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:09:42.000000Z",
+   "ended_at": "2026-12-21T17:27:42.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 313200,
+   "cost_usd": 1.74,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:27:45.000000Z",
+   "ended_at": "2026-12-21T17:30:09.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:30:12.000000Z",
+   "ended_at": "2026-12-21T17:36:12.000000Z",
+   "runner": "claude:opus",
+   "tokens": 104400,
+   "cost_usd": 0.58,
+   "cost_usd_estimated": null,
+   "findings": 2,
+   "edge": {
+    "edge": "on_findings",
+    "target": "implement",
+    "count": 1
+   }
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:36:15.000000Z",
+   "ended_at": "2026-12-21T17:43:15.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 93600,
+   "cost_usd": 0.52,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:43:18.000000Z",
+   "ended_at": "2026-12-21T17:45:48.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "node_type": "agent",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:45:51.000000Z",
+   "ended_at": "2026-12-21T17:49:51.000000Z",
+   "runner": "claude:opus",
+   "tokens": 73800,
+   "cost_usd": 0.41,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:49:54.000000Z",
+   "ended_at": "2026-12-21T17:50:06.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:50:09.000000Z",
+   "ended_at": "2026-12-21T17:50:21.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:50:24.000000Z",
+   "ended_at": "2026-12-21T17:54:24.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:54:27.000000Z",
+   "ended_at": "2026-12-21T17:54:39.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:00:42.000000Z",
+   "ended_at": "2026-12-21T17:05:42.000000Z",
+   "runner": "claude:opus",
+   "tokens": 79200,
+   "cost_usd": 0.44,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:05:45.000000Z",
+   "ended_at": "2026-12-21T17:08:15.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 27000,
+   "cost_usd": 0.15,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:08:18.000000Z",
+   "ended_at": "2026-12-21T17:16:18.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 113400,
+   "cost_usd": 0.63,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:17:00.000000Z",
+   "ended_at": "2026-12-21T17:22:00.000000Z",
+   "runner": "claude:opus",
+   "tokens": 88200,
+   "cost_usd": 0.49,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:22:03.000000Z",
+   "ended_at": "2026-12-21T17:24:33.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 32400,
+   "cost_usd": 0.18,
+   "cost_usd_estimated": null,
+   "findings": 1,
+   "edge": {
+    "edge": "on_findings",
+    "target": "plan",
+    "count": 1
+   }
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:24:36.000000Z",
+   "ended_at": "2026-12-21T17:27:36.000000Z",
+   "runner": "claude:opus",
+   "tokens": 48600,
+   "cost_usd": 0.27,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 2,
+   "status": "completed",
+   "started_at": "2026-12-21T17:27:39.000000Z",
+   "ended_at": "2026-12-21T17:29:39.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 27000,
+   "cost_usd": 0.15,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:29:42.000000Z",
+   "ended_at": "2026-12-21T17:43:42.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 217800,
+   "cost_usd": 1.21,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:43:45.000000Z",
+   "ended_at": "2026-12-21T17:46:15.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:46:18.000000Z",
+   "ended_at": "2026-12-21T17:46:30.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:46:33.000000Z",
+   "ended_at": "2026-12-21T17:46:45.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:46:48.000000Z",
+   "ended_at": "2026-12-21T17:50:18.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:50:21.000000Z",
+   "ended_at": "2026-12-21T17:50:33.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:25:00.000000Z",
+   "ended_at": "2026-12-21T17:29:00.000000Z",
+   "runner": "claude:opus",
+   "tokens": 70200,
+   "cost_usd": 0.39,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:29:03.000000Z",
+   "ended_at": "2026-12-21T17:31:03.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 23400,
+   "cost_usd": 0.13,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:31:06.000000Z",
+   "ended_at": "2026-12-21T17:43:06.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 185400,
+   "cost_usd": 1.03,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:43:09.000000Z",
+   "ended_at": "2026-12-21T17:45:39.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:45:42.000000Z",
+   "ended_at": "2026-12-21T17:45:54.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:45:57.000000Z",
+   "ended_at": "2026-12-21T17:46:09.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "failed",
+   "started_at": "2026-12-21T17:46:12.000000Z",
+   "ended_at": "2026-12-21T17:49:12.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": {
+    "edge": "on_fail",
+    "target": "repair",
+    "count": 1
+   }
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "repair",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:49:15.000000Z",
+   "ended_at": "2026-12-21T17:54:15.000000Z",
+   "runner": "claude:opus",
+   "tokens": 82800,
+   "cost_usd": 0.46,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:54:18.000000Z",
+   "ended_at": "2026-12-21T17:57:48.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T17:57:51.000000Z",
+   "ended_at": "2026-12-21T17:58:03.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:12:54.000000Z",
+   "ended_at": "2026-12-21T18:15:54.000000Z",
+   "runner": "claude:opus",
+   "tokens": 55800,
+   "cost_usd": 0.31,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:15:57.000000Z",
+   "ended_at": "2026-12-21T18:17:27.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 18000,
+   "cost_usd": 0.1,
+   "cost_usd_estimated": null,
+   "findings": 0,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:17:30.000000Z",
+   "ended_at": "2026-12-21T18:23:30.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 86400,
+   "cost_usd": 0.48,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:23:33.000000Z",
+   "ended_at": "2026-12-21T18:26:03.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "commit",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:26:06.000000Z",
+   "ended_at": "2026-12-21T18:26:18.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "rebase",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:26:21.000000Z",
+   "ended_at": "2026-12-21T18:26:33.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "land-gate",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:26:36.000000Z",
+   "ended_at": "2026-12-21T18:29:36.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "merge",
+   "node_type": "exec",
+   "attempt": 1,
+   "status": "completed",
+   "started_at": "2026-12-21T18:29:39.000000Z",
+   "ended_at": "2026-12-21T18:29:51.000000Z",
+   "runner": null,
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  }
+ ],
+ "details": [
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "verify-after-lanes",
+   "started_at": "2026-12-21T17:58:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ verify-after-lanes\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "wave-review",
+   "started_at": "2026-12-21T18:02:24.000000Z",
+   "input_kind": "prompt",
+   "input": "# atlas-build: The whole wave\n\nSimulated prompt; no agent read it.\n\nReview what the landed tasks changed together. Look for what no single task could see.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "wave-review.findings",
+     "text": "medium · tile_cache.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 1 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "triage",
+   "started_at": "2026-12-21T18:09:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# atlas-build: The whole wave\n\nSimulated prompt; no agent read it.\n\nDecide for each finding whether it is fixed now, becomes a task, or is dropped.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "file-fixes",
+   "started_at": "2026-12-21T18:12:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ file-fixes\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-a71a",
+   "flow": "wave",
+   "step_id": "final-verify",
+   "started_at": "2026-12-21T18:30:12.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ final-verify\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:24.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:04:27.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:06:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-11: Cache map tiles on disk\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_cache.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:17:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:20:06.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:20:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:20:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-11aa",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:24:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:05:33.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:08:06.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_queue.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:21:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": "simulated: 1 test failed",
+   "exit_code": 1,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n1 failed, 41 passed in 63.20s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:23:12.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-12: Load tiles in the order the reader sees them\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_queue.py`, `tests/test_tile_queue.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_queue.py",
+     "output": "# tile_queue.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_queue.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_queue.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:28:15.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:30:54.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:31:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:31:24.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-12bb",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:34:57.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:36.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:06:39.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:09:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_contours.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:27:45.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "started_at": "2026-12-21T17:30:12.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the change against the task. Report each defect with its file and line.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "review.findings",
+     "text": "medium · contours.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid.\n\nmedium · contours.py:42 · The last column is skipped\nThe range ends one short, so the right edge of the map stays without a line."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 2 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:36:15.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "contours.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_contours.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "review",
+   "started_at": "2026-12-21T17:45:51.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-13: Draw contour lines from the height grid\n\nSimulated prompt; no agent read it.\n\nFiles: `contours.py`, `tests/test_contours.py`\n\nReview the change against the task. Report each defect with its file and line.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "contours.py",
+     "output": "# contours.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:49:54.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:50:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:50:24.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-13cc",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:54:27.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:00:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:05:45.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1700-14dd",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:08:18.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-14: Give every tile a stable address\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_links.py`, `tests/test_tile_links.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "task.park",
+     "text": "{\n  \"kind\": \"decision\",\n  \"reason\": \"Old tile links would break. Keep them for one release, or drop them now?\"\n}"
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_links.py",
+     "output": "# tile_links.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_links.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_links.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_links.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I stop here, because this needs a decision. Old tile links would break. Keep them for one release, or drop them now?",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:17:00.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:22:03.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "medium · scale_bar.py:12 · An empty grid raises\nThe first row is read before its length is checked. Return no lines for an empty grid."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "I found 1 thing(s) that must change before this lands.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:24:36.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:27:39.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:29:42.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-15: Show the scale bar in both units\n\nSimulated prompt; no agent read it.\n\nFiles: `scale_bar.py`, `tests/test_scale_bar.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "scale_bar.py",
+     "output": "# scale_bar.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_scale_bar.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "scale_bar.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_scale_bar.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:45.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:46:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:46:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:46:48.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1717-15ee",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:50:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T17:25:00.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T17:29:03.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T17:31:06.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_place_search.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T17:43:09.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T17:45:42.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T17:45:57.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:46:12.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": "simulated: 1 test failed",
+   "exit_code": 1,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n1 failed, 41 passed in 63.20s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "repair",
+   "started_at": "2026-12-21T17:49:15.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-16: Search places without accents\n\nSimulated prompt; no agent read it.\n\nFiles: `place_search.py`, `tests/test_place_search.py`\n\nThe gate failed after the rebase. Find the cause and repair it without changing the task's scope.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "place_search.py",
+     "output": "# place_search.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "place_search.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_place_search.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "repair",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T17:54:18.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1725-16ff",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T17:57:51.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan",
+   "started_at": "2026-12-21T18:12:54.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nWrite a plan for the task: the files you change, the tests you add, and what stays as it is.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "opus (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The plan is ready.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "plan-review",
+   "started_at": "2026-12-21T18:15:57.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nReview the plan against the task. Report a finding for each gap, or an empty list.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [
+    {
+     "key": "plan-review.findings",
+     "text": "No findings."
+    }
+   ],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "Nothing left to report.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "implement",
+   "started_at": "2026-12-21T18:17:30.000000Z",
+   "input_kind": "prompt",
+   "input": "# ATLAS-17: Name the missing tile in the error\n\nSimulated prompt; no agent read it.\n\nFiles: `tile_cache.py`, `tests/test_tile_cache.py`\n\nImplement the plan test-first. Change only the files the task names.\n",
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "session",
+     "title": "sonnet (simulated)",
+     "text": "",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Read",
+     "text": "tile_cache.py",
+     "output": "# tile_cache.py\n…",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tests/test_tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Edit",
+     "text": "tile_cache.py",
+     "output": "The file has been updated.",
+     "failed": false
+    },
+    {
+     "kind": "tool",
+     "title": "Bash",
+     "text": "pytest -q tests/test_tile_cache.py",
+     "output": "6 passed in 0.21s",
+     "failed": false
+    },
+    {
+     "kind": "text",
+     "title": "",
+     "text": "The change is in and its tests pass.",
+     "output": "",
+     "failed": false
+    },
+    {
+     "kind": "result",
+     "title": "success",
+     "text": "",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "gate",
+   "started_at": "2026-12-21T18:23:33.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "unit",
+   "step_id": "commit",
+   "started_at": "2026-12-21T18:26:06.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ commit\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "rebase",
+   "started_at": "2026-12-21T18:26:21.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ rebase\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "land-gate",
+   "started_at": "2026-12-21T18:26:36.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ land-gate\n42 passed in 61.70s",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  },
+  {
+   "lane": "20261221-1812-17ab",
+   "flow": "land",
+   "step_id": "merge",
+   "started_at": "2026-12-21T18:29:39.000000Z",
+   "input_kind": "command",
+   "input": null,
+   "error": null,
+   "exit_code": 0,
+   "outputs": [],
+   "session": [
+    {
+     "kind": "raw",
+     "title": "",
+     "text": "$ merge\nok",
+     "output": "",
+     "failed": false
+    }
+   ],
+   "left_out": 0
+  }
+ ]
+}
