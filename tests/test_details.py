@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,17 @@ RUN = "20261221-1700-14dd"
         ("to 2001:db8::7 and fe80::1, not ::1", "to [host] and [host], not ::1"),
         ("at 12:30:45 in test_a.py::test_x", "at 12:30:45 in test_a.py::test_x"),
         ("total_tokens: 1234567", "total_tokens: 1234567"),
+        ('"tokens": 1234567, "a": 1', '"tokens": 1234567, "a": 1'),
+        ("password=123456-abcdef", "[key]"),
+        ("token: 12345678", "[key]"),
+        (r'PASSWORD="ab\"cd\\efgh" next', '[key]" next'),
+        (r"PASSWORD=abc\new12345 next", "[key] next"),
+        (r"{\"secret\": \"ab c\\d\"}", r"{\"[key]\"}"),
+        ("AccountKey=abcdefgh12345678==", "[key]"),
+        ("SIGNING_KEY: 98765432", "[key]"),
+        ("x=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "x=[key]"),
+        (r"C:\someone and D\someone", r"[path] and D\[name]"),
+        ("monkey: bananas and keyboard=qwertz1", "monkey: bananas and keyboard=qwertz1"),
         ("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "[key]"),
         ("Someone wrote it, SOMEONE did", "[name] wrote it, [name] did"),
         ("\x1b[31mred\x1b[0m \x07bell\u202e", "red bell"),
@@ -132,3 +144,25 @@ def test_a_hidden_name_leaves_the_park_reason_and_stops_an_export_that_needs_it(
     assert parked["park"]["reason"].startswith("Old [name] links")
     with pytest.raises(ValueError, match="'atlas' stands in a task id"):
         recording(tmp_path, WAVE, Scrubber(["atlas"]))
+
+
+def test_a_name_that_starts_like_an_escape_is_replaced() -> None:
+    assert Scrubber(["nora"])(r"D\nora wrote \nora") == r"D\[name] wrote \[name]"
+
+
+def test_an_entry_named_like_a_credential_goes_whole() -> None:
+    value = {"password": "a b", "api_key": ["x"], "tokens": 1200, "secret": None, "note": "fine"}
+    assert Scrubber([]).value(value) == {
+        "password": "[key]",
+        "api_key": "[key]",
+        "tokens": 1200,
+        "secret": None,
+        "note": "fine",
+    }
+
+
+def test_long_texts_take_no_time() -> None:
+    begin = time.monotonic()
+    for text in ("a-" * 50_000, "x" * 100_000, "password" * 12_000, "a:" * 50_000, "/home/a" * 14_000, "\\" * 100_000):
+        Scrubber(["someone"])(text)
+    assert time.monotonic() - begin < 5
