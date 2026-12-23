@@ -13,11 +13,11 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-18T14:49:29Z
-- **Last updated:** 2026-12-22T23:42:01Z
+- **Last updated:** 2026-12-23T00:07:19Z
 
 ## Partner evidence
 
-- **Convex:** stores recordings of waves in three indexed tables, serves them through a public query that the page subscribes to, takes them in through internal mutations, and hosts the page through the static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/convex/convex.config.ts`, `hosted/web/main.ts`)
+- **Convex:** stores recordings of waves in four indexed tables, serves them through public queries, one of which the page subscribes to, takes them in through internal mutations, and hosts the page through the static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/convex/convex.config.ts`, `hosted/web/main.ts`)
 - **Sentry:** reports the errors of the hosted page's own code, without user data, cookies, locale or replay content; on in the published page, off in a build without a DSN (`hosted/web/errors.ts`, `hosted/web/main.ts`, `hosted/scripts/build.mjs`)
 
 ## Log
@@ -45,3 +45,6 @@ Gave a hosted page its own premises beside the local view, which stays offline a
 
 ### 2026-12-22 - 86fd239
 Built and deployed the hosted yard: a page that replays a wave of an hour and a half in two minutes, with the lanes, the reason a lane is parked, the train graph, and the wave's duration and cost (`hosted/web/replay.ts`, `hosted/web/draw.ts`, `hosted/web/main.ts`, `hosted/scripts/build.mjs`). Sentry receives the page's own errors; a test error from the live page arrived (`hosted/web/errors.ts`). The wave shown is demo data and labelled so: a script writes its journals, because the one real wave run for the demo failed in its review step (`tests/simulated_wave.py`, `hosted/demo/recording.json`).
+
+### 2026-12-23 - 43e92d9
+The hosted page opens each attempt with its input, output and session, on a phone and on a desktop (`hosted/web/draw.ts`, `hosted/web/main.ts`). The content comes from a second Convex query when an attempt is opened, and leaves the machine only when the operator exports with `--details`, which replaces paths, addresses, keys and given names (`src/dop_yard/details.py`, `hosted/convex/waves.ts`). A wave larger than one command line is stored in parts (`hosted/scripts/store.mjs`, `hosted/convex/recordings.ts`). A failed wave now says so in the headline.
