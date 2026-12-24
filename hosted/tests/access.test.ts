@@ -23,6 +23,7 @@ afterEach(() => {
 
 const yard = () => convexTest({ schema, modules });
 type Yard = ReturnType<typeof yard>;
+const as = (t: Yard, subject: string, client_id = "client_1") => t.withIdentity({ subject, client_id });
 const settle = (t: Yard) => t.finishAllScheduledFunctions(vi.runAllTimers);
 
 /** A small wave; `text` makes it as large as a test needs, twice that against the quota. */
@@ -52,7 +53,7 @@ const listed = async (as: Pick<Yard, "query">) => (await as.query(api.waves.list
 
 test("an account reads its own waves, everybody else the public ones", async () => {
   const t = yard();
-  const [ann, bob] = ["user_ann", "user_bob"].map((subject) => t.withIdentity({ subject })) as [Yard, Yard];
+  const [ann, bob] = ["user_ann", "user_bob"].map((user) => as(t, user)) as [Yard, Yard];
   await t.mutation(internal.recordings.store, { ...wave(RUN), wave: { ...wave(RUN).wave, status: "public" } });
   await ann.mutation(api.recordings.push, { ...recording, details });
   // the same run id in two accounts, and one that only Ann has
@@ -75,7 +76,7 @@ test("an account reads its own waves, everybody else the public ones", async () 
 });
 
 test("nothing the page reads names an owner or a size", async () => {
-  const ann = yard().withIdentity({ subject: "user_ann" });
+  const ann = as(yard(), "user_ann");
   await ann.mutation(api.recordings.push, { ...recording, details });
   const shown = JSON.stringify([await ann.query(api.waves.show, {}), await ann.query(api.waves.list, {})]);
   expect(shown).not.toMatch(/user_ann|"owner"|"bytes"|"held"/);
@@ -83,7 +84,7 @@ test("nothing the page reads names an owner or a size", async () => {
 
 test("nobody writes or removes a wave without a sign-in, or into another account", async () => {
   const t = yard();
-  const [ann, bob] = ["user_ann", "user_bob"].map((subject) => t.withIdentity({ subject })) as [Yard, Yard];
+  const [ann, bob] = ["user_ann", "user_bob"].map((user) => as(t, user)) as [Yard, Yard];
   await t.mutation(internal.recordings.store, wave("public"));
   await ann.mutation(api.recordings.push, wave("ann"));
   await ann.mutation(api.recordings.push, { ...wave("half"), more: true });
@@ -102,7 +103,7 @@ test("nobody writes or removes a wave without a sign-in, or into another account
 
 test("a yard that names its accounts takes waves of those alone, and lets the others remove theirs", async () => {
   const t = yard();
-  const [ann, bob] = ["user_ann", "user_an"].map((subject) => t.withIdentity({ subject })) as [Yard, Yard];
+  const [ann, bob] = ["user_ann", "user_an"].map((user) => as(t, user)) as [Yard, Yard];
   await bob.mutation(api.recordings.push, wave("before"));
   vi.stubEnv("YARD_ACCOUNTS", "user_x, user_ann");
   await ann.mutation(api.recordings.push, wave("a"));
@@ -113,6 +114,17 @@ test("a yard that names its accounts takes waves of those alone, and lets the ot
   for (const accounts of ["", "nobody"]) {
     vi.stubEnv("YARD_ACCOUNTS", accounts);
     await expect(ann.mutation(api.recordings.push, wave("c"))).rejects.toThrow("your account yet");
+  }
+});
+
+test("a token of another application in the same WorkOS environment is none", async () => {
+  const t = yard();
+  await as(t, "user_ann").mutation(api.recordings.push, wave("a"));
+  for (const other of [as(t, "user_ann", "client_2"), t.withIdentity({ subject: "user_ann" })]) {
+    expect(await other.query(api.access.me, {})).toBeNull();
+    expect(await listed(other)).toEqual([]);
+    await expect(other.mutation(api.recordings.push, wave("b"))).rejects.toThrow("sign in first");
+    await expect(other.mutation(api.recordings.discard, { run_id: null })).rejects.toThrow("sign in first");
   }
 });
 
@@ -128,7 +140,7 @@ test("the page learns the sign-in, and offers it to everyone only on an open yar
 
 test("a full account drops its oldest waves, once the new one is complete", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   await ann.mutation(api.recordings.push, wave("old", 1, "x".repeat(300_000)));
   await ann.mutation(api.recordings.push, wave("new", 3, "x".repeat(300_000)));
   await ann.mutation(api.recordings.push, { ...wave("large", 5, KB_900), more: true });
@@ -143,7 +155,7 @@ test("a full account drops its oldest waves, once the new one is complete", asyn
 
 test("what an account keeps is what is stored, after replacing, breaking off and removing", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   const usage = () =>
     t.run(async (ctx) => {
       const waves = await ctx.db.query("waves").collect();
@@ -177,7 +189,7 @@ test("what an account keeps is what is stored, after replacing, breaking off and
 
 test("an account sends its share of a month and no more, also after removing everything", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   await pushLarge(ann, "a", 1);
   await ann.mutation(api.recordings.discard, { run_id: null });
   await settle(t);
@@ -189,7 +201,7 @@ test("an account sends its share of a month and no more, also after removing eve
 
 test("no part carries more contents than a wave may have attempts, and removing leaves no row", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   const tiny = (run_id: string, n: number) =>
     Array.from({ length: n }, () => ({ ...content(run_id, ""), input: null, outputs: [], session: [] }));
   await expect(ann.mutation(api.recordings.push, { ...wave("a"), details: tiny("a", 3001) })).rejects.toThrow("at most");
@@ -205,7 +217,7 @@ test("no part carries more contents than a wave may have attempts, and removing 
 
 test("a wave larger than the account is refused and leaves the earlier ones", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   await ann.mutation(api.recordings.push, wave("a", 1));
   await expect(pushLarge(ann, "a", 1, 7)).rejects.toThrow("larger than the 10 MB");
   expect(await listed(ann)).toEqual(["a"]);
@@ -213,8 +225,8 @@ test("a wave larger than the account is refused and leaves the earlier ones", as
 
 test("the operator keeps more, and all others together have a bound", async () => {
   const t = yard();
-  const operator = t.withIdentity({ subject: "user_operator" });
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const operator = as(t, "user_operator");
+  const ann = as(t, "user_ann");
   await pushLarge(operator, "a", 1);
   expect(await pushLarge(operator, "b", 2)).toEqual({ dropped: [] });
   expect(await operator.query(api.access.me, {})).toMatchObject({ quota: OPERATOR.stored });
@@ -233,7 +245,7 @@ test("the operator keeps more, and all others together have a bound", async () =
 
 test("an account keeps a bounded number of waves", async () => {
   const t = yard();
-  const ann = t.withIdentity({ subject: "user_ann" });
+  const ann = as(t, "user_ann");
   await ann.mutation(api.recordings.push, wave("old", 1));
   await ann.mutation(api.recordings.push, wave("new", 2));
   await t.run(async (ctx) => {
@@ -244,7 +256,7 @@ test("an account keeps a bounded number of waves", async () => {
 });
 
 test("a run id that is no plain name is refused", async () => {
-  const ann = yard().withIdentity({ subject: "user_ann" });
+  const ann = as(yard(), "user_ann");
   for (const run_id of ["", "a b", "../x", "<b>", "x".repeat(81)]) {
     await expect(ann.mutation(api.recordings.push, wave(run_id))).rejects.toThrow("a run id has");
   }

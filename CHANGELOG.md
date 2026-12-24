@@ -18,7 +18,7 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Changed
 
-- A deployment of the hosted yard needs the Convex variables `WORKOS_CLIENT_ID`, `YARD_ACCOUNTS` and `YARD_OPERATOR`; a yard without accounts sets `none`, `nobody` and `nobody` before its next deployment.
+- A deployment of the hosted yard needs the Convex variables `WORKOS_CLIENT_ID`, `WORKOS_ISSUER`, `YARD_ACCOUNTS` and `YARD_OPERATOR`; a yard without accounts sets the first two to `none` and the others to `nobody` before its next deployment.
 - `dop-yard` has commands; without one it is `view`, so every earlier call means what it did.
 
 ### Added

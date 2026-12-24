@@ -25,11 +25,12 @@ Visitors without a sign-in see the public demo, as before.
 
 **P1. The owner comes from the token.**
 Every wave has an owner, the WorkOS user id of the account that sent it; a public wave has none, and only the operator can store one (ADR-0002, H3).
-Convex checks the token's signature, and each function takes the owner from it, never from an argument.
+Convex checks the token's signature and issuer, and each function takes the owner from the token, never from an argument.
+All applications of a WorkOS environment share one issuer, so a function also checks the token's `client_id`; a token made for another application counts as none.
 A wave of another account is as absent as one that never was, also when both carry the same run id.
 
 **P2. A deployment says who may keep waves, or it does not deploy.**
-`YARD_ACCOUNTS` is `everyone` or a list of WorkOS user ids, `YARD_OPERATOR` one id or `nobody`, and `WORKOS_CLIENT_ID` a client or `none`.
+`YARD_ACCOUNTS` is `everyone` or a list of WorkOS user ids, `YARD_OPERATOR` one id or `nobody`, and `WORKOS_CLIENT_ID` and `WORKOS_ISSUER` name a client and its issuer, or `none`.
 Convex refuses functions whose declared variables are not set, so a forgotten variable stops a deployment and opens nothing.
 Any value of `YARD_ACCOUNTS` but `everyone` is read as a list, so a typing error closes the yard for new waves.
 While it is a list, the page offers the sign-in only at `?signin`.
@@ -73,6 +74,6 @@ A script on the page's origin could read it there; the Content-Security-Policy a
 
 ## Consequences
 
-- A deployment needs `WORKOS_CLIENT_ID`, `YARD_ACCOUNTS` and `YARD_OPERATOR`; a yard without accounts sets `none`, `nobody` and `nobody`.
+- A deployment needs `WORKOS_CLIENT_ID`, `WORKOS_ISSUER`, `YARD_ACCOUNTS` and `YARD_OPERATOR`; a yard without accounts sets the first two to `none` and the others to `nobody`.
 - The demo does not wait for WorkOS: the page asks it for a session only when somebody signed in on that browser before.
 - `push` sends ended waves. Showing a running wave is a further decision, because it would send again and again within the monthly allowance.

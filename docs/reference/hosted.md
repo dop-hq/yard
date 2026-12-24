@@ -61,6 +61,7 @@ The commands run in `hosted/` and need Node 22 or later and a Convex account.
 npm install
 npx convex dev --once                       # creates your development deployment, and stops at the unset variables
 npx convex env set WORKOS_CLIENT_ID none
+npx convex env set WORKOS_ISSUER none
 npx convex env set YARD_ACCOUNTS nobody
 npx convex env set YARD_OPERATOR nobody
 npx convex dev --once                       # updates it
@@ -76,11 +77,12 @@ npm test && npm run typecheck               # need no deployment
 
 Both end up in the published script: a visitor can read the DSN, which only lets them send events.
 
-The deployment itself holds three variables, which `npx convex env set` writes, with `--prod` for production:
+The deployment itself holds four variables, which `npx convex env set` writes, with `--prod` for production:
 
 | Variable | Value |
 |---|---|
 | `WORKOS_CLIENT_ID` | the WorkOS client that signs people in, or `none` for a yard without accounts |
+| `WORKOS_ISSUER` | `issuer` from `https://api.workos.com/user_management/<client id>/.well-known/openid-configuration`, or `none`; it names the default application of the WorkOS environment, which can be another client |
 | `YARD_ACCOUNTS` | `everyone`, or the WorkOS user ids that may keep waves, separated by commas |
 | `YARD_OPERATOR` | the WorkOS user id with the operator's quota, or `nobody` |
 
@@ -146,7 +148,7 @@ A wave over a limit is refused, and the version sent before stays.
 To turn accounts on:
 
 1. In WorkOS, turn on AuthKit and CLI Auth, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
-2. Set `WORKOS_CLIENT_ID` on the deployment, and leave `YARD_ACCOUNTS` and `YARD_OPERATOR` at `nobody`; then [publish](#publish).
+2. Set `WORKOS_CLIENT_ID` and `WORKOS_ISSUER` on the deployment, and leave `YARD_ACCOUNTS` and `YARD_OPERATOR` at `nobody`; then [publish](#publish).
 3. Run `dop-yard login`, which names your user id, and set both variables to it.
 
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).

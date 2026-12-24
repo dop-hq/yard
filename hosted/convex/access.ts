@@ -7,8 +7,12 @@ import { ACCOUNT, OPERATOR } from "./limits";
 
 type Ctx = QueryCtx | MutationCtx;
 
-/** The WorkOS user id of whoever calls, admitted or not. */
-export const signedIn = async (ctx: Ctx): Promise<string | null> => (await ctx.auth.getUserIdentity())?.subject || null;
+/** The WorkOS user id of whoever calls, admitted or not. A token made for another application of the
+ * same WorkOS environment counts as none. */
+export async function signedIn(ctx: Ctx): Promise<string | null> {
+  const identity = await ctx.auth.getUserIdentity();
+  return identity?.client_id === env.WORKOS_CLIENT_ID ? identity.subject || null : null;
+}
 
 const admitted = (user: string): boolean =>
   env.YARD_ACCOUNTS === "everyone" || (env.YARD_ACCOUNTS ?? "").split(",").some((id) => id.trim() === user);
