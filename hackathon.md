@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-18T14:49:29Z
-- **Last updated:** 2026-12-23T00:07:19Z
+- **Last updated:** 2026-12-24T09:04:05Z
 
 ## Partner evidence
 
@@ -48,3 +48,6 @@ Built and deployed the hosted yard: a page that replays a wave of an hour and a 
 
 ### 2026-12-23 - 43e92d9
 The hosted page opens each attempt with its input, output and session, on a phone and on a desktop (`hosted/web/draw.ts`, `hosted/web/main.ts`). The content comes from a second Convex query when an attempt is opened, and leaves the machine only when the operator exports with `--details`, which replaces paths, addresses, keys and given names (`src/dop_yard/details.py`, `hosted/convex/waves.ts`). A wave larger than one command line is stored in parts (`hosted/scripts/store.mjs`, `hosted/convex/recordings.ts`). A failed wave now says so in the headline.
+
+### 2026-12-24 - 58e35dd
+A recording now survives the waves that go wrong. A wave whose scheduler died exports its unfinished lanes and attempts as interrupted, ending with their last event, and every unit run gets a lane, also after a pool ran twice (`src/dop_yard/stopped.py`, `src/dop_yard/recording.py`). Storing a recording again keeps the earlier version on the page until the last part of the new one has arrived (`hosted/convex/recordings.ts`, `hosted/convex/waves.ts`); tests run the exports of eight such waves through the Convex functions (`hosted/tests/waves.test.ts`). The hosted headline counts interrupted and closed lanes and says that everything landed only when it did (`hosted/web/draw.ts`). `--details` recognizes many more forms of credentials, keys and paths, and a park reason that holds a credential stays on the machine (`src/dop_yard/credentials.py`, `src/dop_yard/details.py`). The local view sends a Content-Security-Policy (`src/dop_yard/server.py`).
