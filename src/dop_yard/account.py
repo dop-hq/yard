@@ -101,6 +101,8 @@ def call(yard: str, kind: str, path: str, args: dict[str, Any], token: str | Non
     status, answer = _post(f"{_functions(yard)}/api/{kind}", body, headers)
     if answer.get("status") == "success":
         return answer.get("value")
+    if status == 401:
+        raise AccountError("the yard does not accept your session; run `dop-yard login`")
     reason = answer.get("errorData") or answer.get("errorMessage") or answer.get("message") or f"status {status}"
     raise AccountError(f"the yard refused: {printable(str(reason))}")
 

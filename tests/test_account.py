@@ -286,6 +286,8 @@ def test_the_yards_refusal_reaches_the_user_without_control_characters(
     state.fail["recordings:push"] = (560, refusal)
     result = run(app, ["push", *runs])
     assert result.exit_code == 1 and "this yard is[2J full" in result.output
+    state.fail["recordings:push"] = (401, {"code": "NoAuthProvider", "message": "No auth provider found"})
+    assert "does not accept your session; run `dop-yard login`" in run(app, ["push", *runs]).output
     state.fail["recordings:push"] = (502, b"<html>")
     assert "status 502 and no JSON" in run(app, ["push", *runs]).output
 
