@@ -8,6 +8,7 @@ import crashed from "./fixtures/crashed.json";
 import names from "./fixtures/names.json";
 import poolTwice from "./fixtures/pool_twice.json";
 import poolTwiceFailed from "./fixtures/pool_twice_failed.json";
+import resumed from "./fixtures/resumed.json";
 import taskAgain from "./fixtures/task_again.json";
 import twoPools from "./fixtures/two_pools.json";
 import waiting from "./fixtures/waiting.json";
@@ -99,7 +100,7 @@ test("detail returns what one attempt read and wrote, or null", async () => {
   expect(await t.query(api.waves.detail, { ...key, step_id: "none" })).toBeNull();
 });
 
-test.each(Object.entries({ names, crashed, waiting, poolTwice, poolTwiceFailed, taskAgain, twoPools }))(
+test.each(Object.entries({ names, crashed, waiting, resumed, poolTwice, poolTwiceFailed, taskAgain, twoPools }))(
   "the store accepts the export of the wave %s",
   async (_, exported) => {
     const t = backend();

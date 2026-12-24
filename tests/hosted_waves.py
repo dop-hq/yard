@@ -122,6 +122,15 @@ def waiting(runs: Path) -> None:
     _run(runs, FIRST, [_start("T-1", "implement"), held], False)
 
 
+def resumed(runs: Path) -> None:
+    """`dop` died after a resume went on with an attempt that had waited, and another lane had ended."""
+    units = [_unit(POOL, "T-1", FIRST), _unit(POOL, "T-2", SECOND), _ended(POOL, "T-2", SECOND)]
+    _wave(runs, ["T-1", "T-2"], [{"event": "pool_started", **POOL, "units": ["T-1", "T-2"]}, *units], False)
+    held = {"event": "node_waiting", "node_id": "build/implement", "task_id": "T-1", "reason": "account limit"}
+    _run(runs, FIRST, [_start("T-1", "implement"), held, _start("T-1", "implement")], False)
+    _run(runs, SECOND, _pass("T-2"))
+
+
 def two_pools(runs: Path) -> None:
     """A second pool takes a task the first did not land, and one that no pool started."""
     _wave(
@@ -141,7 +150,7 @@ def two_pools(runs: Path) -> None:
 
 
 WAVES: dict[str, Callable[[Path], None]] = {
-    f.__name__: f for f in (names, crashed, waiting, pool_twice, pool_twice_failed, task_again, two_pools)
+    f.__name__: f for f in (names, crashed, waiting, resumed, pool_twice, pool_twice_failed, task_again, two_pools)
 }
 
 

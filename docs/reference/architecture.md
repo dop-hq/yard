@@ -22,7 +22,7 @@ flowchart TB
 - The harness adapter's log reader structures an agent session's log; without one for the attempt's harness, the raw lines go to the page.
 - `dopflow.run_read` also reads the policy's experiments (`read_experiments`), so the page can name every arm an experiment declares.
 - `dopflow.run_read` reads a workflow for review (`read_workflow`, `read_journaled_workflow`): its descriptions, modules and prompts, the outputs and their readers, `dop validate`'s findings at their steps, and the routing from the policy.
-- `dop_yard.stopped.settle` takes a wave that no scheduler runs and ends what its journals left open: unfinished runs and attempts are `interrupted` and end with the last time the read models give.
+- `dop_yard.stopped.settle` takes a wave that no scheduler runs and ends what its journals left open: unfinished runs and attempts are `interrupted` and end each with its own last event (`last_event_at` in the read models), the wave run with the last event of the whole wave.
 - `dop_yard.model` and `dop_yard.recording` pass a wave through `settle` before they use it.
 - `dop_yard.model` turns the read models into the JSON the pages read: `wave_payload` keeps each attempt slim (no outputs, no command, the error cut to `400` characters), `attempt_payload` serves one attempt whole, `workflow_payload` one workflow.
 - `dop_yard.server` answers `GET` on the loopback and names runs and attempts by id, never by path ([HTTP](http.md)).

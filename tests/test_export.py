@@ -117,6 +117,27 @@ def test_a_waiting_attempt_of_a_dead_wave_keeps_what_it_waited_for(tmp_path: Pat
         assert (attempt["status"], attempt["waiting"]) == ("interrupted", "account limit")
 
 
+@pytest.mark.parametrize(
+    ("name", "lane_end", "wave_end"),
+    [("waiting", 2, 2), ("resumed", 3, 4)],
+    ids=["died while an attempt waited", "died after a resume"],
+)
+def test_a_dead_wave_ends_with_its_last_event_and_each_lane_with_its_own(
+    tmp_path: Path, name: str, lane_end: int, wave_end: int
+) -> None:
+    WAVES[name](tmp_path)
+    data = wave_payload(tmp_path, WAVE)
+    assert data is not None
+    run = next(r for r in data["runs"] if r["run_id"] == FIRST)
+    ends = (run["attempts"][0]["ended_at"], run["finished_at"], data["wave"]["finished_at"])
+    assert ends == (_minute(lane_end), _minute(lane_end), _minute(wave_end))
+    stored = export(name)
+    lane = next(lane for lane in stored["lanes"] if lane["label"] == "T-1")
+    attempt = next(a for a in stored["attempts"] if a["lane"] == FIRST)
+    ends = (attempt["ended_at"], lane["finished_at"], stored["wave"]["finished_at"])
+    assert ends == (_minute(lane_end), _minute(lane_end), _minute(wave_end))
+
+
 def test_the_lanes_of_a_task_in_two_pools() -> None:
     lanes = [(lane["key"], lane["pool"], lane["earlier"]) for lane in export("two_pools")["lanes"]]
     assert lanes == [

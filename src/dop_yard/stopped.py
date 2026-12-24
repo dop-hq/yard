@@ -6,15 +6,13 @@ from dopflow.plugin import RunRead, UnitRead, WaveRead
 
 
 def _last_event(*runs: RunRead) -> str | None:
-    """The latest time the read models give for `runs`; their timestamps sort as text."""
-    times = [run.started_at for run in runs]
-    times += [time for run in runs for a in run.attempts for time in (a.started_at, a.ended_at)]
-    return max((time for time in times if time), default=None)
+    """The time of the last event in the journals of `runs`; their timestamps sort as text."""
+    return max((run.last_event_at for run in runs if run.last_event_at), default=None)
 
 
 def _run(run: RunRead, last: str | None) -> RunRead:
     attempts = [
-        a if a.ended_at else a.model_copy(update={"status": "interrupted", "ended_at": last or a.started_at})
+        a if a.ended_at else a.model_copy(update={"status": "interrupted", "ended_at": a.last_event_at or a.started_at})
         for a in run.attempts
     ]
     update: dict[str, object] = {"attempts": attempts}
@@ -35,8 +33,8 @@ def _unit(unit: UnitRead, runs: dict[str, RunRead]) -> UnitRead:
 
 def settle(wave: WaveRead) -> WaveRead:
     """`wave` as it is while a scheduler runs it. Otherwise nothing in it runs: an unfinished run and
-    its open attempts are `interrupted` and end with the last event of that run, the wave run with
-    the last event of the whole wave."""
+    its open attempts are `interrupted` and end each with its own last event, the wave run with the
+    last event of the whole wave."""
     if wave.live:
         return wave
     runs = [_run(run, _last_event(run)) for run in wave.runs]
