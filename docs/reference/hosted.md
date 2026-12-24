@@ -147,7 +147,7 @@ A wave over a limit is refused, and the version sent before stays.
 
 To turn accounts on:
 
-1. In WorkOS, turn on AuthKit and CLI Auth, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
+1. In WorkOS, turn on AuthKit and CLI Auth, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect; add `https://<name>.convex.site` to the allowed web origins (CORS) of the application, else the browser may not read the answer of WorkOS and the sign-in fails on the way back.
 2. Set `WORKOS_CLIENT_ID` and `WORKOS_ISSUER` on the deployment, and leave `YARD_ACCOUNTS` and `YARD_OPERATOR` at `nobody`; then [publish](#publish).
 3. Run `dop-yard login`, which names your user id, and set both variables to it.
 

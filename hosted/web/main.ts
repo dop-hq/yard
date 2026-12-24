@@ -14,6 +14,7 @@ import {
   laneRow,
   layout,
   room,
+  SIGN_IN_FAILED,
   rowHeight,
   sourceLabel,
   summary,
@@ -24,7 +25,7 @@ import {
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
-import { asked, authenticate, expected, remember, session, signIn } from "./signin";
+import { asked, authenticate, expected, remember, returning, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
@@ -348,8 +349,10 @@ function follow(me: Me, waves: Listed[]): void {
   const changed = own === demo || !watching;
   stored = me && !own ? [] : waves;
   demo = !own;
-  $("hint").hidden = !me || own;
-  put($("hint"), me && !own ? accountHint(me) : "");
+  if (me) {
+    $("hint").hidden = own;
+    put($("hint"), own ? "" : accountHint(me));
+  }
   put($("room"), me && own ? room(me.stored, me.quota) : "");
   renderChoice();
   if (!changed) return;
@@ -357,6 +360,12 @@ function follow(me: Me, waves: Listed[]): void {
   watch();
 }
 let watching = false;
+
+/** Say above the demo that the sign-in did not work; it stays until one does. */
+function tellTrouble(): void {
+  $("hint").hidden = false;
+  put($("hint"), SIGN_IN_FAILED);
+}
 
 /** The button for the account in the header; it does nothing twice. */
 function offer(label: string, act: () => void): void {
@@ -367,7 +376,7 @@ function offer(label: string, act: () => void): void {
 }
 
 const failed = (error: unknown): void => {
-  notice("The sign-in could not be reached. Try again in a moment.");
+  tellTrouble();
   report(error);
 };
 
@@ -375,15 +384,18 @@ const failed = (error: unknown): void => {
 async function enter(): Promise<void> {
   const workos = await client.query(api.access.client, {});
   if (!workos) return;
-  const authkit = expected() ? await session(workos.id) : null;
-  remember(Boolean(authkit?.getUser()));
+  const back = expected();
+  const completing = returning();
+  const authkit = back ? await session(workos.id) : null;
   if (authkit?.getUser()) {
+    remember(true);
     authenticate(client, authkit);
     offer("Sign out", () => {
       remember(false);
       authkit.signOut({ returnTo: `${location.origin}/` });
     });
-  } else if (workos.open || asked()) {
+  } else if (workos.open || asked() || back) {
+    if (completing) tellTrouble(); // WorkOS sent the visitor back, but the page got no session
     offer("Sign in", () => {
       Promise.resolve(authkit ?? session(workos.id))
         .then(signIn)

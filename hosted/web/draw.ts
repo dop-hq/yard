@@ -93,6 +93,9 @@ export function waveOptions(waves: Listed[], shown: string | null): string {
 export const room = (stored: number, quota: number): string =>
   `${(stored / 1e6).toFixed(1)} of ${Math.round(quota / 1e6)} MB`;
 
+export const SIGN_IN_FAILED =
+  "The sign-in did not work, so you see the demo. Try it again; if it fails again, WorkOS may not allow this address.";
+
 /** What a signed-in visitor sees above the demo while their account shows no wave of its own. */
 export function accountHint(me: { user: string; admitted: boolean }): string {
   return me.admitted

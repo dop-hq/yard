@@ -32,10 +32,13 @@ export const session = (clientId: string): Promise<AuthKit> =>
 
 const SIGNED_IN = "dop-yard:signed-in";
 
+/** Whether WorkOS has just sent the visitor back. */
+export const returning = (): boolean => new URLSearchParams(location.search).has("code");
+
 /** Whether to ask WorkOS for a session before the page shows anything: somebody signed in here
  * before, or comes back from WorkOS. Everybody else gets the demo without a request to WorkOS. */
 export function expected(): boolean {
-  if (new URLSearchParams(location.search).has("code")) return true;
+  if (returning()) return true;
   try {
     return localStorage.getItem(SIGNED_IN) !== null;
   } catch {
