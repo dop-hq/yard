@@ -34,11 +34,23 @@ const SIGNED_IN = "dop-yard:signed-in";
 
 /** Whether to ask WorkOS for a session before the page shows anything: somebody signed in here
  * before, or comes back from WorkOS. Everybody else gets the demo without a request to WorkOS. */
-export const expected = (): boolean =>
-  localStorage.getItem(SIGNED_IN) !== null || new URLSearchParams(location.search).has("code");
+export function expected(): boolean {
+  if (new URLSearchParams(location.search).has("code")) return true;
+  try {
+    return localStorage.getItem(SIGNED_IN) !== null;
+  } catch {
+    return false; // a browser may refuse its storage; the demo needs none
+  }
+}
 
-export const remember = (signedIn: boolean): void =>
-  signedIn ? localStorage.setItem(SIGNED_IN, "1") : localStorage.removeItem(SIGNED_IN);
+export function remember(signedIn: boolean): void {
+  try {
+    if (signedIn) localStorage.setItem(SIGNED_IN, "1");
+    else localStorage.removeItem(SIGNED_IN);
+  } catch {
+    // then the next visit starts without a sign-in
+  }
+}
 
 /** The address `?signin` offers the sign-in on a yard that does not offer it to everyone. */
 export const asked = (): boolean => new URLSearchParams(location.search).has("signin");

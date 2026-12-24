@@ -145,4 +145,4 @@ export type Workflow = Recording["workflow"];
 export const MAX_LANES = 200;
 export const MAX_ATTEMPTS = 3000;
 /** The most waves the page offers to choose from. */
-export const MAX_LISTED = 50;
+export const MAX_LISTED = 20; // the list reads each of them whole, with its workflow

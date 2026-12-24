@@ -150,6 +150,11 @@ def login(
 ) -> None:
     """Sign in to your account at a hosted yard, or make one, in the browser of any device."""
     try:
+        yard = account.checked_yard(yard)
+        if account.is_foreign(yard):
+            typer.echo(f"{yard} is not the yard of dop-hq. Whoever runs it can act as you there, and at any", err=True)
+            typer.echo("yard that signs in with the same WorkOS client.", err=True)
+            typer.confirm("Sign in there?", abort=True, err=True)
         me = account.login(yard, typer.echo)
     except account.AccountError as exc:
         raise _failed(exc) from exc

@@ -35,12 +35,12 @@ Any value of `YARD_ACCOUNTS` but `everyone` is read as a list, so a typing error
 While it is a list, the page offers the sign-in only at `?signin`.
 An account that is no longer listed can still remove its waves.
 
-**P3. Limits hold on the server, inside Convex's Free plan.**
+**P3. What is stored and sent has limits, inside Convex's Free plan.**
 An account keeps `10 MB` and sends `15 MB` in a calendar month; the operator keeps `200 MB` and sends `150 MB`; all other accounts together keep `200 MB` and send `60 MB`.
 Sizes count as Convex counts them, with every index as a copy of its table.
 The plan holds 0.5 GB and moves 1 GB a month; a byte that is sent moves up to three times, when it is written, read and deleted.
 Removing waves gives room back, but no new allowance for the month.
-What people read has no limit of its own.
+What people read is not limited: opening the page reads up to about 0.2 MB, so the rest of the month's 1 GB is enough for some 2000 visits to an account, and more to the demo, which Convex can answer from its cache.
 
 **P4. A full account drops its oldest waves.**
 It does so when the new wave is complete, and `push` names the waves that went.
@@ -57,7 +57,8 @@ An account may hold private waves, but not secrets: whoever has access to the Co
 
 **P7. A session is a credential.**
 The command line signs in with the device flow, so it never sees a password and works on a machine without a browser.
-It keeps the session in `~/.config/dop/yard-session.json`, readable for its user only, sends the token to the yard it was made for only, over `https`, and follows no redirect.
+It keeps the session in `~/.config/dop/yard-session.json`, readable for its user only, sends the token only to the yard it signed in at, over `https`, and follows no redirect.
+Nothing in the token names that yard, so whoever runs it could use the token at another yard with the same WorkOS client; `login` therefore asks before it signs in at a yard other than the project's.
 WorkOS takes each refresh token once, so a lock lets one process renew it.
 The page keeps its refresh token in the browser's storage, because WorkOS can use a cookie only for a domain of the operator, and `convex.site` is none.
 A script on the page's origin could read it there; the Content-Security-Policy allows the page's own scripts only, and every dynamic text passes `esc()`.

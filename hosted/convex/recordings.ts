@@ -56,18 +56,32 @@ const lanesOf = (ctx: MutationCtx, wave: Id<"waves">) =>
     .withIndex("by_wave_and_order", (q) => q.eq("wave", wave))
     .take(MAX_LANES);
 
-const attemptsOf = (ctx: MutationCtx, wave: Id<"waves">) =>
-  ctx.db
+/** Rows one pass deletes. The wave itself goes last, so a row never outlives it. */
+const PASS = 500;
+
+/** Delete up to `PASS` rows of each kind; false while some may be left. */
+async function erase(ctx: MutationCtx, wave: Id<"waves">): Promise<boolean> {
+  const lanes = await lanesOf(ctx, wave);
+  const attempts = await ctx.db
     .query("attempts")
     .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave))
-    .take(MAX_ATTEMPTS + 1);
-
-async function erase(ctx: MutationCtx, wave: Id<"waves">): Promise<void> {
-  for (const lane of await lanesOf(ctx, wave)) await ctx.db.delete("lanes", lane._id);
-  for (const attempt of await attemptsOf(ctx, wave)) await ctx.db.delete("attempts", attempt._id);
-  const details = ctx.db.query("details").withIndex("by_attempt", (q) => q.eq("wave", wave));
-  for (const detail of await details.take(MAX_ATTEMPTS)) await ctx.db.delete("details", detail._id);
+    .take(PASS);
+  const details = await ctx.db
+    .query("details")
+    .withIndex("by_attempt", (q) => q.eq("wave", wave))
+    .take(PASS);
+  for (const lane of lanes) await ctx.db.delete("lanes", lane._id);
+  for (const attempt of attempts) await ctx.db.delete("attempts", attempt._id);
+  for (const detail of details) await ctx.db.delete("details", detail._id);
+  if (attempts.length === PASS || details.length === PASS) return false;
   await ctx.db.delete("waves", wave);
+  return true;
+}
+
+function checkCount(attempts: number, details: number): void {
+  if (attempts > MAX_ATTEMPTS || details > MAX_ATTEMPTS) {
+    throw new ConvexError(`a recording holds at most ${MAX_ATTEMPTS} attempts, each with one content`);
+  }
 }
 
 /** The versions of a wave: the one the page shows, and one whose parts are still on their way. */
@@ -85,11 +99,10 @@ async function* wavesOf(ctx: MutationCtx, user: string): AsyncGenerator<Doc<"wav
   for await (const wave of waves) if (!wave.retired) yield wave;
 }
 
-/** Take a wave away. One of an account is hidden and no longer counted at once, and deleted in a
- * transaction of its own, because several may be too large for one. */
+/** Take a wave away: hidden and no longer counted at once, and deleted in transactions of their own,
+ * because it may be too large for this one. */
 async function drop(ctx: MutationCtx, wave: Doc<"waves">): Promise<void> {
-  if (wave.owner === undefined) return erase(ctx, wave._id);
-  await release(ctx, wave.owner, wave._id, wave.bytes ?? 0);
+  if (wave.owner !== undefined) await release(ctx, wave.owner, wave._id, wave.bytes ?? 0);
   await ctx.db.patch("waves", wave._id, { loading: true, retired: true });
   await ctx.scheduler.runAfter(0, internal.recordings.sweep, { wave: wave._id });
 }
@@ -98,7 +111,8 @@ export const sweep = internalMutation({
   args: { wave: v.id("waves") },
   returns: v.null(),
   handler: async (ctx, { wave }) => {
-    if (await ctx.db.get("waves", wave)) await erase(ctx, wave);
+    if (!(await ctx.db.get("waves", wave)) || (await erase(ctx, wave))) return null;
+    await ctx.scheduler.runAfter(0, internal.recordings.sweep, { wave });
     return null;
   },
 });
@@ -148,9 +162,8 @@ async function count(ctx: MutationCtx, user: string, held: number, bytes: number
  */
 async function first(ctx: MutationCtx, owner: Owner, part: Infer<typeof firstPart>): Promise<string[]> {
   const { wave, source, workflow, lanes, attempts, details = [], more = false } = part;
-  if (lanes.length > MAX_LANES || attempts.length > MAX_ATTEMPTS) {
-    throw new ConvexError(`a recording holds at most ${MAX_LANES} lanes and ${MAX_ATTEMPTS} attempts`);
-  }
+  if (lanes.length > MAX_LANES) throw new ConvexError(`a recording holds at most ${MAX_LANES} lanes`);
+  checkCount(attempts.length, details.length);
   if (new Set([wave.run_id, ...lanes.map((lane) => lane.key)]).size !== lanes.length + 1) {
     throw new ConvexError("two lanes share a key");
   }
@@ -161,7 +174,7 @@ async function first(ctx: MutationCtx, owner: Owner, part: Infer<typeof firstPar
   for (const old of await versionsOf(ctx, owner, wave.run_id)) {
     if (old.loading || !more) await drop(ctx, old);
   }
-  const held = more ? attempts.length : undefined;
+  const held = more ? { attempts: attempts.length, details: details.length } : undefined;
   const document = { ...wave, source, workflow, details: details.length > 0, loading: more };
   const size = counted([document], WAVE_COPIES) + counted([...lanes, ...attempts, ...details]);
   const bytes = owner === undefined ? undefined : await count(ctx, owner, 0, size);
@@ -178,8 +191,9 @@ async function later(ctx: MutationCtx, owner: Owner, part: Infer<typeof laterPar
   const versions = await versionsOf(ctx, owner, run_id);
   const wave = versions.find((one) => one.loading);
   if (!wave) throw new ConvexError(`the wave ${run_id} waits for no part`);
-  const held = (wave.held ?? 0) + attempts.length;
-  if (held > MAX_ATTEMPTS) throw new ConvexError(`a recording holds at most ${MAX_ATTEMPTS} attempts`);
+  const before = wave.held ?? { attempts: 0, details: 0 };
+  const held = { attempts: before.attempts + attempts.length, details: before.details + details.length };
+  checkCount(held.attempts, held.details);
   const size = counted([...attempts, ...details]);
   const bytes = owner === undefined ? undefined : await count(ctx, owner, wave.bytes ?? 0, size);
   await add(ctx, { id: wave._id, run_id, lanes: await lanesOf(ctx, wave._id) }, attempts, details);

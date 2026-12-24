@@ -6,7 +6,7 @@ import type { Detail, Recording } from "../convex/recording";
 import schema from "../convex/schema";
 import demo from "../demo/recording.json";
 import { accountHint, room, waveOptions } from "../web/draw";
-import { keptSearch } from "../web/signin";
+import { expected, keptSearch, remember } from "../web/signin";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 const { details, ...recording } = demo as Recording & { details: Detail[] };
@@ -187,6 +187,22 @@ test("an account sends its share of a month and no more, also after removing eve
   expect(await listed(ann)).toEqual(["b"]);
 });
 
+test("no part carries more contents than a wave may have attempts, and removing leaves no row", async () => {
+  const t = yard();
+  const ann = t.withIdentity({ subject: "user_ann" });
+  const tiny = (run_id: string, n: number) =>
+    Array.from({ length: n }, () => ({ ...content(run_id, ""), input: null, outputs: [], session: [] }));
+  await expect(ann.mutation(api.recordings.push, { ...wave("a"), details: tiny("a", 3001) })).rejects.toThrow("at most");
+  await ann.mutation(api.recordings.push, { ...wave("a"), details: tiny("a", 1600), more: true });
+  const part = { run_id: "a", attempts: [], more: false };
+  await expect(ann.mutation(api.recordings.pushMore, { ...part, details: tiny("a", 1401) })).rejects.toThrow("at most");
+  await ann.mutation(api.recordings.pushMore, { ...part, details: tiny("a", 10) });
+  await ann.mutation(api.recordings.discard, { run_id: "a" });
+  await settle(t);
+  const left = await t.run(async (ctx) => [await ctx.db.query("details").first(), await ctx.db.query("waves").first()]);
+  expect(left).toEqual([null, null]);
+});
+
 test("a wave larger than the account is refused and leaves the earlier ones", async () => {
   const t = yard();
   const ann = t.withIdentity({ subject: "user_ann" });
@@ -286,4 +302,17 @@ test("an account without a wave reads what to do, or that it has to wait", () =>
 test("a sign-in brings back the wave and the moment, and nothing else", () => {
   expect(keptSearch({ search: "?wave=a b&at=0.5&code=x&next=//evil.example" })).toBe("?wave=a+b&at=0.5");
   for (const state of [null, undefined, "x", {}, { search: 5 }]) expect(keptSearch(state)).toBe("");
+});
+
+test("a browser that refuses its storage still gets the demo", () => {
+  const refuse = () => {
+    throw new DOMException("denied", "SecurityError");
+  };
+  vi.stubGlobal("location", { search: "" });
+  vi.stubGlobal("localStorage", { getItem: refuse, setItem: refuse, removeItem: refuse });
+  expect(expected()).toBe(false);
+  for (const signedIn of [true, false]) expect(() => remember(signedIn)).not.toThrow();
+  vi.stubGlobal("location", { search: "?code=x" });
+  expect(expected()).toBe(true);
+  vi.unstubAllGlobals();
 });

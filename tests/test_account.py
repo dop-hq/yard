@@ -176,6 +176,32 @@ def test_a_session_goes_to_no_other_kind_of_address(hosted: tuple[Hosted, str], 
     assert hosted[0].calls == []
 
 
+def test_a_yard_of_somebody_else_gets_a_session_only_after_a_yes(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    def login(yard: str, say: object) -> Any:
+        asked.append(yard)
+        return hosted[0].me
+
+    monkeypatch.setattr(account, "login", login)
+    command = ["login", "--yard", "https://other.example/"]
+    for answer in ("n\n", "\n", ""):
+        assert run(app, command, input=answer).exit_code == 1
+    assert asked == []
+    assert run(app, command, input="y\n").exit_code == 0
+    assert run(app, ["login"]).exit_code == 0  # the yard of the project needs no yes
+    assert asked == ["https://other.example", account.YARD]
+
+
+def test_login_says_when_a_yard_takes_named_accounts_only(hosted: tuple[Hosted, str]) -> None:
+    state, url = hosted
+    assert "named accounts only" in run(app, ["login", "--yard", url]).output
+    state.client = {"id": "client_1", "open": True}
+    assert "named accounts only" not in run(app, ["login", "--yard", url]).output
+
+
 def test_the_functions_of_a_yard_on_convex_lie_beside_its_page() -> None:
     assert account._functions(account.YARD) == "https://original-dinosaur-861.convex.cloud"
     assert account._functions("http://127.0.0.1:3210") == "http://127.0.0.1:3210"

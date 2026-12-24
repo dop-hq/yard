@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Detail, Recording } from "../convex/recording";
 import schema from "../convex/schema";
@@ -25,6 +25,11 @@ const other = (run_id: string, started_at: string): Recording => ({
   lanes: [],
   attempts: [],
 });
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+/** Let the deletions run that a function scheduled. */
+const settle = (t: ReturnType<typeof backend>) => t.finishAllScheduledFunctions(vi.runAllTimers);
 
 test("show returns nothing before a recording is stored", async () => {
   expect(await backend().query(api.waves.show, {})).toBeNull();
@@ -56,11 +61,13 @@ test("storing a wave again replaces it, and removing it leaves no document", asy
   const t = backend();
   await t.mutation(internal.recordings.store, { ...recording, details });
   await t.mutation(internal.recordings.store, { ...recording, details });
-  const count = () =>
-    t.run(async (ctx) => {
+  const count = async () => {
+    await settle(t);
+    return t.run(async (ctx) => {
       const tables = ["waves", "lanes", "attempts", "details"] as const;
       return Promise.all(tables.map(async (table) => (await ctx.db.query(table).collect()).length));
     });
+  };
   expect(await count()).toEqual([1, recording.lanes.length, recording.attempts.length, details.length]);
   expect(await t.mutation(internal.recordings.remove, { run_id: recording.wave.run_id })).toBe(true);
   expect(await count()).toEqual([0, 0, 0, 0]);
@@ -150,6 +157,7 @@ test("a store that fails on the way leaves the previous version visible", async 
   // the next store takes the version that never got its last part
   for (const next of parts({ ...later, details }, 20_000)) await send(next);
   expect((await t.query(api.waves.show, {}))?.wave).toEqual(later.wave);
+  await settle(t);
   const stored = await t.run(async (ctx) => (await ctx.db.query("waves").collect()).length);
   expect(stored).toBe(1);
 });

@@ -83,6 +83,12 @@ def checked_yard(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
+def is_foreign(yard: str) -> bool:
+    """Whether somebody else runs `yard`. They get a session that also opens every other yard with the
+    same WorkOS client, and nothing in the token names the yard it was made for."""
+    return yard != YARD and urllib.parse.urlsplit(yard).hostname not in _LOOPBACK
+
+
 def _functions(yard: str) -> str:
     """Convex serves a deployment's page from `.convex.site` and its functions from `.convex.cloud`."""
     return f"{yard.removesuffix('.convex.site')}.convex.cloud" if yard.endswith(".convex.site") else yard
@@ -183,6 +189,8 @@ def login(yard: str, say: Callable[[str], None]) -> dict[str, Any]:
     client = call(yard, "query", "access:client", {})
     if not isinstance(client, dict) or not isinstance(client.get("id"), str):
         raise AccountError(f"{yard} has no sign-in")
+    if not client.get("open"):
+        say("This yard takes waves of named accounts only; you can sign in, but may not be able to send.")
     status, device = _workos("authorize/device", {"client_id": client["id"]})
     if status != 200 or not isinstance(device.get("device_code"), str):
         raise AccountError(f"WorkOS does not start a sign-in (status {status})")

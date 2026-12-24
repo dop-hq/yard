@@ -17,7 +17,8 @@ export default defineSchema({
     loading: v.optional(v.boolean()), // parts of it are still on their way; the page does not show it
     owner: v.optional(v.string()), // the WorkOS user id of its account; a public wave has none
     bytes: v.optional(v.number()), // what it counts against the account
-    held: v.optional(v.number()), // how many attempts arrived, while it is loading
+    // how many rows arrived, while it is loading
+    held: v.optional(v.object({ attempts: v.number(), details: v.number() })),
     retired: v.optional(v.boolean()), // no longer counted, and deleted in a moment
   })
     .index("by_owner_and_run_id", ["owner", "run_id"])

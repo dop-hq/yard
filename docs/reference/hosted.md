@@ -20,7 +20,7 @@ flowchart LR
 - `dop-yard --export` prints the [recording](cli.md#the-recording) of an ended wave.
 - `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
-- `waves:list` returns the stored waves, the latest first and at most `50`, without their content.
+- `waves:list` returns the stored waves, the latest first and at most `20`, without their content.
 - All three read the waves of the signed-in account, and the public ones for everybody else.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
@@ -150,7 +150,7 @@ To turn accounts on:
 3. Run `dop-yard login`, which names your user id, and set both variables to it.
 
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
-Until then the page offers the sign-in only at `?signin`.
+Until then the page offers the sign-in only at `?signin`, and sign-up can be turned off in the authentication section of the WorkOS dashboard once your own account exists.
 
 ## Error reports
 

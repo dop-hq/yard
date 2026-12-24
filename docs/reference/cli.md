@@ -49,7 +49,7 @@ These four commands are the only ones that reach the network ([ADR-0003](../adr/
 - A wave that you sent before is replaced.
 - When the account is full, its oldest waves go, and `push` names them; the [limits](hosted.md#accounts) are the yard's.
 - The session lies in `~/.config/dop/yard-session.json`, readable for you only; it belongs to one yard, and is renewed when it has to be.
-- `login` takes the yard of the project unless `--yard` names another one, which must use `https`.
+- `login` takes the yard of the project unless `--yard` names another one, which must use `https`, and asks before it signs in there.
 - A command that the yard or WorkOS refuses writes the reason to standard error and exits with `1`; so does `remove` for a wave the account does not hold.
 
 ## The recording
