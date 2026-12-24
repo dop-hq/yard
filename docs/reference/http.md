@@ -1,7 +1,7 @@
 # HTTP
 
 The server answers `GET` on `127.0.0.1` with two pages, their assets and three JSON endpoints.
-Each response carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Each response carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` that allows scripts, fonts and fetches only from `'self'`, inline styles and `data:` images, and denies framing, `<base>` tags and form actions (`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`).
 
 ## Routes
 

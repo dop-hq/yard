@@ -262,6 +262,14 @@ def _get(url: str) -> tuple[int, str, bytes]:
 def test_the_server_serves_the_page_assets_and_api(base_url: str) -> None:
     status, kind, body = _get(base_url + "/")
     assert status == 200 and kind.startswith("text/html") and b"dop yard" in body
+    with urllib.request.urlopen(base_url + "/", timeout=5) as resp:
+        csp = resp.headers.get("Content-Security-Policy", "")
+    assert "default-src 'none'" in csp
+    assert "script-src 'self'" in csp
+    assert "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
+    assert "connect-src 'self'" in csp
+    assert "base-uri 'none'" in csp
+    assert "frame-ancestors 'none'" in csp
     status, kind, _ = _get(base_url + "/static/app.js")
     assert status == 200 and kind.startswith("text/javascript")
     status, kind, _ = _get(base_url + "/static/fonts/barlow-semi-condensed-500-latin.woff2")

@@ -5,6 +5,7 @@
 
 const POLL_LIVE_MS = 2000;
 const POLL_IDLE_MS = 10000;
+const TABS = ["input", "output", "session"];
 const LABEL_TRACK = 6;   // px between parallel lanes inside one step row
 const ROW_MAX = 36;      // a step row's height when the pane has room
 const ROW_FLOOR = 22;    // the least a step row shrinks to so later flows come into view
@@ -756,7 +757,7 @@ function detailHtml() {
   const stateText = a.status === "waiting" ? `waiting · ${a.waiting || ""}` : a.status === "running" && !d.live ? "interrupted" : a.status;
   const edge = a.edge ? `<p class="rule-line"><b>Took ${a.edge.edge === "on_fail" ? "on fail" : "on findings"}</b> → ${esc(a.edge.target)}${a.edge.then ? `, then ${esc(a.edge.then)}` : ""} · round ${a.edge.count}</p>` : "";
   const rule = rules.length ? `<p class="rule-line">${rules.map((r) => esc(r.text)).join("<br>")}</p>` : "";
-  const tab = S.tab || defaultTab(a);
+  const tab = TABS.includes(S.tab) ? S.tab : defaultTab(a);
   const tabs = [["input", "Input"], ["output", "Output"], ["session", "Session"]]
     .map(([k, label]) => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="pane" aria-selected="${tab === k}" tabindex="${tab === k ? 0 : -1}">${label}</button>`).join("");
   const follow = tab === "session" && !a.ended_at && d.live
@@ -926,7 +927,8 @@ function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   S.follow = h.get("lane");
   if (h.get("node")) S.sel = { run: h.get("in") || S.follow, node: h.get("node"), attempt: Number(h.get("attempt")), task: h.get("task"), started_at: h.get("at") };
-  S.tab = h.get("tab");
+  const tab = h.get("tab");
+  S.tab = TABS.includes(tab) ? tab : null;
   const arm = h.get("arm");
   const cut = arm ? arm.indexOf(":") : -1;
   S.armFilter = cut > 0 ? { exp: arm.slice(0, cut), arm: arm.slice(cut + 1) } : null;
@@ -1062,10 +1064,9 @@ function wire() {
     const tabBtn = ev.target.closest("[data-tab]");
     if (tabBtn && (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "Home" || ev.key === "End")) {
       ev.preventDefault();
-      const order = ["input", "output", "session"];
-      const i = order.indexOf(tabBtn.dataset.tab);
+      const i = TABS.indexOf(tabBtn.dataset.tab);
       const next = ev.key === "Home" ? 0 : ev.key === "End" ? 2 : (i + (ev.key === "ArrowRight" ? 1 : 2)) % 3;
-      S.tab = order[next];
+      S.tab = TABS[next];
       writeHash();
       renderDrawer();
       $("drawer").querySelector(`[data-tab="${S.tab}"]`)?.focus();

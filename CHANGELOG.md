@@ -6,6 +6,10 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ## Unreleased
 
+### Security
+
+- `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.
+
 ### Added
 
 - `dop yard` (also `dop-yard`): a read-only web view of a wave on 127.0.0.1. The train graph draws every lane over time against the workflow's steps, the timetable spells out each step's rules in its tooltip, the departure board lists one row per lane, and following a lane opens its drawer with each attempt's input (the prompt as sent), output (findings and outputs) and session (the harness's log reader, else the raw log).
