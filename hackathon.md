@@ -2,22 +2,23 @@
 
 - **Project:** dop-yard
 - **Event:** Build Break
-- **What it does:** Shows waves of coding agents run by dopflow: a read-only local web view (train graph, timetable, departure board, attempt drawer, workflow review) and a public page, made for a phone, that replays a recorded wave with its lanes, duration and cost.
+- **What it does:** Shows waves of coding agents run by dopflow: a read-only local web view (train graph, timetable, departure board, attempt drawer, workflow review) and a public page, made for a phone, that replays a recorded wave with its lanes, duration and cost; whoever signs in there sees the waves they sent from the command line.
 - **Live app:** https://original-dinosaur-861.convex.site
 - **Repo:** https://github.com/dop-hq/yard
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://original-dinosaur-861.convex.cloud
 - **Components:** @convex-dev/static-hosting
-- **Partner stack:** convex, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations (internal), realtime queries, registered component
-- **Auth:** none
+- **Partner stack:** convex, workos, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations (public and internal), realtime queries, scheduled functions, registered component
+- **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-18T14:49:29Z
-- **Last updated:** 2026-12-24T09:04:05Z
+- **Last updated:** 2026-12-24T22:33:05Z
 
 ## Partner evidence
 
-- **Convex:** stores recordings of waves in four indexed tables, serves them through public queries, one of which the page subscribes to, takes them in through internal mutations, and hosts the page through the static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/convex/convex.config.ts`, `hosted/web/main.ts`)
+- **Convex:** stores recordings of waves in indexed tables, serves them through public queries that the page subscribes to, takes the public demo in through internal mutations and the waves of an account through authenticated ones that count its quota, deletes in scheduled functions, and hosts the page through the static hosting component (`hosted/convex/schema.ts`, `hosted/convex/waves.ts`, `hosted/convex/recordings.ts`, `hosted/convex/accounts.ts`, `hosted/convex/convex.config.ts`, `hosted/web/main.ts`)
+- **WorkOS:** AuthKit signs people in on the page, and its device flow on the command line; Convex checks the token and takes the owner of a wave from it. The published page admits the author's account only for now, everybody else sees the demo (`hosted/convex/auth.config.ts`, `hosted/convex/access.ts`, `hosted/web/signin.ts`, `src/dop_yard/account.py`)
 - **Sentry:** reports the errors of the hosted page's own code, without user data, cookies, locale or replay content; on in the published page, off in a build without a DSN (`hosted/web/errors.ts`, `hosted/web/main.ts`, `hosted/scripts/build.mjs`)
 
 ## Log
@@ -51,3 +52,6 @@ The hosted page opens each attempt with its input, output and session, on a phon
 
 ### 2026-12-24 - 58e35dd
 A recording now survives the waves that go wrong. A wave whose scheduler died exports its unfinished lanes and attempts as interrupted, ending with their last event, and every unit run gets a lane, also after a pool ran twice (`src/dop_yard/stopped.py`, `src/dop_yard/recording.py`). Storing a recording again keeps the earlier version on the page until the last part of the new one has arrived (`hosted/convex/recordings.ts`, `hosted/convex/waves.ts`); tests run the exports of eight such waves through the Convex functions (`hosted/tests/waves.test.ts`). The hosted headline counts interrupted and closed lanes and says that everything landed only when it did (`hosted/web/draw.ts`). `--details` recognizes many more forms of credentials, keys and paths, and a park reason that holds a credential stays on the machine (`src/dop_yard/credentials.py`, `src/dop_yard/details.py`). The local view sends a Content-Security-Policy (`src/dop_yard/server.py`).
+
+### 2026-12-24 - a6c956b
+The hosted yard has accounts, so an operator can look at their own waves from a phone. `dop-yard login`, `push`, `remove` and `logout` work like the sign-in of `gh`: a code to confirm in any browser, then ended waves go to the account, as metadata unless `--details` asks for prompts, outputs and sessions (`src/dop_yard/account.py`, `src/dop_yard/cli.py`). WorkOS AuthKit signs people in on the page and on the command line; every Convex function takes the owner from the checked token, never from an argument (`hosted/convex/auth.config.ts`, `hosted/convex/access.ts`, `hosted/web/signin.ts`). An account has a quota and a monthly allowance, and its oldest waves go when it is full (`hosted/convex/limits.ts`, `hosted/convex/accounts.ts`, `hosted/convex/recordings.ts`). Visitors see the demo as before, and the page asks WorkOS for nothing until somebody signs in. Tests cover two accounts with the same wave, tokens of another application, the quota and the renewal of a session (`hosted/tests/access.test.ts`, `tests/test_account.py`). Convex features: public mutations with authentication, scheduled functions.
