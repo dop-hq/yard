@@ -34,12 +34,18 @@ A port in use ends the command with an `OSError` (`Address already in use`) befo
 
 ## The recording
 
-`--export` prints what of a wave may leave the machine ([ADR-0002](../adr/0002-hosted-yard.md)): the wave, its workflow's flows and steps, one lane per unit run, and every attempt with its times, state, runner, tokens, cost, number of findings and loop.
+`--export` prints what of a wave may leave the machine ([ADR-0002](../adr/0002-hosted-yard.md)): the wave, its workflow's flows and steps, one lane per unit run and per unit that has none, and every attempt with its times, state, runner, tokens, cost, number of findings and loop.
+Every unit run is a lane, so every attempt belongs to a lane, also after a pool ran again or a task passed through two pools.
+A run is marked `earlier` when a unit or a later run covers each of its tasks; the latest run of a task counts as a lane of its own, also when the pool has since run with other tasks.
+In a wave that ended without finishing, as after a crash, unfinished runs, their lanes and their open attempts are `interrupted` and end with their last event.
 It holds no prompt, command, output, error, account, lane name, commit or path.
 A parked lane carries the kind and the reason of its park; a reason that looks like it holds a path, an address, a host, a file name or a credential is left out as `null`.
 The command repeats every reason that goes out on standard error, one line per lane.
 The check knows patterns, not meaning, so read the JSON before you publish it: task ids, workflow and step names and park reasons go out as they are.
-The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is a path, an address or a key.
+The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is no plain name.
+The message names the refused name and the rule it breaks.
+A plain name has at most `80` letters, digits, spaces and `._:#()+-`, and looks like no path, URL, address, host or file name and like no key.
+A word between `_` or `-` that mixes `12` or more letters and digits counts as a key, unless it is a word followed by a number, so `implement_v2` and `implementation2` are plain names.
 
 ## The content of attempts
 

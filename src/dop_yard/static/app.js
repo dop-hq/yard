@@ -117,14 +117,20 @@ function buildLanes(d) {
     const run = u.run_id ? byRun.get(u.run_id) : null;
     if (run) seen.add(run.run_id);
     const status = u.status === "waiting" && !u.run_id ? "queued" : u.status;
-    lanes.push({ key: run ? run.run_id : `unit:${u.id}`, label: u.id, tasks: u.tasks, unit: u, run, attempts: run ? run.attempts : [], order: seq, status, pool: u.pool });
+    lanes.push({ key: run ? run.run_id : `unit:${u.pool}:${u.id}`, label: u.id, tasks: u.tasks, unit: u, run, attempts: run ? run.attempts : [], order: seq, status, pool: u.pool });
   }
-  for (const run of d.runs) {
-    if (seen.has(run.run_id)) continue;
-    const unit = d.units.find((u) => u.tasks.some((t) => run.tasks.includes(t)));
-    lanes.push({ key: run.run_id, label: unit ? unit.id : run.tasks.join(", ") || run.run_id, tasks: run.tasks, unit, run, attempts: run.attempts,
-      order: unit ? (lanes.find((l) => l.unit === unit)?.order ?? 999) + 0.5 : 999, status: run.status === "completed" ? "ok" : run.status, earlier: true });
-  }
+  // a run no unit holds is an earlier one only when a unit or a later run covers each of its tasks;
+  // else it is the latest of a task, as after a pool ran again with other tasks, and counts as a lane
+  const heldTasks = d.units.flatMap((u) => u.tasks);
+  d.runs.forEach((run, at) => {
+    if (seen.has(run.run_id)) return;
+    const covered = new Set([...heldTasks, ...d.runs.slice(at + 1).flatMap((r) => r.tasks)]);
+    const earlier = run.tasks.every((t) => covered.has(t));
+    const label = run.tasks.join(", ") || run.run_id;
+    const unit = earlier ? d.units.find((u) => u.tasks.some((t) => run.tasks.includes(t))) : { id: label, tasks: run.tasks };
+    lanes.push({ key: run.run_id, label: unit ? unit.id : label, tasks: run.tasks, unit, run, attempts: run.attempts,
+      order: unit && earlier ? (lanes.find((l) => l.unit === unit)?.order ?? 999) + 0.5 : ++seq, status: run.status === "completed" ? "ok" : run.status, earlier });
+  });
   for (const lane of lanes) lane.arms = laneArms(lane);
   return lanes;
 }
@@ -381,7 +387,7 @@ function renderGraph(d, L) {
         halo.push(`<path class="halo" d="${path}"/>`);
         g.push(`<path class="${up ? "link-loop" : "link"}" d="${path}"/>`);
       }
-      const cls = p.at.status === "failed" ? "seg-fail" : p.at.status === "waiting" ? "seg-wait" : !p.at.ended_at && d.live ? "seg-run" : "seg-done";
+      const cls = p.at.status === "failed" ? "seg-fail" : p.at.status === "waiting" || p.at.status === "interrupted" ? "seg-wait" : !p.at.ended_at && d.live ? "seg-run" : "seg-done";
       halo.push(`<line class="halo" x1="${p.x0}" y1="${p.y}" x2="${p.x1}" y2="${p.y}"/>`);
       g.push(`<line class="${cls}" x1="${p.x0}" y1="${p.y}" x2="${p.x1}" y2="${p.y}"/>`);
       if (!p.at.ended_at && d.live && !p.at.synthetic) g.push(`<circle class="head-run pulse" cx="${p.x1}" cy="${p.y}" r="3.5"/>`);
@@ -511,7 +517,7 @@ function segTip(p) {
   const d = S.data;
   const end = a.ended_at ? ms(a.ended_at) : nowMs(d);
   if (a.synthetic) return `<b>${esc(p.lane.label)}</b> · ${esc(a.step_id)}<br><span class="dim">the pool runs its unit runs · ${dur(end - ms(a.started_at))}</span>`;
-  const state = a.status === "waiting" ? `waiting: ${esc(a.waiting || "")}` : a.status;
+  const state = a.status === "waiting" ? `waiting: ${esc(a.waiting || "")}` : [a.status, waitText(a)].filter(Boolean).map(esc).join(" · ");
   const edge = a.edge ? `<br>then ${a.edge.edge === "on_fail" ? "fail" : "findings"} → ${esc(a.edge.target)} · round ${a.edge.count}` : "";
   const findings = a.findings != null ? ` · ${a.findings} finding${a.findings === 1 ? "" : "s"}` : "";
   return `<b>${esc(p.lane.label)}</b> · ${esc(a.flow)} · ${esc(a.step_id)} #${a.attempt}<br>
@@ -697,7 +703,7 @@ function renderDrawer() {
   for (const a of attempts) {
     if (a.flow !== flow) { flow = a.flow; list += `<h4>${esc(flow)}</h4>`; }
     const end = a.ended_at ? ms(a.ended_at) : nowMs(d);
-    const sub = [a.status === "waiting" ? a.waiting : null, a.findings != null ? `${a.findings} finding${a.findings === 1 ? "" : "s"}` : null,
+    const sub = [waitText(a) || null, a.findings != null ? `${a.findings} finding${a.findings === 1 ? "" : "s"}` : null,
       a.edge ? `→ ${a.edge.target}, round ${a.edge.count}` : null, a.exit_code != null && a.exit_code !== 0 ? `exit ${a.exit_code}` : null].filter(Boolean).join(" · ");
     list += `<button type="button" class="att" aria-current="${same(a, S.sel) ? "true" : "false"}" data-att="${esc(JSON.stringify(selOf(a)))}">
       <span class="dot ${esc(a.status === "running" && !d.live ? "waiting" : a.status)}"></span>
@@ -730,6 +736,8 @@ function cmdChip(text) {
 }
 
 const selOf = (a) => ({ run: a.run_id, node: a.node_id, attempt: a.attempt, task: a.task_id || null, started_at: a.started_at || null });
+// what an attempt waits for, or waited for when the wave stopped while it did
+const waitText = (a) => (!a.waiting ? "" : a.status === "waiting" ? a.waiting : `waited for ${a.waiting}`);
 const same = (a, sel) => sel && a.run_id === sel.run && a.node_id === sel.node && a.attempt === sel.attempt && (a.task_id || null) === sel.task && (!sel.started_at || a.started_at === sel.started_at);
 
 function detailHtml() {
@@ -754,7 +762,7 @@ function detailHtml() {
     a.access ? ["Access", a.access] : null,
     a.head ? ["HEAD", a.head.slice(0, 10) + (a.head_after && a.head_after !== a.head ? ` → ${a.head_after.slice(0, 10)}` : "")] : null,
   ].filter(Boolean).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${k === "Cost" ? v : esc(v)}</dd></div>`).join("");
-  const stateText = a.status === "waiting" ? `waiting · ${a.waiting || ""}` : a.status === "running" && !d.live ? "interrupted" : a.status;
+  const stateText = [a.status === "running" && !d.live ? "interrupted" : a.status, waitText(a)].filter(Boolean).join(" · ");
   const edge = a.edge ? `<p class="rule-line"><b>Took ${a.edge.edge === "on_fail" ? "on fail" : "on findings"}</b> → ${esc(a.edge.target)}${a.edge.then ? `, then ${esc(a.edge.then)}` : ""} · round ${a.edge.count}</p>` : "";
   const rule = rules.length ? `<p class="rule-line">${rules.map((r) => esc(r.text)).join("<br>")}</p>` : "";
   const tab = TABS.includes(S.tab) ? S.tab : defaultTab(a);
@@ -771,7 +779,7 @@ function detailHtml() {
     <div class="pane" id="pane" role="tabpanel" aria-labelledby="tab-${tab}" tabindex="0">${paneHtml(tab, det)}</div>`;
 }
 
-function defaultTab(a) { return !a.ended_at ? "session" : "output"; }
+function defaultTab(a) { return !a.ended_at || a.status === "interrupted" ? "session" : "output"; }
 
 function paneHtml(tab, det) {
   const a = det.attempt;

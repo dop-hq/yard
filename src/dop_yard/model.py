@@ -25,6 +25,8 @@ from dopflow.plugin import (
     read_workflow,
 )
 
+from dop_yard.stopped import settle
+
 ERROR_CHARS = 400
 LOG_LINES = 4000  # raw lines of an exec log the page receives, from its end
 
@@ -35,7 +37,8 @@ def _findings_count(outputs: dict[str, Any]) -> int | None:
 
 
 def _attempt(a: AttemptRead) -> dict[str, Any]:
-    data = a.model_dump(exclude={"outputs", "cmd", "error"})
+    # `warnings=False`: `settle` gives an attempt the status `interrupted`, which the model does not list
+    data = a.model_dump(exclude={"outputs", "cmd", "error"}, warnings=False)
     data["findings"] = _findings_count(a.outputs)
     data["output_keys"] = sorted(a.outputs)
     data["error"] = a.error[:ERROR_CHARS] if a.error else None
@@ -70,6 +73,7 @@ def wave_payload(runs_dir: Path, run_id: str | None = None, policy: Path | None 
     wave: WaveRead | None = read_wave(runs_dir, run_id)
     if wave is None:
         return None
+    wave = settle(wave)
     experiments, experiments_error = _experiments(policy)
     return {
         "now": _now(),
@@ -94,11 +98,11 @@ def attempt_payload(
     Raises:
         LookupError: no such run or attempt.
     """
-    found = [
-        a
-        for a in read_run(runs_dir, run_id).attempts
-        if a.node_id == node_id and a.attempt == attempt and a.task_id == task_id
-    ]
+    run = read_run(runs_dir, run_id)
+    if (wave := read_wave(runs_dir, run_id)) is not None:
+        wave = settle(wave)
+        run = next((r for r in (wave.wave, *wave.runs) if r.run_id == run_id), run)
+    found = [a for a in run.attempts if a.node_id == node_id and a.attempt == attempt and a.task_id == task_id]
     if started_at is not None:
         found = [a for a in found if a.started_at == started_at]
     if not found:
@@ -115,7 +119,7 @@ def attempt_payload(
         }
     return {
         "now": _now(),
-        "attempt": found[0].model_dump(),
+        "attempt": found[0].model_dump(warnings=False),
         "prompt": read_attempt_prompt(runs_dir, run_id, node_id, attempt, task_id),
         "log": log_data,
     }

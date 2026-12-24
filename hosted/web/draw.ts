@@ -31,11 +31,13 @@ const current = (lanes: LaneView[]): LaneView[] => lanes.filter((lane) => !lane.
 function headline(view: WaveView): string {
   const lanes = current(view.lanes);
   const count = (...states: string[]) => lanes.filter((lane) => states.includes(lane.status)).length;
-  const waiting = count("parked", "interrupted");
+  const parked = count("parked");
+  const interrupted = count("interrupted");
   const failed = count("failed", "not_started");
   const closed = count("closed");
   const stopped = [
-    waiting ? `${waiting} parked` : "",
+    parked ? `${parked} parked` : "",
+    interrupted ? `${interrupted} interrupted` : "",
     failed ? `${failed} failed` : "",
     closed ? `${closed} closed` : "",
   ].filter(Boolean);
@@ -378,7 +380,7 @@ export function graph(view: WaveView, recording: Recording, plan: Layout, size: 
         halo.push(line("halo", prev.x1, prev.y, p.x0, p.y));
       }
       const open = p.a.ended_at === null && !view.ended;
-      const cls = p.a.status === "failed" ? "seg fail" : p.a.status === "waiting" ? "seg wait" : open ? "seg run" : "seg";
+      const cls = p.a.status === "failed" ? "seg fail" : p.a.status === "waiting" || p.a.status === "interrupted" ? "seg wait" : open ? "seg run" : "seg";
       parts.push(line(cls, p.x0, p.y, p.x1, p.y));
       halo.push(line("halo", p.x0, p.y, p.x1, p.y));
       if (open && lane) parts.push(`<circle class="head" cx="${n(p.x1)}" cy="${n(p.y)}" r="3.5"/>`);

@@ -24,6 +24,7 @@ The answer is an object:
 - `wave`: the wave run with its attempts.
 - `units`: each unit with its id, pool, tasks, start order, last unit run id, lane and status.
 - `runs`: each unit run with its attempts, including earlier runs of a unit.
+- When `live` is false, an unfinished run has the status `interrupted` and a `finished_at` of its last event, the wave run that of the whole wave; an open attempt is `interrupted` with an `ended_at`, also in `/api/attempt`, and a unit left `running` or `waiting` takes its run's status.
 - `workflow`: the wave's workflow, its flows and their steps with rules, or `null` when the copy the wave journaled is gone or no longer parses.
 - `experiments`: the experiments of the policy the command read, by name, each with `applies_to`, `enabled`, `hypothesis`, `min_samples_per_arm` and its `arms` (`account`, `weight`, `model`, `flow`); `{}` without a policy.
 - `experiments_error`: why `experiments` is empty although a policy was given, else `null`.

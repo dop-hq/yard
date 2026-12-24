@@ -15,7 +15,7 @@ export const show = query({
     const found =
       run_id === undefined
         ? await waves.withIndex("by_started_at").order("desc").take(10)
-        : [await waves.withIndex("by_run_id", (q) => q.eq("run_id", run_id)).unique()];
+        : await waves.withIndex("by_run_id", (q) => q.eq("run_id", run_id)).collect();
     const wave = found.find((one) => one && !one.loading);
     if (!wave) return null;
     const lanes = await ctx.db
@@ -50,11 +50,12 @@ export const detail = query({
   },
   returns: v.union(detailValidator, v.null()),
   handler: async (ctx, { run_id, lane, flow, step_id, started_at }) => {
-    const wave = await ctx.db
+    const versions = await ctx.db
       .query("waves")
       .withIndex("by_run_id", (q) => q.eq("run_id", run_id))
-      .unique();
-    if (!wave || wave.loading) return null;
+      .collect();
+    const wave = versions.find((one) => !one.loading);
+    if (!wave) return null;
     const found = await ctx.db
       .query("details")
       .withIndex("by_attempt", (q) =>

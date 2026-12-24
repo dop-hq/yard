@@ -4,7 +4,16 @@ import { api, internal } from "../convex/_generated/api";
 import type { Detail, Recording } from "../convex/recording";
 import schema from "../convex/schema";
 import demo from "../demo/recording.json";
+import crashed from "./fixtures/crashed.json";
+import names from "./fixtures/names.json";
+import poolTwice from "./fixtures/pool_twice.json";
+import poolTwiceFailed from "./fixtures/pool_twice_failed.json";
+import taskAgain from "./fixtures/task_again.json";
+import twoPools from "./fixtures/two_pools.json";
+import waiting from "./fixtures/waiting.json";
 import { parts } from "../scripts/parts.mjs";
+import { summary } from "../web/draw";
+import { waveAt } from "../web/replay";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 const { details, ...recording } = demo as Recording & { details: Detail[] };
@@ -88,6 +97,60 @@ test("detail returns what one attempt read and wrote, or null", async () => {
   await t.mutation(internal.recordings.store, { ...recording, details });
   expect(await t.query(api.waves.detail, key)).toEqual(first);
   expect(await t.query(api.waves.detail, { ...key, step_id: "none" })).toBeNull();
+});
+
+test.each(Object.entries({ names, crashed, waiting, poolTwice, poolTwiceFailed, taskAgain, twoPools }))(
+  "the store accepts the export of the wave %s",
+  async (_, exported) => {
+    const t = backend();
+    await t.mutation(internal.recordings.store, exported as Recording);
+    const shown = await t.query(api.waves.show, {});
+    expect(shown?.lanes).toHaveLength(exported.lanes.length);
+    expect(shown?.attempts).toHaveLength(exported.attempts.length);
+  },
+);
+
+test("the summary counts a task that failed before its pool ran again", () => {
+  const exported = poolTwiceFailed as Recording;
+  const shown = summary(waveAt(exported, Date.parse(exported.wave.finished_at)));
+  expect(shown).toContain("Wave ended · 1 failed");
+  expect(shown).toContain("<dd>2 / 3</dd>");
+});
+
+test("a store that fails on the way leaves the previous version visible", async () => {
+  const t = backend();
+  await t.mutation(internal.recordings.store, { ...recording, details });
+  const later = { ...recording, wave: { ...recording.wave, tokens: recording.wave.tokens + 1 } };
+  const [head, part, ...rest] = parts({ ...later, details }, 20_000);
+  if (!head || !part || !rest.length) throw new Error("the demo fits into two calls");
+  const send = (next: typeof head) =>
+    next.call === "recordings:store"
+      ? t.mutation(internal.recordings.store, next.args)
+      : t.mutation(internal.recordings.append, next.args);
+  await send(head);
+  await send(part);
+  const [attempt] = recording.attempts;
+  if (!attempt) throw new Error("the demo recording is empty");
+  const stray = [{ ...attempt, lane: "none" }];
+  const broken = { run_id: recording.wave.run_id, attempts: stray, details: [], more: true };
+  await expect(t.mutation(internal.recordings.append, broken)).rejects.toThrow(/belongs to no lane/);
+
+  for (const run_id of [undefined, recording.wave.run_id]) {
+    const shown = await t.query(api.waves.show, { run_id });
+    expect(shown?.wave).toEqual(recording.wave);
+    expect(shown?.attempts).toHaveLength(recording.attempts.length);
+  }
+  const [first] = details;
+  if (!first) throw new Error("the demo has no content");
+  const { lane, flow, step_id, started_at } = first;
+  const key = { run_id: recording.wave.run_id, lane, flow, step_id, started_at };
+  expect(await t.query(api.waves.detail, key)).toEqual(first);
+
+  // the next store takes the version that never got its last part
+  for (const next of parts({ ...later, details }, 20_000)) await send(next);
+  expect((await t.query(api.waves.show, {}))?.wave).toEqual(later.wave);
+  const stored = await t.run(async (ctx) => (await ctx.db.query("waves").collect()).length);
+  expect(stored).toBe(1);
 });
 
 test("a field that the recording does not name is refused", async () => {

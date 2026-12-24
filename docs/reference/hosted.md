@@ -17,7 +17,7 @@ flowchart LR
 ```
 
 - `dop-yard --export` prints the [recording](cli.md#the-recording) of an ended wave.
-- `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one, and the page shows a wave once its last part arrived.
+- `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.

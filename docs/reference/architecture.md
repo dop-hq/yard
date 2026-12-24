@@ -22,6 +22,8 @@ flowchart TB
 - The harness adapter's log reader structures an agent session's log; without one for the attempt's harness, the raw lines go to the page.
 - `dopflow.run_read` also reads the policy's experiments (`read_experiments`), so the page can name every arm an experiment declares.
 - `dopflow.run_read` reads a workflow for review (`read_workflow`, `read_journaled_workflow`): its descriptions, modules and prompts, the outputs and their readers, `dop validate`'s findings at their steps, and the routing from the policy.
+- `dop_yard.stopped.settle` takes a wave that no scheduler runs and ends what its journals left open: unfinished runs and attempts are `interrupted` and end with the last time the read models give.
+- `dop_yard.model` and `dop_yard.recording` pass a wave through `settle` before they use it.
 - `dop_yard.model` turns the read models into the JSON the pages read: `wave_payload` keeps each attempt slim (no outputs, no command, the error cut to `400` characters), `attempt_payload` serves one attempt whole, `workflow_payload` one workflow.
 - `dop_yard.server` answers `GET` on the loopback and names runs and attempts by id, never by path ([HTTP](http.md)).
 - The live view draws the train graph, the timetable, the departure board and the drawer in the browser, without a build step and without a framework ([Reading the view](view.md)).
@@ -32,6 +34,7 @@ flowchart TB
 - `src/dop_yard/cli.py`: the Typer command `yard`, mounted as `dop yard` through the `dop.commands` entry point and installed as the script `dop-yard` ([CLI](cli.md)).
 - `src/dop_yard/server.py`: `make_server`, the request handler, the asset whitelist `ASSETS` and the loopback `Host` check.
 - `src/dop_yard/model.py`: `wave_payload`, `attempt_payload` and `workflow_payload`, with `ERROR_CHARS` (`400`) and `LOG_LINES` (`4000`, the raw log lines an attempt sends, from its end).
+- `src/dop_yard/stopped.py`: `settle`, which the view's payloads and the recording pass a wave through.
 - `src/dop_yard/recording.py`: `recording`, the allowlist of fields that `--export` prints ([CLI](cli.md#the-recording)), and `public_reason`, which lets a park reason through or leaves it out.
 - `src/dop_yard/details.py`: `details` and `Scrubber`, the content of attempts that `--details` adds and what is replaced in it ([CLI](cli.md#the-content-of-attempts)).
 - `src/dop_yard/static/`: `index.html`, `app.js` and `app.css` (the live view), `workflow.html`, `workflow.js` and `workflow.css` (the workflow view), and the self-hosted fonts with their licence.

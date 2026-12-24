@@ -66,6 +66,9 @@ When the policy does not read, the strip says why and shows the arms the runs na
 ## Departure board
 
 One row per lane: the wave first, then the unit lanes in pool order, an earlier run of a unit right after the unit.
+When no scheduler runs the wave, as after a crash, nothing in it runs: an unfinished run, its lane and its open attempts show `interrupted`, and their time ends with their last event.
+An attempt that was waiting then still says what it waited for.
+A run whose tasks no unit and no later run covers, as after a pool ran again with other tasks, is a lane that counts like a unit's, not an earlier run.
 
 - `#`: the lane's place in the wave, counted across its pools.
 - `Lane`: the task or unit, with the task id or the earlier run under it.
@@ -92,7 +95,7 @@ The right side shows the chosen attempt: its reference, runner, state, start, en
 - `Output`: the error and how the attempt ended, the exit code, every declared output, findings as a list with severity and location, and the optional outputs left out.
 - `Session`: the log as the harness adapter's log reader structures it, tool calls folded; without a reader for the attempt's harness, its last `4000` raw lines and a note naming the harness.
 
-A running attempt opens on `Session`, an ended one on `Output`; while the attempt runs, `Follow the log` keeps the session scrolled to its end.
+A running or interrupted attempt opens on `Session`, an ended one on `Output`; while the attempt runs, `Follow the log` keeps the session scrolled to its end.
 
 ## Keys and the address
 

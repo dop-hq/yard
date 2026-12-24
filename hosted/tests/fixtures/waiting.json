@@ -1,0 +1,56 @@
+{
+ "version": 1,
+ "source": "recorded",
+ "wave": {
+  "run_id": "20261201-1000-aaaa",
+  "status": "interrupted",
+  "started_at": "2026-12-01T10:00:00.000000Z",
+  "finished_at": "2026-12-01T10:01:00.000000Z",
+  "tokens": 0,
+  "cost_usd": null,
+  "cost_usd_estimated": null
+ },
+ "workflow": {
+  "name": "toy",
+  "entry": "wave",
+  "land": null,
+  "flows": []
+ },
+ "lanes": [
+  {
+   "key": "20261201-1001-bbbb",
+   "label": "T-1",
+   "tasks": [
+    "T-1"
+   ],
+   "order": 1,
+   "pool": "wave/lanes",
+   "earlier": false,
+   "status": "interrupted",
+   "park": null,
+   "started_at": "2026-12-01T10:00:00.000000Z",
+   "finished_at": "2026-12-01T10:01:00.000000Z",
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null
+  }
+ ],
+ "attempts": [
+  {
+   "lane": "20261201-1001-bbbb",
+   "flow": "build",
+   "step_id": "implement",
+   "node_type": "agent",
+   "attempt": 1,
+   "status": "interrupted",
+   "started_at": "2026-12-01T10:01:00.000000Z",
+   "ended_at": "2026-12-01T10:01:00.000000Z",
+   "runner": "claude:sonnet",
+   "tokens": 0,
+   "cost_usd": null,
+   "cost_usd_estimated": null,
+   "findings": null,
+   "edge": null
+  }
+ ]
+}

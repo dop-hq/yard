@@ -15,7 +15,12 @@ const convex = fileURLToPath(new URL("../node_modules/.bin/convex", import.meta.
 const recording = JSON.parse(readFileSync(file === "-" ? 0 : resolve(process.env.INIT_CWD ?? ".", file), "utf8"));
 const calls = parts(recording);
 for (const [i, { call, args }] of calls.entries()) {
-  execFileSync(convex, ["run", ...flags, call, JSON.stringify(args)], { stdio: ["ignore", "ignore", "inherit"] });
+  try {
+    execFileSync(convex, ["run", ...flags, call, JSON.stringify(args)], { stdio: ["ignore", "ignore", "inherit"] });
+  } catch {
+    console.error(`part ${i + 1}/${calls.length} failed; the page keeps the version it showed before, so store it again`);
+    process.exit(1);
+  }
   console.log(`${i + 1}/${calls.length} ${call}`);
 }
 console.log(`stored ${recording.wave.run_id}: ${recording.lanes.length} lanes, ${recording.attempts.length} attempts, ` +

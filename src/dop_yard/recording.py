@@ -13,9 +13,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from dopflow.plugin import AttemptRead, EdgeRead, RunRead, StepRead, UnitRead, read_wave
+from dopflow.plugin import AttemptRead, EdgeRead, RunRead, StepRead, UnitRead, WaveRead, read_wave
 
 from dop_yard.details import Scrubber, details
+from dop_yard.stopped import settle
 
 VERSION = 1
 REASON_CHARS = 160
@@ -24,15 +25,17 @@ PARK_OUTPUT = "task.park"
 _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
 _KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
-# what neither a name nor a reason may hold
+# what neither a name nor a reason may hold, each with the words a refusal names it by
 _PRIVATE = (
-    re.compile(r"[/\\~@]"),  # a path, a URL or an address
-    re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"),  # an IPv4 address
-    re.compile(r"(?:[0-9A-Fa-f]{0,4}:){2,}"),  # an IPv6 address
-    re.compile(r"\b\w[\w-]*\.[A-Za-z]\w*\b"),  # a host or a file name
-    re.compile(r"\b(?:sk|pk|ghp|gho|ghs|xox[a-z]|AKIA|eyJ)[-_\w]{8,}"),  # a key with a known prefix
-    re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{12,}\b"),  # letters and digits mixed, as in a key or a hash
+    (r"[/\\~@]", "`/`, `\\`, `~` or `@`, as in a path, a URL or an address"),
+    (r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "an IPv4 address"),
+    (r"(?:[0-9A-Fa-f]{0,4}:){2,}", "an IPv6 address"),
+    (r"\b\w[\w-]*\.[A-Za-z]\w*\b", "a dot between words, as in a host or a file name"),
+    (r"\b(?:sk|pk|ghp|gho|ghs|xox[a-z]|AKIA|eyJ)[-_\w]{8,}", "a known key prefix and 8 or more characters"),
 )
+# letters and digits mixed, as in a key or a hash
+_MIXED = re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{12,}\b")
+_WORD_AND_NUMBER = re.compile(r"[A-Za-z]+\d{1,4}")  # `implementation2`
 # what a reason may not hold either
 _PRIVATE_TEXT = (
     re.compile(r"[\w-]{20,}"),
@@ -47,20 +50,34 @@ def public_reason(text: str) -> str | None:
     line = " ".join(text.split())
     if not line.isprintable():  # a control or a direction character
         return None
-    if not line or any(pattern.search(line) for pattern in (*_PRIVATE, *_PRIVATE_TEXT)):
+    if not line or _MIXED.search(line) or any(re.search(pattern, line) for pattern, _ in _PRIVATE):
+        return None
+    if any(pattern.search(line) for pattern in _PRIVATE_TEXT):
         return None
     return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
 
 
-def _plain(value: str) -> bool:
-    return bool(_NAME.fullmatch(value)) and not any(pattern.search(value) for pattern in _PRIVATE)
+def _broken_rule(value: str) -> str | None:
+    """What keeps `value` from being a plain name; None when it is one. A name is read word by word,
+    split at `_` and `-`, so `implement_v2` is no mix of letters and digits as a key is."""
+    for pattern, what in _PRIVATE:
+        if re.search(pattern, value):
+            return f"it holds {what}"
+    for word in re.split(r"[\W_]+", value):
+        if _MIXED.fullmatch(word) and not _WORD_AND_NUMBER.fullmatch(word):
+            return "it holds a word of 12 or more letters and digits mixed, as a key or a hash does"
+    if not _NAME.fullmatch(value):
+        return "it is longer than 80 characters or holds one that is no letter, digit, space or `._:#()+-`"
+    return None
 
 
 def _name(what: str, value: str) -> str:
     """`value` when it is a plain name. A step, task or flow is not named by a path, an address or a
     key, so one that is stops the export instead of reaching the page."""
-    if not _plain(value):
-        raise ValueError(f"the {what} {value!r} is no plain name; the recording leaves it out by not being written")
+    if rule := _broken_rule(value):
+        raise ValueError(
+            f"the {what} {value!r} is no plain name: {rule}; the recording leaves it out by not being written"
+        )
     return value
 
 
@@ -97,7 +114,7 @@ def _attempt(attempt: AttemptRead) -> dict[str, Any]:
         "status": attempt.status,
         "started_at": attempt.started_at,
         "ended_at": attempt.ended_at,
-        "runner": attempt.runner if attempt.runner and _plain(attempt.runner) else None,
+        "runner": attempt.runner if attempt.runner and not _broken_rule(attempt.runner) else None,
         **_totals(attempt),
         "findings": sum(len(found) for found in findings) if findings else None,
         "edge": {"edge": edge.edge, "target": _name("edge target", edge.target), "count": edge.count} if edge else None,
@@ -122,28 +139,69 @@ def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
     return {"kind": "waiting", "step": step, "reason": None}
 
 
-def _lane(run: RunRead | None, unit: UnitRead | None, order: int) -> dict[str, Any]:
-    earlier = run is not None and (unit is None or unit.run_id != run.run_id)
+def _lane(run: RunRead | None, unit: UnitRead | None, order: int, earlier: bool, held: str) -> dict[str, Any]:
+    """The lane of `run`, or of a `unit` without one. `held` is the status the journals give it, which
+    says whether it parked: a lane that a crash left running did not."""
     if unit is not None and not earlier:
         status = "queued" if unit.status == "waiting" and run is None else unit.status
+    else:  # the lane of a run that no unit holds
+        assert run is not None
+        status = held = "ok" if run.status == "completed" else run.status
+    tasks = unit.tasks if unit is not None else run.tasks if run is not None else []
+    if unit is not None:
+        label = unit.id
     else:
         assert run is not None
-        status = "ok" if run.status == "completed" else run.status
-    tasks = unit.tasks if unit is not None else run.tasks if run is not None else []
-    label = unit.id if unit is not None else ", ".join(tasks)
+        label = run.run_id if not tasks else tasks[0] if len(tasks) == 1 else f"{tasks[0]} +{len(tasks) - 1}"
     return {
-        "key": run.run_id if run is not None else f"unit:{label}",
+        "key": run.run_id if run is not None else f"unit:{unit.pool if unit else ''}:{label}",
         "label": _name("lane", label),
         "tasks": [_name("task", task) for task in tasks],
         "order": order,
         "pool": _pool(unit),
         "earlier": earlier,
         "status": status,
-        "park": _park(run, status),
+        "park": _park(run, held),
         "started_at": run.started_at if run is not None else None,
         "finished_at": run.finished_at if run is not None else None,
         **(_totals(run) if run is not None else {"tokens": 0, "cost_usd": None, "cost_usd_estimated": None}),
     }
+
+
+def _lanes(wave: WaveRead, held: WaveRead) -> list[dict[str, Any]]:
+    """One lane for every unit run of `wave`, and one for every unit without a run; `held` is the
+    wave as its journals tell it. A run that no unit holds is `earlier` only when a unit or a later run
+    covers each of its tasks; it stands before the first unit that shares a task with it, else behind
+    all units. A run with a task that neither covers is that task's latest, as after a pool ran again
+    with other tasks, and stands behind all units. A run that two pools hold stands with the later one."""
+    runs = {run.run_id: run for run in wave.runs}
+    pools = list(dict.fromkeys(unit.pool for unit in wave.units))
+    units = sorted(wave.units, key=lambda unit: (pools.index(unit.pool), unit.order))
+    statuses = {(unit.pool, unit.id): unit.status for unit in held.units}
+    holder = {unit.run_id: unit for unit in units if unit.run_id in runs}
+    earlier: dict[tuple[str, str], list[RunRead]] = {}
+    alone: list[tuple[RunRead, bool]] = []  # with whether it is an earlier one
+    held_tasks = {task for unit in units for task in unit.tasks}
+    for at, run in enumerate(wave.runs):  # oldest first
+        if run.run_id in holder:
+            continue
+        covered = held_tasks.union(*(later.tasks for later in wave.runs[at + 1 :]))
+        replaced = set(run.tasks) <= covered
+        unit = next((u for u in units if set(u.tasks) & set(run.tasks)), None)
+        if replaced and unit:
+            earlier.setdefault((unit.pool, unit.id), []).append(run)
+        else:
+            alone.append((run, replaced))
+    lanes: list[dict[str, Any]] = []
+    for order, unit in enumerate(units, start=1):
+        status = statuses[unit.pool, unit.id]
+        lanes += [_lane(run, unit, order, True, status) for run in earlier.get((unit.pool, unit.id), [])]
+        latest = runs.get(unit.run_id) if unit.run_id else None
+        if latest is None or holder[latest.run_id] is unit:
+            lanes.append(_lane(latest, unit, order, False, status))
+    for order, (run, replaced) in enumerate(alone, start=len(units) + 1):
+        lanes.append(_lane(run, None, order, replaced, run.status))
+    return lanes
 
 
 def _pool(unit: UnitRead | None) -> str | None:
@@ -166,15 +224,7 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
         raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
     if wave.live:
         raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
-    runs = {run.run_id: run for run in wave.runs}
-    pools = list(dict.fromkeys(unit.pool for unit in wave.units))
-    units = sorted(wave.units, key=lambda unit: (pools.index(unit.pool), unit.order))
-    lanes: list[dict[str, Any]] = []
-    for order, unit in enumerate(units, start=1):
-        latest = runs.get(unit.run_id) if unit.run_id else None
-        earlier = [r for r in wave.runs if r is not latest and set(r.tasks) & set(unit.tasks)]
-        lanes += [_lane(run, unit, order) for run in earlier if all(lane["key"] != run.run_id for lane in lanes)]
-        lanes.append(_lane(latest, unit, order))
+    held, wave = wave, settle(wave)
     workflow = wave.workflow
     data: dict[str, Any] = {
         "version": VERSION,
@@ -195,7 +245,7 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
                 for name, steps in (workflow.flows if workflow else {}).items()
             ],
         },
-        "lanes": lanes,
+        "lanes": _lanes(wave, held),
         "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
     }
     if scrub is not None:

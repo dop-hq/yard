@@ -58,15 +58,17 @@ async function drop(ctx: MutationCtx, wave: Id<"waves">): Promise<void> {
   await ctx.db.delete("waves", wave);
 }
 
+/** The versions of a wave: the one the page shows, and one whose parts are still on their way. */
 const byRunId = (ctx: MutationCtx, run_id: string) =>
   ctx.db
     .query("waves")
     .withIndex("by_run_id", (q) => q.eq("run_id", run_id))
-    .unique();
+    .collect();
 
 /**
  * Store a recording; one of the same wave is replaced. With `more`, parts of it follow through
- * `append`, and the page does not show the wave before the last one arrived.
+ * `append`: the page shows the earlier version until the last one arrived, so a store that fails
+ * on the way leaves it visible. A version that never got its last part goes with the next store.
  */
 export const store = internalMutation({
   args: {
@@ -83,8 +85,9 @@ export const store = internalMutation({
       throw new ConvexError("two lanes share a key");
     }
     checkTimes([wave, ...lanes]);
-    const old = await byRunId(ctx, wave.run_id);
-    if (old) await drop(ctx, old._id);
+    for (const old of await byRunId(ctx, wave.run_id)) {
+      if (old.loading || !more) await drop(ctx, old._id);
+    }
     const id = await ctx.db.insert("waves", { ...wave, source, workflow, details: details.length > 0, loading: more });
     for (const lane of lanes) await ctx.db.insert("lanes", { wave: id, ...lane });
     await add(ctx, { id, run_id: wave.run_id, lanes }, attempts, details);
@@ -102,13 +105,17 @@ export const append = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, { run_id, attempts, details, more }) => {
-    const wave = await byRunId(ctx, run_id);
-    if (!wave?.loading) throw new ConvexError(`the wave ${run_id} waits for no part`);
+    const versions = await byRunId(ctx, run_id);
+    const wave = versions.find((one) => one.loading);
+    if (!wave) throw new ConvexError(`the wave ${run_id} waits for no part`);
     await add(ctx, { id: wave._id, run_id, lanes: await lanesOf(ctx, wave._id) }, attempts, details);
     if (attempts.length && (await attemptsOf(ctx, wave._id)).length > MAX_ATTEMPTS) {
       throw new ConvexError(`a recording holds at most ${MAX_ATTEMPTS} attempts`);
     }
     await ctx.db.patch("waves", wave._id, { details: wave.details || details.length > 0, loading: more });
+    if (!more) {
+      for (const old of versions) if (old._id !== wave._id) await drop(ctx, old._id);
+    }
     return null;
   },
 });
@@ -118,8 +125,8 @@ export const remove = internalMutation({
   args: { run_id: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { run_id }) => {
-    const wave = await byRunId(ctx, run_id);
-    if (wave) await drop(ctx, wave._id);
-    return wave !== null;
+    const versions = await byRunId(ctx, run_id);
+    for (const wave of versions) await drop(ctx, wave._id);
+    return versions.length > 0;
   },
 });

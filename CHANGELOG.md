@@ -24,4 +24,7 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 - The workflow view's panel folds into a strip at the right edge with `Hide` and opens again from the strip, which names the choice; the browser keeps the fold.
 - `dop-yard [WAVE] --export` prints the recording of an ended wave as JSON: the metadata the hosted yard may show, copied field by field, without prompts, logs, outputs, errors, accounts or paths. `--details` adds prompts, outputs and sessions for a wave that may be public and replaces paths, addresses, keys and the names given with `--hide`.
 - The hosted yard (`hosted/`): a public page on Convex that replays the recording of a wave in two minutes, made for a phone. It shows the lanes with the reason of a parked one, the train graph, and the wave's duration and cost, opens each attempt's input, output and session when the recording holds them, and reports its own errors to Sentry when a DSN is configured. The local view stays as it was.
+- A wave no scheduler runs, as after a crash, shows its unfinished lanes and attempts as `interrupted`, ending with their last event, in the view and in the export.
+- The export names plain names such as `implement_v2`, says which rule a refused name breaks, and gives every unit run a lane, also after a pool ran again or a task passed through two pools.
+- Storing a recording again keeps the earlier version on the page until the last part of the new one arrived.
 - A docs site (`zensical.toml`, `docs/`) with the architecture, the view, the CLI, the HTTP endpoints and ADR-0001.
