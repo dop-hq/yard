@@ -128,7 +128,7 @@ test("a token of another application in the same WorkOS environment is none", as
   }
 });
 
-test("the page learns the sign-in, and offers it to everyone only on an open yard", async () => {
+test("the sign-in is known to everyone, and whether the yard is open", async () => {
   const t = yard();
   expect(await t.query(api.access.client, {})).toEqual({ id: "client_1", open: true });
   vi.stubEnv("YARD_ACCOUNTS", "user_ann");

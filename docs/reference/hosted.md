@@ -51,7 +51,6 @@ Under `900` px the lanes stand above the graph and the page scrolls; from there 
 | `?wave=<run id>` | that wave instead of the latest |
 | `?at=<share>` | the wave paused at a share of its time between `0` and `1` |
 | `?at=end` | the ended wave |
-| `?signin` | the button to sign in, on a yard that does not offer it to everyone |
 
 ## Set up
 
@@ -152,7 +151,7 @@ To turn accounts on:
 3. Run `dop-yard login`, which names your user id, and set both variables to it.
 
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
-Until then the page offers the sign-in only at `?signin`, and sign-up can be turned off in the authentication section of the WorkOS dashboard once your own account exists.
+Until then turn sign-up off in the authentication section of the WorkOS dashboard once your own account exists, because the page offers the sign-in to every visitor.
 
 ## Error reports
 

@@ -33,7 +33,7 @@ A wave of another account is as absent as one that never was, also when both car
 `YARD_ACCOUNTS` is `everyone` or a list of WorkOS user ids, `YARD_OPERATOR` one id or `nobody`, and `WORKOS_CLIENT_ID` and `WORKOS_ISSUER` name a client and its issuer, or `none`.
 Convex refuses functions whose declared variables are not set, so a forgotten variable stops a deployment and opens nothing.
 Any value of `YARD_ACCOUNTS` but `everyone` is read as a list, so a typing error closes the yard for new waves.
-While it is a list, the page offers the sign-in only at `?signin`.
+The page offers the sign-in in either case; an account that is not listed sees the demo, and its own id to pass on to the operator.
 An account that is no longer listed can still remove its waves.
 
 **P3. What is stored and sent has limits, inside Convex's Free plan.**

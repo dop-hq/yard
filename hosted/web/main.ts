@@ -25,7 +25,7 @@ import {
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
-import { asked, authenticate, expected, remember, returning, session, signIn } from "./signin";
+import { authenticate, expected, remember, returning, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
@@ -384,9 +384,8 @@ const failed = (error: unknown): void => {
 async function enter(): Promise<void> {
   const workos = await client.query(api.access.client, {});
   if (!workos) return;
-  const back = expected();
   const completing = returning();
-  const authkit = back ? await session(workos.id) : null;
+  const authkit = expected() ? await session(workos.id) : null;
   if (authkit?.getUser()) {
     remember(true);
     authenticate(client, authkit);
@@ -394,7 +393,7 @@ async function enter(): Promise<void> {
       remember(false);
       authkit.signOut({ returnTo: `${location.origin}/` });
     });
-  } else if (workos.open || asked() || back) {
+  } else {
     if (completing) tellTrouble(); // WorkOS sent the visitor back, but the page got no session
     offer("Sign in", () => {
       Promise.resolve(authkit ?? session(workos.id))

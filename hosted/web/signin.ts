@@ -55,9 +55,6 @@ export function remember(signedIn: boolean): void {
   }
 }
 
-/** The address `?signin` offers the sign-in on a yard that does not offer it to everyone. */
-export const asked = (): boolean => new URLSearchParams(location.search).has("signin");
-
 export const signIn = (authkit: AuthKit): Promise<void> => authkit.signIn({ state: { search: location.search } });
 
 /** Hand the session's access token to Convex, and a fresh one whenever Convex asks. */

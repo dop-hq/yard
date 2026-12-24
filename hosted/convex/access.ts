@@ -35,7 +35,7 @@ export async function writer(ctx: MutationCtx): Promise<string> {
 
 /**
  * The WorkOS client to sign in with, for the page and the command line; null without a sign-in.
- * `open` says whether everyone may make an account: only then does the page offer it to everyone.
+ * `open` says whether everyone may keep waves here, so `dop-yard login` can say so before the sign-in.
  */
 export const client = query({
   args: {},
