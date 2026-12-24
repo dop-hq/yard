@@ -1,0 +1,51 @@
+import { createClient, LoginRequiredError } from "@workos-inc/authkit-js";
+import type { ConvexClient } from "convex/browser";
+import { report } from "./errors";
+
+// Signs a reader of a private yard in with WorkOS AuthKit (ADR-0003). Convex checks the token and
+// decides who may read; the page only carries it there.
+
+type AuthKit = Awaited<ReturnType<typeof createClient>>;
+const RETRIES = 4;
+
+/** The parameters of the page's address that a sign-in brings back; `state` is a visitor's input. */
+export function keptSearch(state: unknown): string {
+  const search = (state as { search?: unknown } | null | undefined)?.search;
+  const asked = new URLSearchParams(typeof search === "string" ? search : "");
+  const kept = new URLSearchParams();
+  for (const name of ["wave", "at"]) {
+    const value = asked.get(name);
+    if (value !== null) kept.set(name, value);
+  }
+  return kept.size ? `?${kept}` : "";
+}
+
+/** The visitor's session, taken up again or completed when the page comes back from WorkOS. */
+export const session = (clientId: string): Promise<AuthKit> =>
+  createClient(clientId, {
+    redirectUri: `${location.origin}/`,
+    // WorkOS can set its session cookie for a domain of ours only, and a yard on convex.site has none;
+    // so the refresh token stays in the browser's storage, else every reload would sign the reader out
+    devMode: true,
+    onRedirectCallback: ({ state }) => history.replaceState(null, "", `/${keptSearch(state)}`),
+  });
+
+export const signIn = (authkit: AuthKit): Promise<void> => authkit.signIn({ state: { search: location.search } });
+
+/** Hand the session's access token to Convex, and a fresh one whenever Convex asks. */
+export function authenticate(client: ConvexClient, authkit: AuthKit): void {
+  client.setAuth(async ({ forceRefreshToken }) => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await authkit.getAccessToken({ forceRefresh: forceRefreshToken });
+      } catch (error) {
+        if (error instanceof LoginRequiredError) return null;
+        if (attempt === RETRIES) {
+          report(error);
+          return null;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt)); // the phone may be offline
+      }
+    }
+  });
+}

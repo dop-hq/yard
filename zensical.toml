@@ -21,6 +21,7 @@ nav = [
   { "Architecture" = [
     "adr/0001-architecture.md",
     "adr/0002-hosted-yard.md",
+    "adr/0003-private-yard.md",
   ] },
   { "Contributing" = [
     "contributing/index.md",

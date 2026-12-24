@@ -28,6 +28,19 @@ small { font-size: 13px; font-weight: 400; }
 .source b { margin-right: 6px; color: var(--yellow); font-weight: 600; }
 .notice { padding: 10px 16px; background: #fdf0ee; color: #7a1c16; font-weight: 500; }
 
+/* ---------------------------------------------------------------- choosing a wave, signing in */
+.choose { display: flex; align-items: center; gap: 12px; padding: 0 16px 8px; }
+.choose select {
+  min-width: 0; flex: 0 1 420px; min-height: 44px; padding: 0 12px; border: 1px solid var(--board-line); border-radius: 6px;
+  font: inherit; font-size: 16px; color: var(--board-ink); background: var(--board-2); cursor: pointer;
+}
+.choose button { margin-left: auto; min-height: 44px; border: 0; background: none; color: var(--board-dim); white-space: nowrap; cursor: pointer; }
+.choose button:hover { color: var(--board-ink); }
+.gate { padding: 32px 16px; }
+.gate p { max-width: 60ch; margin-bottom: 20px; font-size: 17px; overflow-wrap: anywhere; white-space: pre-line; }
+.gate button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 6px; background: var(--yellow); color: var(--board); font-size: 16px; font-weight: 600; cursor: pointer; }
+.gated main, .gated .source, .gated .notice, .gated .replay { display: none; }
+
 /* ---------------------------------------------------------------- summary */
 .summary { min-height: 104px; padding: 12px 16px; }
 .headline { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; line-height: 1.2; }
@@ -147,13 +160,15 @@ small { font-size: 13px; font-weight: 400; }
 
 @media (min-width: 900px) {
   .lanes button { grid-template-columns: 88px minmax(0, 1fr) 64px 60px; column-gap: 12px; }
-  body { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100dvh; padding: 0; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; padding: 0; overflow: hidden; }
   .bar { grid-row: 1; }
-  .source { grid-row: 2; }
-  .notice { grid-row: 3; }
-  main { grid-row: 4; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
-  .replay { grid-row: 5; position: static; }
-  .bar, .source, .replay { padding-left: 20px; padding-right: 20px; }
+  .choose { grid-row: 2; }
+  .source { grid-row: 3; }
+  .notice { grid-row: 4; }
+  .gate { grid-row: 5; }
+  main { grid-row: 5; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
+  .replay { grid-row: 6; position: static; }
+  .bar, .choose, .source, .gate, .replay { padding-left: 20px; padding-right: 20px; }
   .graph { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto; }
   .detail-open .graph { align-self: start; height: 42%; }
   .detail { position: relative; inset: auto; grid-column: 1; grid-row: 1 / -1; align-self: end; height: 58%; }

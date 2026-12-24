@@ -125,10 +125,18 @@ export const recordingValidator = v.object({
 /** A recording as the page gets it: `details` says whether its attempts have content to open. */
 export const shownValidator = v.object({ ...recordingValidator.fields, details: v.boolean() });
 export const detailValidator = v.object(detailFields);
+/** What the page needs of a wave to offer it. */
+export const listedValidator = v.object({
+  run_id: waveFields.run_id,
+  status: waveFields.status,
+  started_at: waveFields.started_at,
+  workflow: workflowFields.name,
+});
 
 export type Recording = Infer<typeof recordingValidator>;
 export type Shown = Infer<typeof shownValidator>;
 export type Detail = Infer<typeof detailValidator>;
+export type Listed = Infer<typeof listedValidator>;
 export type Lane = Recording["lanes"][number];
 export type Attempt = Recording["attempts"][number];
 export type Workflow = Recording["workflow"];
@@ -136,3 +144,5 @@ export type Workflow = Recording["workflow"];
 /** The most lanes and attempts one wave holds, so a query reads a bounded number of documents. */
 export const MAX_LANES = 200;
 export const MAX_ATTEMPTS = 3000;
+/** The most waves the page offers to choose from. */
+export const MAX_LISTED = 50;

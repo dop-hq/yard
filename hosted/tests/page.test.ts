@@ -19,6 +19,12 @@ test("the policy names the deployment, and Sentry only with a DSN", () => {
   expect(policy(convex, "https://key@o1.ingest.sentry.io/2")).not.toContain("key");
 });
 
+test("the policy names WorkOS only for a page that signs readers in", () => {
+  const convex = "https://some-animal-1.convex.cloud";
+  expect(policy(convex, "")).not.toContain("workos");
+  expect(policy(convex, "", "client_1")).toMatch(/connect-src [^;]* https:\/\/api\.workos\.com;/);
+});
+
 test("the page loads nothing from another host and holds no inline script or style", () => {
   expect(html.match(/(?:src|href)="https?:[^"]*"/g)).toEqual(['href="https://github.com/dop-hq/yard"']);
   expect(html).not.toMatch(/<style|style="|<script(?![^>]*src=)/);

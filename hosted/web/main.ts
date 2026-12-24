@@ -1,6 +1,6 @@
 import { ConvexClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
-import type { Attempt, Detail, Shown } from "../convex/recording";
+import type { Attempt, Detail, Listed, Shown } from "../convex/recording";
 import {
   attemptHead,
   attemptId,
@@ -17,17 +17,21 @@ import {
   TABS,
   type Tab,
   waveLane,
+  waveOptions,
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
+import { authenticate, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
-// starts anew for every visitor. It writes nothing.
+// starts anew for every visitor. It writes nothing. A page built for a WorkOS client belongs to a
+// private yard: it signs its reader in first and opens a wave at its end (ADR-0003).
 
 declare const CONVEX_URL: string;
 declare const SENTRY_DSN: string;
 declare const RELEASE: string;
+declare const WORKOS_CLIENT_ID: string;
 
 startErrorReporting(SENTRY_DSN, RELEASE);
 
@@ -41,9 +45,9 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return element as T;
 };
 const scrub = $<HTMLInputElement>("scrub");
-const query = new URLSearchParams(location.search);
 
 let recording: Shown | null = null;
+let stored: Listed[] = [];
 let plan: Layout | null = null;
 let clock: Clock = { moment: 0, since: null };
 let followed: string | null = null;
@@ -198,16 +202,24 @@ function render(): void {
   document.title = `${view.lanes.filter((lane) => lane.status === "ok").length} landed · dop yard`;
 }
 
+function renderChoice(): void {
+  $("choose").hidden = stored.length < 2 && $("sign-out").hidden;
+  $("waves").hidden = stored.length < 2;
+  put($("waves"), waveOptions(stored, recording?.wave.run_id ?? null));
+}
+
 function show(data: Shown): void {
-  const first = recording === null;
+  const first = recording?.wave.run_id !== data.wave.run_id;
   recording = data;
   plan = layout(data);
   put($("source"), sourceLabel(data));
   $("workflow").textContent = data.workflow.name;
   document.body.classList.add("ready");
+  renderChoice();
   if (!first) return render();
   const { start, end } = span(data);
-  const asked = momentFromQuery(query.get("at"), start, end);
+  const at = new URLSearchParams(location.search).get("at") ?? (WORKOS_CLIENT_ID ? "end" : null);
+  const asked = momentFromQuery(at, start, end);
   if (asked === null) return play(start);
   clock = { moment: asked, since: null };
   render();
@@ -287,23 +299,97 @@ requestAnimationFrame(function frame(at) {
 });
 
 const client = new ConvexClient(CONVEX_URL);
-const run_id = query.get("wave");
-const slow = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
-client.onUpdate(
-  api.waves.show,
-  run_id === null ? {} : { run_id },
-  (data) => {
+let unwatch = (): void => {};
+
+/** Follow the wave the address names, else the latest one. */
+function watch(): void {
+  unwatch();
+  const run_id = new URLSearchParams(location.search).get("wave");
+  const slow = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
+  let answered = false;
+  const stop = client.onUpdate(
+    api.waves.show,
+    run_id === null ? {} : { run_id },
+    (data) => {
+      clearTimeout(slow);
+      if (!data && answered) return; // the wave is being replaced; what is on the page stays
+      notice(data ? null : run_id === null ? "No wave is stored here yet." : `There is no wave ${run_id} here.`);
+      if (data) {
+        answered = true;
+        contents.clear();
+        show(data);
+      }
+    },
+    (error) => {
+      clearTimeout(slow);
+      notice("The wave could not be read. Reload the page to try again.");
+      report(error);
+    },
+  );
+  unwatch = () => {
     clearTimeout(slow);
-    if (!data && recording) return; // the wave is being replaced; what is on the page stays
-    notice(data ? null : run_id === null ? "No wave is stored here yet." : `There is no wave ${run_id} here.`);
-    if (data) {
-      contents.clear();
-      show(data);
+    stop();
+  };
+}
+
+function start(): void {
+  watch();
+  client.onUpdate(
+    api.waves.list,
+    {},
+    (waves) => {
+      stored = waves;
+      renderChoice();
+    },
+    report, // the wave on the page does not need the list
+  );
+}
+
+$("waves").addEventListener("change", (event) => {
+  history.pushState(null, "", `?${new URLSearchParams({ wave: (event.target as HTMLSelectElement).value })}`);
+  watch();
+});
+window.addEventListener("popstate", () => {
+  if (started) watch();
+});
+
+/** Show why the page holds no wave, instead of one; null opens the page. */
+function gate(text: string | null, button = false): void {
+  $("gate").hidden = text === null;
+  $("gate-text").textContent = text ?? "";
+  $("sign-in").hidden = !button;
+  document.body.classList.toggle("gated", text !== null);
+}
+
+let started = false;
+
+async function enter(): Promise<void> {
+  if (!WORKOS_CLIENT_ID) {
+    started = true;
+    return start();
+  }
+  gate("Signing in");
+  const authkit = await session(WORKOS_CLIENT_ID);
+  $("sign-in").addEventListener("click", () => void signIn(authkit));
+  $("sign-out").addEventListener("click", () => authkit.signOut({ returnTo: `${location.origin}/` }));
+  if (!authkit.getUser()) return gate("This yard is private. Sign in to see its waves.", true);
+  $("sign-out").hidden = false;
+  renderChoice();
+  authenticate(client, authkit);
+  client.onUpdate(api.access.me, {}, ({ admitted, user }) => {
+    if (admitted) {
+      gate(null);
+      if (!started) start();
+      started = true;
+    } else if (user) {
+      gate(`You are signed in, but this yard does not admit you.\nIts operator can add this id to YARD_READERS: ${user}`);
+    } else {
+      gate("Your session has ended. Sign in again to see the waves.", true);
     }
-  },
-  (error) => {
-    clearTimeout(slow);
-    notice("The wave could not be read. Reload the page to try again.");
-    report(error);
-  },
-);
+  });
+}
+
+enter().catch((error) => {
+  gate("The sign-in did not answer. Reload the page to try again.");
+  report(error);
+});

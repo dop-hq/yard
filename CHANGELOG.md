@@ -16,7 +16,14 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 - `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.
 
+### Changed
+
+- A deployment of the hosted yard needs the Convex variables `YARD_READERS` and `WORKOS_CLIENT_ID`; a public yard sets `everyone` and `none` before its next deployment.
+
 ### Added
+
+- A hosted yard can be private: readers sign in with WorkOS AuthKit, and every query answers only the user ids in `YARD_READERS`. `npm run private` deploys to it, stores recordings in it, and with `follow` stores a wave as soon as it has ended; it refuses a deployment that is not closed. A private yard opens a wave at its end.
+- The hosted yard offers the stored waves to choose from when it holds more than one.
 
 - `dop yard` (also `dop-yard`): a read-only web view of a wave on 127.0.0.1. The train graph draws every lane over time against the workflow's steps, the timetable spells out each step's rules in its tooltip, the departure board lists one row per lane, and following a lane opens its drawer with each attempt's input (the prompt as sent), output (findings and outputs) and session (the harness's log reader, else the raw log).
 - The server answers only requests whose `Host` names the loopback.

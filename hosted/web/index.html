@@ -17,8 +17,16 @@
     <span class="workflow" id="workflow"></span>
     <a class="code" href="https://github.com/dop-hq/yard" rel="noreferrer">Code on GitHub</a>
   </header>
+  <div class="choose" id="choose" hidden>
+    <select id="waves" aria-label="Wave"></select>
+    <button type="button" id="sign-out" hidden>Sign out</button>
+  </div>
   <p class="source" id="source">Loading the wave</p>
   <p class="notice" id="notice" role="status" hidden></p>
+  <section class="gate" id="gate" aria-live="polite" hidden>
+    <p id="gate-text"></p>
+    <button type="button" id="sign-in">Sign in</button>
+  </section>
   <main>
     <section class="summary" id="summary" aria-label="Wave summary"></section>
     <section class="board" aria-labelledby="board-title">

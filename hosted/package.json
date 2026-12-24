@@ -8,6 +8,7 @@
   "dependencies": {
     "@convex-dev/static-hosting": "^0.2.2",
     "@sentry/browser": "^11.29.0",
+    "@workos-inc/authkit-js": "^0.20.5",
     "convex": "^1.52.0"
   },
   "devDependencies": {
@@ -22,6 +23,7 @@
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "deploy": "convex deploy -y && static-hosting deploy --skip-convex --no-spa",
-    "store": "node scripts/store.mjs"
+    "store": "node scripts/store.mjs",
+    "private": "node scripts/private.mjs"
   }
 }

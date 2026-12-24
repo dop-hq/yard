@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { detailValidator, MAX_ATTEMPTS, MAX_LANES, shownValidator } from "./recording";
+import { admit } from "./access";
+import { detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, shownValidator } from "./recording";
 
 /**
  * The wave `run_id` names, or the latest one, as the page draws it: the wave's totals for the
@@ -11,6 +12,7 @@ export const show = query({
   args: { run_id: v.optional(v.string()) },
   returns: v.union(shownValidator, v.null()),
   handler: async (ctx, { run_id }) => {
+    await admit(ctx);
     const waves = ctx.db.query("waves");
     const found =
       run_id === undefined
@@ -39,6 +41,19 @@ export const show = query({
   },
 });
 
+/** The stored waves, the latest first, for the page to choose from. */
+export const list = query({
+  args: {},
+  returns: v.array(listedValidator),
+  handler: async (ctx) => {
+    await admit(ctx);
+    const waves = await ctx.db.query("waves").withIndex("by_started_at").order("desc").take(MAX_LISTED);
+    return waves
+      .filter((wave) => !wave.loading)
+      .map(({ run_id, status, started_at, workflow }) => ({ run_id, status, started_at, workflow: workflow.name }));
+  },
+});
+
 /** What one attempt read and wrote; null when the recording holds no content for it. */
 export const detail = query({
   args: {
@@ -50,6 +65,7 @@ export const detail = query({
   },
   returns: v.union(detailValidator, v.null()),
   handler: async (ctx, { run_id, lane, flow, step_id, started_at }) => {
+    await admit(ctx);
     const versions = await ctx.db
       .query("waves")
       .withIndex("by_run_id", (q) => q.eq("run_id", run_id))

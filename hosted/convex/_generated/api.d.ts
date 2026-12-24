@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as recording from "../recording.js";
 import type * as recordings from "../recordings.js";
 import type * as waves from "../waves.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   recording: typeof recording;
   recordings: typeof recordings;
   waves: typeof waves;

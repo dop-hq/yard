@@ -1,4 +1,4 @@
-import type { Attempt, Detail, Recording } from "../convex/recording";
+import type { Attempt, Detail, Listed, Recording } from "../convex/recording";
 import { cost, duration, esc, plural } from "./format";
 import { type LaneView, span, speed, sum, type WaveView } from "./replay";
 
@@ -76,6 +76,17 @@ export function sourceLabel(recording: Recording): string {
   if (recording.source === "simulated") return `<b>Demo data</b> Recording of a simulated wave, ${pace}`;
   const day = new Date(recording.wave.started_at).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
   return `<b>Recording</b> A wave of ${esc(day)}, ${pace}`;
+}
+
+/** The stored waves as the options of a select, the shown one chosen; times are the reader's own. */
+export function waveOptions(waves: Listed[], shown: string | null): string {
+  return waves
+    .map(({ run_id, status, started_at, workflow }) => {
+      const time = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } as const;
+      const label = `${new Date(started_at).toLocaleString("en-GB", time)} · ${workflow} · ${status}`;
+      return `<option value="${esc(run_id)}"${run_id === shown ? " selected" : ""}>${esc(label)}</option>`;
+    })
+    .join("");
 }
 
 // ------------------------------------------------------------------ the departure board
