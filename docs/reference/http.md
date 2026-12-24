@@ -30,6 +30,7 @@ The answer is an object:
 - `experiments_error`: why `experiments` is empty although a policy was given, else `null`.
 
 Each run carries `experiments`, its tasks' arms as `{<task>: {<experiment>: <arm>}}`: the arm policy.yaml assigned and the latest value of each `experiment.<name>` output, as `dop report` lists them.
+Each run and each attempt carries `last_event_at`, the time of the last event in the run's journal or of the attempt.
 Each attempt carries `experiment` and `arm`, the policy experiment and arm that routed it, `null` when none applied.
 
 An attempt here carries no `outputs`, no `cmd`, and its `error` cut to `400` characters; `findings` counts the entries of its `*.findings` outputs and `output_keys` names its outputs.
