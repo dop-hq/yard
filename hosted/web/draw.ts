@@ -5,7 +5,7 @@ import { type LaneView, span, speed, sum, type WaveView } from "./replay";
 // What the page shows at a moment, as markup. Every text of a recording passes `esc`.
 
 const ms = (iso: string): number => Date.parse(iso);
-const STOPPED = new Set(["parked", "interrupted", "failed", "not_started"]);
+const STOPPED = new Set(["parked", "interrupted", "failed", "not_started", "closed"]);
 const STATES: Record<string, string> = {
   ok: "landed",
   not_started: "not started",
@@ -16,11 +16,13 @@ const tone = (status: string): string =>
     ? "ok"
     : status === "parked" || status === "interrupted"
       ? "wait"
-      : STOPPED.has(status)
-        ? "fail"
-        : status === "running"
-          ? "run"
-          : "idle";
+      : status === "closed"
+        ? "idle"
+        : STOPPED.has(status)
+          ? "fail"
+          : status === "running"
+            ? "run"
+            : "idle";
 
 // ------------------------------------------------------------------ the summary
 
@@ -31,9 +33,15 @@ function headline(view: WaveView): string {
   const count = (...states: string[]) => lanes.filter((lane) => states.includes(lane.status)).length;
   const waiting = count("parked", "interrupted");
   const failed = count("failed", "not_started");
-  const stopped = [waiting ? `${waiting} parked` : "", failed ? `${failed} failed` : ""].filter(Boolean);
+  const closed = count("closed");
+  const stopped = [
+    waiting ? `${waiting} parked` : "",
+    failed ? `${failed} failed` : "",
+    closed ? `${closed} closed` : "",
+  ].filter(Boolean);
   if (view.ended && view.status === "completed") {
-    return ["Wave ended", ...(stopped.length ? stopped : ["everything landed"])].join(" · ");
+    const allLanded = lanes.length > 0 && lanes.every((lane) => lane.status === "ok");
+    return ["Wave ended", ...(stopped.length ? stopped : allLanded ? ["everything landed"] : [])].join(" · ");
   }
   if (view.ended) {
     const last = view.steps.at(-1);

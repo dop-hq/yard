@@ -60,6 +60,42 @@ describe("the page", () => {
     expect(text(summary(waveAt(recording, end)))).toBe("Wave ended · 1 parked Landed 6 / 7 Duration 1h 34m Cost $15.30");
   });
 
+  test("a completed wave says everything landed only when there are lanes and every current one is ok", () => {
+    const allOk: Recording = {
+      ...recording,
+      wave: { ...recording.wave, status: "completed" },
+      lanes: recording.lanes.map((lane) => ({ ...lane, status: "ok" as const, park: null })),
+    };
+    expect(text(summary(waveAt(allOk, end)))).toMatch(/^Wave ended · everything landed Landed 7 \/ 7/);
+
+    const noLanes: Recording = {
+      ...recording,
+      wave: { ...recording.wave, status: "completed" },
+      lanes: [],
+      attempts: recording.attempts.filter((a) => a.lane === recording.wave.run_id),
+    };
+    expect(text(summary(waveAt(noLanes, end)))).toMatch(/^Wave ended Landed 0 \/ 0/);
+    expect(text(summary(waveAt(noLanes, end)))).not.toContain("everything landed");
+  });
+
+  test("a closed lane is counted and listed among the stopped ones", () => {
+    const lanes = recording.lanes.map((lane, i) =>
+      i === recording.lanes.length - 1
+        ? { ...lane, status: "closed" as const, park: null }
+        : { ...lane, status: "ok" as const, park: null },
+    );
+    const closedWave: Recording = {
+      ...recording,
+      wave: { ...recording.wave, status: "completed" },
+      lanes,
+    };
+    const view = waveAt(closedWave, end);
+    const closedLane = lanes.at(-1);
+    expect(text(summary(view))).toMatch(/^Wave ended · 1 closed Landed 6 \/ 7/);
+    expect(text(summary(view))).not.toContain("everything landed");
+    expect(boardOrder(view.lanes)[0]?.key).toBe(closedLane?.key);
+  });
+
   test("a wave that failed after its lanes landed says so", () => {
     const attempts = recording.attempts.map((a) => (a.step_id === "final-verify" ? { ...a, status: "failed" as const } : a));
     const lanes = recording.lanes.map((lane) => ({ ...lane, status: "ok" as const, park: null }));

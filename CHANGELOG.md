@@ -6,6 +6,10 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ## Unreleased
 
+### Fixed
+
+- The hosted yard's headline counts `closed` lanes as stopped and reports `everything landed` only when the wave has current lanes and every one is `ok`.
+
 ### Security
 
 - `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.
