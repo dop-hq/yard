@@ -122,9 +122,10 @@ sequenceDiagram
     C-->>P: the wave, or "this yard is private"
 ```
 
-1. Create a Convex project for it, beside the one of the public yard, and note its development deployment and the address of its production deployment.
-2. In WorkOS, turn AuthKit on, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
-3. Write `hosted/.env.private.local`, which git ignores:
+1. Set `YARD_READERS` to `everyone` and `WORKOS_CLIENT_ID` to `none` on the production deployment of the public yard, so the commands below recognize and refuse it.
+2. Create a Convex project for it, beside the one of the public yard, and note its development deployment and the address of its production deployment.
+3. In WorkOS, turn AuthKit on, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
+4. Write `hosted/.env.private.local`, which git ignores:
 
     ```bash
     CONVEX_DEPLOYMENT=dev:<name of the development deployment>
@@ -132,14 +133,14 @@ sequenceDiagram
     WORKOS_CLIENT_ID=client_...
     ```
 
-4. Close the production deployment, and deploy to it:
+5. Close the production deployment, and deploy to it:
 
     ```bash
     npm run private -- readers nobody
     npm run private -- deploy
     ```
 
-5. Open the page, sign in, and run `npm run private -- readers <id>` with the user id it names; the open page then shows the yard.
+6. Open the page, sign in, and run `npm run private -- readers <id>` with the user id it names; the open page then shows the yard.
 
 | Command | Does |
 |---|---|
@@ -148,8 +149,10 @@ sequenceDiagram
 | `npm run private -- store recording.json` | stores a recording |
 | `npm run private -- follow [wave] [options]` | waits until the wave has ended, exports it with the options of `dop-yard`, and stores it |
 
-Each command names its target and exits with `1` when the deployment is open to everyone, lacks a variable, or names another WorkOS client than the file; `readers` sets the last two itself.
-`follow` looks once a minute, and stores the reasons of parked lanes that the export repeats without asking again.
+Each command names its target and exits with `1` when the deployment is open to everyone, lacks a variable, names another WorkOS client than the file, or is the deployment of `hosted/.env.local`; `readers` sets the last two itself.
+`follow` finds the runs as `dop-yard` does, from the folder the command starts in, so from elsewhere it needs `--runs-dir <path>`.
+Without a wave it takes the one that runs now, and keeps to it when another one starts.
+It looks once a minute, and stores the reasons of parked lanes that the export repeats without asking again.
 A reader stays signed in on a device until they sign out; the page keeps the address's `wave` and `at` through the sign-in.
 
 ## Error reports

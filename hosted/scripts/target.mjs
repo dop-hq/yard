@@ -2,17 +2,26 @@
 const OTHERS = /^(?:VITE_)?CONVEX_|^WORKOS_/;
 const NEEDED = ["CONVEX_DEPLOYMENT", "CONVEX_URL", "WORKOS_CLIENT_ID"];
 
-/** The environment of a command for the private yard: `env` without what names another deployment,
- * and `file`, the text of hosted/.env.private.local. */
-export function privateEnvironment(env, file) {
+function variables(file) {
   const own = {};
   for (const line of file.split("\n")) {
     const found = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*(?:#.*)?$/);
     if (found) own[found[1]] = found[2].replace(/^(["'])(.*)\1$/, "$2");
   }
+  return own;
+}
+
+/** The environment of a command for the private yard: `env` without what names another deployment,
+ * and `file`, the text of hosted/.env.private.local. `other` is the text of hosted/.env.local, which
+ * names the yard that the commands without `private` reach. */
+export function privateEnvironment(env, file, other = "") {
+  const own = variables(file);
   const missing = NEEDED.filter((name) => !own[name]);
   if (missing.length) throw new Error(`.env.private.local lacks ${missing.join(", ")}`);
   if (own.WORKOS_CLIENT_ID === "none") throw new Error("a private yard needs a WorkOS client");
+  if (variables(other).CONVEX_DEPLOYMENT === own.CONVEX_DEPLOYMENT) {
+    throw new Error(".env.private.local names the deployment of .env.local; a private yard has a project of its own");
+  }
   const kept = Object.entries(env).filter(([name]) => !OTHERS.test(name));
   return { ...Object.fromEntries(kept), ...own };
 }

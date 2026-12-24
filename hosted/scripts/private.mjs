@@ -7,13 +7,13 @@
 // `readers` closes a new deployment, or changes who may read. `follow` waits until the wave has ended, exports it and stores it.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { named, openness, privateEnvironment } from "./target.mjs";
 
-const PAUSE_MS = 60_000;
+const PAUSE_MS = Number(process.env.FOLLOW_PAUSE_MS) || 60_000;
 const hosted = fileURLToPath(new URL("..", import.meta.url));
 const asked = process.env.INIT_CWD ?? process.cwd();
 const [command, ...rest] = process.argv.slice(2);
@@ -24,8 +24,10 @@ function stop(text, code = 1) {
 }
 
 function environment() {
+  const other = resolve(hosted, ".env.local");
   try {
-    return privateEnvironment(process.env, readFileSync(resolve(hosted, ".env.private.local"), "utf8"));
+    const own = readFileSync(resolve(hosted, ".env.private.local"), "utf8");
+    return privateEnvironment(process.env, own, existsSync(other) ? readFileSync(other, "utf8") : "");
   } catch (error) {
     return stop(error.code === "ENOENT" ? "no hosted/.env.private.local; docs/reference/hosted.md shows how to set it up" : error.message);
   }
@@ -38,10 +40,18 @@ if (!["readers", "deploy", "store", "follow"].includes(command) || (one && rest.
 if (command === "readers" && !named(rest[0])) stop("name the readers by their WorkOS user ids; `everyone` would open the yard", 2);
 const env = environment();
 const convex = resolve(hosted, "node_modules/.bin/convex");
-const variable = (name) => {
-  const { status, stdout } = spawnSync(convex, ["env", "get", name, "--prod"], { cwd: hosted, env, encoding: "utf8" });
-  return status === 0 ? stdout.trim() : "";
-};
+/** What the convex command prints; a command that fails says why and ends this one. */
+function read(...args) {
+  const { status, stdout } = spawnSync(convex, [...args, "--prod"], {
+    cwd: hosted,
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return status === 0 ? stdout.trim() : stop("the deployment did not say who may read it, so nothing was done");
+}
+const names = read("env", "list", "--names-only").split(/\s+/);
+const variable = (name) => (names.includes(name) ? read("env", "get", name) : "");
 const readers = variable("YARD_READERS");
 const open =
   command === "readers" && readers !== "everyone" // it closes the deployment itself
@@ -61,21 +71,27 @@ const store = (file, input) =>
     stdio: [input === undefined ? "inherit" : "pipe", "inherit", "inherit"],
   });
 
-/** The recording of the wave once it has ended. */
-async function ended(options) {
+/** The recording of the wave once it has ended: the one `args` starts with, else the one that runs now,
+ * which it stays when another starts before the next look. */
+async function ended(args) {
   const project = resolve(hosted, "..");
+  const given = args[0] !== undefined && !args[0].startsWith("-");
+  const options = given ? args.slice(1) : args;
+  let wave = given ? args[0] : null;
   for (let waited = false; ; waited = true) {
     const { status, stdout, stderr } = spawnSync(
       "uv",
-      ["run", "--quiet", "--project", project, "dop-yard", ...options, "--export"],
+      ["run", "--quiet", "--project", project, "dop-yard", ...(wave ? [wave] : []), ...options, "--export"],
       { cwd: asked, encoding: "utf8", maxBuffer: 512 * 1024 * 1024, env: { ...process.env, COLUMNS: "500" } },
     );
     if (status === 0) {
       process.stderr.write(stderr);
       return stdout;
     }
-    if (!/still runs/.test(stderr ?? "")) return stop(stderr || "dop-yard did not start");
-    if (!waited) console.log("the wave still runs; it is stored once it has ended");
+    const running = /wave (\S+) still runs/.exec(stderr ?? "")?.[1];
+    if (!running) return stop(stderr || "dop-yard did not start");
+    if (!waited) console.log(`the wave ${running} still runs; it is stored once it has ended`);
+    wave ??= running;
     await sleep(PAUSE_MS);
   }
 }

@@ -47,7 +47,9 @@ A script on the page's origin could read it there; the Content-Security-Policy a
 A yard with a domain of its own should use the cookie instead.
 
 **P7. A command for the private yard cannot reach the public one.**
-`npm run private` takes its target from `hosted/.env.private.local` alone, and refuses to deploy or store when that deployment is open to everyone, says nothing about its readers, or names another WorkOS client.
+`npm run private` takes its target from `hosted/.env.private.local` alone, and refuses to deploy or store when that deployment is open to everyone, says nothing about its readers, names another WorkOS client, or is the one that `hosted/.env.local` names.
+It does nothing when the deployment does not answer.
+A public yard is safe from it once `YARD_READERS` says `everyone` there, so that comes before the setup of a private yard.
 
 ## Consequences
 
