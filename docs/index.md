@@ -13,5 +13,5 @@
 ## Where to read on
 
 - [Reference](reference/architecture.md): architecture, how to read the view, the command, the HTTP endpoints and the [hosted yard](reference/hosted.md).
-- [Architecture](adr/0001-architecture.md): premises Y1–Y5 of the local view and the placement test, and the [premises H1–H7](adr/0002-hosted-yard.md) of the hosted yard, and [P1–P7](adr/0003-private-yard.md) of a private one.
+- [Architecture](adr/0001-architecture.md): premises Y1–Y5 of the local view and the placement test, and the [premises H1–H7](adr/0002-hosted-yard.md) of the hosted yard, and [P1–P7](adr/0003-accounts.md) of its accounts.
 - [Contributing](contributing/index.md): setup, checks, commit form, and how to write these docs.

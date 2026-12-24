@@ -7,13 +7,13 @@ export function tokens(css) {
 }
 
 /** The page's Content-Security-Policy: itself, its Convex deployment, Sentry when a DSN is set (ADR-0002, H6)
- * and WorkOS when a client signs readers in (ADR-0003). */
-export function policy(convex, dsn, workos = "") {
+ * and WorkOS for the sign-in (ADR-0003). */
+export function policy(convex, dsn) {
   const { host } = new URL(convex);
   const secure = convex.startsWith("https:");
   const connect = [`${secure ? "https" : "http"}://${host}`, `${secure ? "wss" : "ws"}://${host}`];
   if (dsn) connect.push(new URL(dsn).origin);
-  if (workos) connect.push("https://api.workos.com");
+  connect.push("https://api.workos.com");
   return [
     "default-src 'none'",
     "script-src 'self'",

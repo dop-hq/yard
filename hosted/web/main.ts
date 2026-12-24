@@ -1,7 +1,9 @@
 import { ConvexClient } from "convex/browser";
+import type { FunctionReturnType } from "convex/server";
 import { api } from "../convex/_generated/api";
 import type { Attempt, Detail, Listed, Shown } from "../convex/recording";
 import {
+  accountHint,
   attemptHead,
   attemptId,
   attemptPane,
@@ -11,6 +13,7 @@ import {
   type Layout,
   laneRow,
   layout,
+  room,
   rowHeight,
   sourceLabel,
   summary,
@@ -21,17 +24,16 @@ import {
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
-import { authenticate, session, signIn } from "./signin";
+import { asked, authenticate, expected, remember, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
-// starts anew for every visitor. It writes nothing. A page built for a WorkOS client belongs to a
-// private yard: it signs its reader in first and opens a wave at its end (ADR-0003).
+// starts anew for every visitor. It writes nothing. Visitors see the public demo; somebody who signs in
+// sees the waves of their account, each at its end first (ADR-0003).
 
 declare const CONVEX_URL: string;
 declare const SENTRY_DSN: string;
 declare const RELEASE: string;
-declare const WORKOS_CLIENT_ID: string;
 
 startErrorReporting(SENTRY_DSN, RELEASE);
 
@@ -48,6 +50,7 @@ const scrub = $<HTMLInputElement>("scrub");
 
 let recording: Shown | null = null;
 let stored: Listed[] = [];
+let demo = true; // the wave on the page is a public one
 let plan: Layout | null = null;
 let clock: Clock = { moment: 0, since: null };
 let followed: string | null = null;
@@ -133,7 +136,7 @@ function load(data: Shown, attempt: Attempt, key: string): void {
   contents.set(key, data.details ? undefined : null);
   if (!data.details) return;
   const { lane, flow, step_id, started_at } = attempt;
-  client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at }).then(
+  client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at, demo }).then(
     (detail) => {
       contents.set(key, detail);
       render();
@@ -203,8 +206,7 @@ function render(): void {
 }
 
 function renderChoice(): void {
-  $("choose").hidden = stored.length < 2 && $("sign-out").hidden;
-  $("waves").hidden = stored.length < 2;
+  $("choose").hidden = stored.length < (demo ? 2 : 1);
   put($("waves"), waveOptions(stored, recording?.wave.run_id ?? null));
 }
 
@@ -218,7 +220,7 @@ function show(data: Shown): void {
   renderChoice();
   if (!first) return render();
   const { start, end } = span(data);
-  const at = new URLSearchParams(location.search).get("at") ?? (WORKOS_CLIENT_ID ? "end" : null);
+  const at = new URLSearchParams(location.search).get("at") ?? (demo ? null : "end");
   const asked = momentFromQuery(at, start, end);
   if (asked === null) return play(start);
   clock = { moment: asked, since: null };
@@ -309,7 +311,7 @@ function watch(): void {
   let answered = false;
   const stop = client.onUpdate(
     api.waves.show,
-    run_id === null ? {} : { run_id },
+    run_id === null ? { demo } : { run_id, demo },
     (data) => {
       clearTimeout(slow);
       if (!data && answered) return; // the wave is being replaced; what is on the page stays
@@ -332,64 +334,87 @@ function watch(): void {
   };
 }
 
-function start(): void {
-  watch();
-  client.onUpdate(
-    api.waves.list,
-    {},
-    (waves) => {
-      stored = waves;
-      renderChoice();
-    },
-    report, // the wave on the page does not need the list
-  );
-}
-
 $("waves").addEventListener("change", (event) => {
   history.pushState(null, "", `?${new URLSearchParams({ wave: (event.target as HTMLSelectElement).value })}`);
   watch();
 });
-window.addEventListener("popstate", () => {
-  if (started) watch();
-});
+window.addEventListener("popstate", watch);
 
-/** Show why the page holds no wave, instead of one; null opens the page. */
-function gate(text: string | null, button = false): void {
-  $("gate").hidden = text === null;
-  $("gate-text").textContent = text ?? "";
-  $("sign-in").hidden = !button;
-  document.body.classList.toggle("gated", text !== null);
-}
+type Me = FunctionReturnType<typeof api.access.me>;
 
-let started = false;
-
-async function enter(): Promise<void> {
-  if (!WORKOS_CLIENT_ID) {
-    started = true;
-    return start();
-  }
-  gate("Signing in");
-  const authkit = await session(WORKOS_CLIENT_ID);
-  $("sign-in").addEventListener("click", () => void signIn(authkit));
-  $("sign-out").addEventListener("click", () => authkit.signOut({ returnTo: `${location.origin}/` }));
-  if (!authkit.getUser()) return gate("This yard is private. Sign in to see its waves.", true);
-  $("sign-out").hidden = false;
+/** Show the waves of the account once it has some, else the public ones. */
+function follow(me: Me, waves: Listed[]): void {
+  const own = Boolean(me?.admitted && waves.length);
+  const changed = own === demo || !watching;
+  stored = me && !own ? [] : waves;
+  demo = !own;
+  $("hint").hidden = !me || own;
+  put($("hint"), me && !own ? accountHint(me) : "");
+  put($("room"), me && own ? room(me.stored, me.quota) : "");
   renderChoice();
-  authenticate(client, authkit);
-  client.onUpdate(api.access.me, {}, ({ admitted, user }) => {
-    if (admitted) {
-      gate(null);
-      if (!started) start();
-      started = true;
-    } else if (user) {
-      gate(`You are signed in, but this yard does not admit you.\nIts operator can add this id to YARD_READERS: ${user}`);
-    } else {
-      gate("Your session has ended. Sign in again to see the waves.", true);
-    }
-  });
+  if (!changed) return;
+  watching = true;
+  watch();
+}
+let watching = false;
+
+/** The button for the account in the header; it does nothing twice. */
+function offer(label: string, act: () => void): void {
+  const button = $<HTMLButtonElement>("account");
+  button.textContent = label;
+  button.hidden = false;
+  button.onclick = act;
 }
 
-enter().catch((error) => {
-  gate("The sign-in did not answer. Reload the page to try again.");
+const failed = (error: unknown): void => {
+  notice("The sign-in could not be reached. Try again in a moment.");
   report(error);
-});
+};
+
+/** Take up the session of a visitor who signed in here before, or offer to sign in. */
+async function enter(): Promise<void> {
+  const workos = await client.query(api.access.client, {});
+  if (!workos) return;
+  const authkit = expected() ? await session(workos.id) : null;
+  remember(Boolean(authkit?.getUser()));
+  if (authkit?.getUser()) {
+    authenticate(client, authkit);
+    offer("Sign out", () => {
+      remember(false);
+      authkit.signOut({ returnTo: `${location.origin}/` });
+    });
+  } else if (workos.open || asked()) {
+    offer("Sign in", () => {
+      Promise.resolve(authkit ?? session(workos.id))
+        .then(signIn)
+        .catch(failed);
+    });
+  }
+}
+
+function start(): void {
+  let me: Me | undefined;
+  let waves: Listed[] | undefined;
+  const settle = () => me !== undefined && waves !== undefined && follow(me, waves);
+  client.onUpdate(api.access.me, {}, (answer) => {
+    me = answer;
+    settle();
+  }, report);
+  client.onUpdate(api.waves.list, {}, (answer) => {
+    waves = answer;
+    settle();
+  }, report);
+}
+
+if (expected()) {
+  const slowly = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
+  enter()
+    .catch(failed) // the page still shows the demo
+    .finally(() => {
+      clearTimeout(slowly);
+      start();
+    });
+} else {
+  start();
+  enter().catch(report);
+}

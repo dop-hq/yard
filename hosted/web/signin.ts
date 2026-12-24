@@ -2,8 +2,8 @@ import { createClient, LoginRequiredError } from "@workos-inc/authkit-js";
 import type { ConvexClient } from "convex/browser";
 import { report } from "./errors";
 
-// Signs a reader of a private yard in with WorkOS AuthKit (ADR-0003). Convex checks the token and
-// decides who may read; the page only carries it there.
+// Signs a visitor in with WorkOS AuthKit (ADR-0003). Convex checks the token and answers with the waves
+// of its account; the page only carries it there.
 
 type AuthKit = Awaited<ReturnType<typeof createClient>>;
 const RETRIES = 4;
@@ -25,10 +25,23 @@ export const session = (clientId: string): Promise<AuthKit> =>
   createClient(clientId, {
     redirectUri: `${location.origin}/`,
     // WorkOS can set its session cookie for a domain of ours only, and a yard on convex.site has none;
-    // so the refresh token stays in the browser's storage, else every reload would sign the reader out
+    // so the refresh token stays in the browser's storage, else every reload would sign the visitor out
     devMode: true,
     onRedirectCallback: ({ state }) => history.replaceState(null, "", `/${keptSearch(state)}`),
   });
+
+const SIGNED_IN = "dop-yard:signed-in";
+
+/** Whether to ask WorkOS for a session before the page shows anything: somebody signed in here
+ * before, or comes back from WorkOS. Everybody else gets the demo without a request to WorkOS. */
+export const expected = (): boolean =>
+  localStorage.getItem(SIGNED_IN) !== null || new URLSearchParams(location.search).has("code");
+
+export const remember = (signedIn: boolean): void =>
+  signedIn ? localStorage.setItem(SIGNED_IN, "1") : localStorage.removeItem(SIGNED_IN);
+
+/** The address `?signin` offers the sign-in on a yard that does not offer it to everyone. */
+export const asked = (): boolean => new URLSearchParams(location.search).has("signin");
 
 export const signIn = (authkit: AuthKit): Promise<void> => authkit.signIn({ state: { search: location.search } });
 

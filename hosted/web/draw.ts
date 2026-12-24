@@ -89,6 +89,17 @@ export function waveOptions(waves: Listed[], shown: string | null): string {
     .join("");
 }
 
+/** What an account keeps of its quota; the server says it in bytes. */
+export const room = (stored: number, quota: number): string =>
+  `${(stored / 1e6).toFixed(1)} of ${Math.round(quota / 1e6)} MB`;
+
+/** What a signed-in visitor sees above the demo while their account shows no wave of its own. */
+export function accountHint(me: { user: string; admitted: boolean }): string {
+  return me.admitted
+    ? "Your account holds no wave yet. Send one with <code>dop-yard login</code> and <code>dop-yard push</code>; until then you see the demo."
+    : `This yard takes no waves of your account yet, so you see the demo. Your id is <code>${esc(me.user)}</code>.`;
+}
+
 // ------------------------------------------------------------------ the departure board
 
 /** The lanes in the order the board lists them: stopped lanes first, they wait for a person. */
@@ -128,7 +139,7 @@ export function laneRow(lane: LaneView, view: WaveView, recording: Recording): s
   return `<span class="lane-name">${esc(lane.label)}${lane.earlier ? " <small>earlier run</small>" : ""}</span>
     <span class="lane-state ${tone(lane.status)}">${esc(stateWord(lane.status))}${where}</span>
     <span class="lane-time">${duration(to - from)}</span>
-    <span class="lane-cost">${esc(cost(lane.cost_usd, lane.cost_usd_estimated))}</span>
+    <span class="lane-cost">${cost(lane.cost_usd, lane.cost_usd_estimated).split(" ").map((part) => `<span>${esc(part)}</span>`).join(" ")}</span>
     ${note ? `<span class="lane-note${lane.park ? " wait" : ""}">${esc(note)}</span>` : ""}`;
 }
 

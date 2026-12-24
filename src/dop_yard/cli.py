@@ -6,12 +6,13 @@ import json
 import os
 import webbrowser
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from dopflow.plugin import resolve_runs_dir
+from typer.core import TyperGroup
 
-from dop_yard import __version__
+from dop_yard import __version__, account
 from dop_yard.details import Scrubber
 from dop_yard.recording import recording
 from dop_yard.server import make_server
@@ -19,9 +20,24 @@ from dop_yard.server import make_server
 POLICY_ENV = "DOP_POLICY"
 POLICY_PATHS = (Path.home() / ".config" / "dop" / "policy.yaml", Path.home() / ".config" / "dopflow" / "policy.yaml")
 
+VIEW = "view"
+
+
+class ViewByDefault(TyperGroup):
+    """`dop-yard [<wave>] [options]` means `dop-yard view …`, unless the first word is a command."""
+
+    def parse_args(self, ctx: Any, args: list[str]) -> list[str]:
+        if not args or (args[0] not in self.commands and args[0] not in ctx.help_option_names):
+            args = [VIEW, *args]
+        return super().parse_args(ctx, args)
+
+
 app = typer.Typer(
     name="yard",
-    help="Serve a live, read-only view of a dopflow wave, and a view of a workflow for review, on 127.0.0.1.",
+    cls=ViewByDefault,
+    help="Serve a live, read-only view of a dopflow wave, and a view of a workflow for review, on 127.0.0.1. "
+    "Without a command it is `view`. `login`, `push`, `remove` and `logout` keep waves in your account at a "
+    "hosted yard; nothing else leaves the machine.",
     add_completion=False,
 )
 
@@ -36,8 +52,8 @@ def policy_path(policy: Path | None) -> Path | None:
     return next((p for p in POLICY_PATHS if p.is_file()), None)
 
 
-@app.command()
-def yard(
+@app.command(VIEW)
+def view(
     wave: Annotated[
         str | None,
         typer.Argument(help="A wave run id, or a unit run id for its wave; default: the running wave, else the latest"),
@@ -95,9 +111,8 @@ def yard(
             if lane["park"] and lane["park"]["reason"]:
                 typer.echo(f"free text in the recording, {lane['label']}: {lane['park']['reason']}", err=True)
         if scrub is not None:
-            taken = ", ".join(f"{n} {kind}" for kind, n in sorted(scrub.counts.items()) if n) or "nothing"
             typer.echo(f"holds prompts, outputs and sessions of {len(data['details'])} attempts", err=True)
-            typer.echo(f"replaced {taken}; read the rest before you publish it", err=True)
+            typer.echo(f"replaced {_taken(scrub)}; read the rest before you publish it", err=True)
         return
     if workflow is not None and not workflow.is_file():
         raise typer.BadParameter(f"no workflow file {workflow}", param_hint="--workflow")
@@ -114,6 +129,104 @@ def yard(
         pass
     finally:
         server.server_close()
+
+
+def _taken(scrub: Scrubber) -> str:
+    return ", ".join(f"{n} {kind}" for kind, n in sorted(scrub.counts.items()) if n) or "nothing"
+
+
+def _failed(exc: account.AccountError) -> typer.Exit:
+    typer.echo(f"dop-yard: {exc}", err=True)
+    return typer.Exit(1)
+
+
+def _megabytes(count: float) -> str:
+    return f"{count / 1_000_000:.1f} MB"
+
+
+@app.command()
+def login(
+    yard: Annotated[str, typer.Option("--yard", metavar="<url>", help="The hosted yard")] = account.YARD,
+) -> None:
+    """Sign in to your account at a hosted yard, or make one, in the browser of any device."""
+    try:
+        me = account.login(yard, typer.echo)
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    typer.echo(f"signed in as {account.printable(str(me['user']))}; the session is in {account.SESSION}")
+    if not me["admitted"]:
+        typer.echo("this yard takes no waves of your account yet", err=True)
+
+
+@app.command()
+def push(
+    wave: Annotated[
+        str | None, typer.Argument(help="A wave run id, or a unit run id for its wave; default: the latest")
+    ] = None,
+    runs_dir: Annotated[
+        Path | None, typer.Option("--runs-dir", help="Runs directory; default: `paths.runs` of the policy")
+    ] = None,
+    policy: Annotated[Path | None, typer.Option("--policy", "-p", help="policy.yaml to read `paths.runs` from")] = None,
+    with_details: Annotated[
+        bool, typer.Option("--details", help="Also send prompts, outputs and sessions; they may hold your code")
+    ] = False,
+    hide: Annotated[
+        list[str] | None,
+        typer.Option("--hide", metavar="<word>", help="With --details: a name to replace, besides your user name"),
+    ] = None,
+) -> None:
+    """Send an ended wave to your account: lanes, steps, times, costs and the reason a task was parked.
+
+    A wave you sent before is replaced. When your account is full, its oldest waves go.
+    """
+    if hide and not with_details:
+        raise typer.BadParameter("--hide belongs to --details", param_hint="--hide")
+    directory = runs_dir if runs_dir is not None else resolve_runs_dir(Path.cwd(), policy_path(policy))
+    scrub = Scrubber([Path.home().name, *(hide or [])]) if with_details else None
+    try:
+        data = recording(directory, wave, scrub)
+    except (LookupError, ValueError) as exc:
+        raise typer.BadParameter(str(exc), param_hint="push") from exc
+    try:
+        url, dropped = account.push(data)
+        me = account.usage()
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    typer.echo(url)
+    if scrub is not None:
+        typer.echo(f"sent prompts, outputs and sessions of {len(data['details'])} attempts, replaced {_taken(scrub)}")
+    if dropped:
+        typer.echo(f"removed from the yard to make room: {', '.join(map(account.printable, dropped))}")
+    typer.echo(f"your account holds {_megabytes(me['stored'])} of {_megabytes(me['quota'])}")
+
+
+@app.command()
+def remove(
+    wave: Annotated[str | None, typer.Argument(help="The run id of a wave in your account")] = None,
+    every: Annotated[bool, typer.Option("--all", help="Remove all waves of your account")] = False,
+) -> None:
+    """Delete a wave, or all of them, from your account at the hosted yard; the runs here stay."""
+    if (wave is None) == (not every):
+        raise typer.BadParameter("name a wave, or give --all", param_hint="remove")
+    try:
+        count = account.remove(wave)
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    typer.echo(f"removed {count} {'wave' if count == 1 else 'waves'} from the yard")
+    if wave is not None and not count:
+        raise typer.Exit(1)
+
+
+@app.command()
+def logout() -> None:
+    """End the session on this machine; your waves stay in your account."""
+    try:
+        told = account.logout()
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    typer.echo("signed out")
+    if not told:
+        typer.echo("WorkOS could not be told; the session there ends by itself", err=True)
 
 
 def main() -> None:

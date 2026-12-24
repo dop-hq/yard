@@ -2,6 +2,12 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { attemptFields, detailFields, laneFields, source, waveFields, workflowFields } from "./recording";
 
+const usage = {
+  stored: v.number(), // bytes, as Convex counts them
+  month: v.string(), // `2026-12`
+  sent: v.number(), // bytes in that month
+};
+
 export default defineSchema({
   waves: defineTable({
     ...waveFields,
@@ -9,9 +15,13 @@ export default defineSchema({
     workflow: v.object(workflowFields),
     details: v.optional(v.boolean()), // its attempts have content to open
     loading: v.optional(v.boolean()), // parts of it are still on their way; the page does not show it
+    owner: v.optional(v.string()), // the WorkOS user id of its account; a public wave has none
+    bytes: v.optional(v.number()), // what it counts against the account
+    held: v.optional(v.number()), // how many attempts arrived, while it is loading
+    retired: v.optional(v.boolean()), // no longer counted, and deleted in a moment
   })
-    .index("by_run_id", ["run_id"])
-    .index("by_started_at", ["started_at"]),
+    .index("by_owner_and_run_id", ["owner", "run_id"])
+    .index("by_owner_and_started_at", ["owner", "started_at"]),
   lanes: defineTable({ wave: v.id("waves"), ...laneFields }).index("by_wave_and_order", ["wave", "order"]),
   attempts: defineTable({ wave: v.id("waves"), ...attemptFields }).index("by_wave_and_started_at", [
     "wave",
@@ -24,4 +34,12 @@ export default defineSchema({
     "step_id",
     "started_at",
   ]),
+  accounts: defineTable({
+    user: v.string(),
+    ...usage,
+    waves: v.number(), // how many it keeps, one on its way included
+    coming: v.optional(v.id("waves")), // the one whose parts are still on their way
+  }).index("by_user", ["user"]),
+  // one document: all accounts but the operator's together
+  totals: defineTable(usage),
 });

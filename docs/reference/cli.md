@@ -1,7 +1,7 @@
 # CLI
 
-`dop-yard` provides one command, installed as the script `dop-yard` and mounted as `dop yard` inside the `dop` platform CLI through the `dop.commands` entry point.
-It serves the page until `Ctrl-C` stops it, unless `--export` prints a recording instead.
+`dop-yard` shows a wave, and keeps waves in an [account at a hosted yard](#an-account-at-a-hosted-yard); it is installed as the script `dop-yard` and mounted as `dop yard` inside the `dop` platform CLI through the `dop.commands` entry point.
+Without a command it is `view`, which serves the page until `Ctrl-C` stops it, unless `--export` prints a recording instead.
 
 ## Usage
 
@@ -9,6 +9,8 @@ It serves the page until `Ctrl-C` stops it, unless `--export` prints a recording
 dop-yard [WAVE] [--runs-dir <dir>] [--policy <path>] [--workflow <path>] [--port <n>] [--open]
 dop-yard [WAVE] [--runs-dir <dir>] --export > recording.json
 dop-yard --version
+dop-yard login
+dop-yard push [WAVE] [--runs-dir <dir>] [--details]
 ```
 
 ## Argument
@@ -31,6 +33,24 @@ dop-yard --version
 The command prints one line, `dop-yard: http://127.0.0.1:<port>/  (runs: <dir>; Ctrl-C stops)`, and logs no requests.
 With `--workflow`, the address it prints is the workflow view's, `http://127.0.0.1:<port>/workflow`.
 A port in use ends the command with an `OSError` (`Address already in use`) before it prints that line.
+
+## An account at a hosted yard
+
+These four commands are the only ones that reach the network ([ADR-0003](../adr/0003-accounts.md)).
+
+| Command | Does |
+|---|---|
+| `dop-yard login [--yard <url>]` | shows an address and a code to confirm in the browser of any device, and keeps the session; an account is made there on the first visit |
+| `dop-yard push [WAVE]` | sends an ended wave to your account and prints its address (default: the latest wave) |
+| `dop-yard remove <run id>` | deletes that wave from your account; `--all` deletes every wave |
+| `dop-yard logout` | ends the session; the waves stay |
+
+- `push` sends what `--export` prints, and takes `--runs-dir`, `--policy`, and `--details` with `--hide`, which add [the content of attempts](#the-content-of-attempts).
+- A wave that you sent before is replaced.
+- When the account is full, its oldest waves go, and `push` names them; the [limits](hosted.md#accounts) are the yard's.
+- The session lies in `~/.config/dop/yard-session.json`, readable for you only; it belongs to one yard, and is renewed when it has to be.
+- `login` takes the yard of the project unless `--yard` names another one, which must use `https`.
+- A command that the yard or WorkOS refuses writes the reason to standard error and exits with `1`; so does `remove` for a wave the account does not hold.
 
 ## The recording
 

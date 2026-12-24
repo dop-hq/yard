@@ -3,7 +3,7 @@
 The hosted yard is a web page that replays the recording of a wave on a phone or a desktop, without the machine the wave ran on.
 It lies in `hosted/`, runs on [Convex](https://docs.convex.dev), and is no part of the `dop-yard` package.
 [ADR-0002](../adr/0002-hosted-yard.md) says what it may store and show.
-A yard is public, or [private](#a-private-yard) behind a sign-in.
+It shows a public demo to everyone, and to somebody who signs in the waves of their own [account](#accounts).
 
 ## From a wave to the page
 
@@ -21,12 +21,14 @@ flowchart LR
 - `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
 - `waves:list` returns the stored waves, the latest first and at most `50`, without their content.
+- All three read the waves of the signed-in account, and the public ones for everybody else.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
 
 ## The page
 
-- **Choice:** with more than one stored wave, a list of them with start, workflow and status; choosing one puts it into the address.
+- **Account:** `Sign in` or `Sign out`; signed in, the page shows the account's waves and how much of its quota they take, or the demo and a hint while it has none.
+- **Choice:** with more than one stored wave, or in an account, a list of them with start, workflow and status; choosing one puts it into the address.
 - **Source line:** `Demo data` for a simulated wave or `Recording` for one that ran, and how much faster than the wave the page plays it.
 - **Summary:** what the wave does or how it ended, the lanes that landed, the elapsed time or the duration, and the cost.
 - **Lanes:** one row per lane with its state, time, cost and last loop; a stopped lane stands first, and a parked one shows its reason; the last row holds the wave's own steps.
@@ -41,7 +43,7 @@ While the attempt still runs in the replay, only its input shows.
 A recording without content shows the attempt's metadata and says that the rest is missing.
 
 A replay takes two minutes; a wave shorter than that plays at its own pace.
-It starts when the page opens, except in a private yard, which shows the ended wave first, and stands still while the page is hidden.
+It starts when the page opens, except in an account, where the ended wave shows first, and stands still while the page is hidden.
 Under `900` px the lanes stand above the graph and the page scrolls; from there on the graph fills the left side.
 
 | Parameter | Shows |
@@ -49,6 +51,7 @@ Under `900` px the lanes stand above the graph and the page scrolls; from there 
 | `?wave=<run id>` | that wave instead of the latest |
 | `?at=<share>` | the wave paused at a share of its time between `0` and `1` |
 | `?at=end` | the ended wave |
+| `?signin` | the button to sign in, on a yard that does not offer it to everyone |
 
 ## Set up
 
@@ -57,8 +60,9 @@ The commands run in `hosted/` and need Node 22 or later and a Convex account.
 ```bash
 npm install
 npx convex dev --once                       # creates your development deployment, and stops at the unset variables
-npx convex env set YARD_READERS everyone
 npx convex env set WORKOS_CLIENT_ID none
+npx convex env set YARD_ACCOUNTS nobody
+npx convex env set YARD_OPERATOR nobody
 npx convex dev --once                       # updates it
 npm test && npm run typecheck               # need no deployment
 ```
@@ -72,16 +76,17 @@ npm test && npm run typecheck               # need no deployment
 
 Both end up in the published script: a visitor can read the DSN, which only lets them send events.
 
-The deployment itself holds two variables, which `npx convex env set` writes, with `--prod` for production:
+The deployment itself holds three variables, which `npx convex env set` writes, with `--prod` for production:
 
 | Variable | Value |
 |---|---|
-| `YARD_READERS` | `everyone`, or the WorkOS user ids of the readers, separated by commas |
-| `WORKOS_CLIENT_ID` | the WorkOS client that signs the readers in, or `none` |
+| `WORKOS_CLIENT_ID` | the WorkOS client that signs people in, or `none` for a yard without accounts |
+| `YARD_ACCOUNTS` | `everyone`, or the WorkOS user ids that may keep waves, separated by commas |
+| `YARD_OPERATOR` | the WorkOS user id with the operator's quota, or `nobody` |
 
-Neither has a default: Convex refuses a deployment that lacks one.
+None has a default: Convex refuses a deployment that lacks one.
 
-## Store a recording
+## Store a public recording
 
 ```bash
 dop-yard <wave> --export > recording.json   # read it before you store it
@@ -105,58 +110,50 @@ The page takes its fonts and colour tokens from `src/dop_yard/static/app.css`.
 
 `npm run deploy` publishes to production: it deploys the functions, builds the page for the production deployment and uploads it.
 
-## A private yard
+## Accounts
 
-A private yard shows waves that are not public, to the readers it names ([ADR-0003](../adr/0003-private-yard.md)).
-It is the same code in a Convex project of its own.
+An account keeps waves that only it can read ([ADR-0003](../adr/0003-accounts.md)).
+[`dop-yard login`, `push`, `remove` and `logout`](cli.md#an-account-at-a-hosted-yard) use it from the command line.
 
 ```mermaid
 sequenceDiagram
-    participant P as the page
+    participant D as dop-yard
     participant W as WorkOS
     participant C as Convex
+    participant P as the page
+    D->>W: login: a code to confirm in a browser
+    W-->>D: access token
+    D->>C: push: recordings:push with the token
+    C->>C: signature, YARD_ACCOUNTS, quota
     P->>W: sign in
     W-->>P: access token
     P->>C: waves:show with the token
-    C->>C: signature, then YARD_READERS
-    C-->>P: the wave, or "this yard is private"
+    C-->>P: the waves of that account
 ```
 
-1. Set `YARD_READERS` to `everyone` and `WORKOS_CLIENT_ID` to `none` on the production deployment of the public yard, so the commands below recognize and refuse it.
-2. Create a Convex project for it, beside the one of the public yard, and note its development deployment and the address of its production deployment.
-3. In WorkOS, turn AuthKit on, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
-4. Write `hosted/.env.private.local`, which git ignores:
+| Limit | An account | The operator | All accounts but the operator's |
+|---|---|---|---|
+| kept at once | `10 MB` | `200 MB` | `200 MB` |
+| sent in a calendar month (UTC) | `15 MB` | `150 MB` | `60 MB` |
+| waves | `500` | `500` | |
+| one wave | `10 MB` | `14 MB` | |
 
-    ```bash
-    CONVEX_DEPLOYMENT=dev:<name of the development deployment>
-    CONVEX_URL=https://<name>.convex.cloud
-    WORKOS_CLIENT_ID=client_...
-    ```
+The sizes are Convex's: about twice the JSON, because every index counts as a copy.
+`convex/limits.ts` holds them and says how they fit into Convex's Free plan.
+When a new wave is complete and the account is over its quota, its oldest waves go.
+A wave over a limit is refused, and the version sent before stays.
 
-5. Close the production deployment, and deploy to it:
+To turn accounts on:
 
-    ```bash
-    npm run private -- readers nobody
-    npm run private -- deploy
-    ```
+1. In WorkOS, turn on AuthKit and CLI Auth, and add the page's address (`https://<name>.convex.site/`) as a redirect URI and as a sign-out redirect, and `https://<name>.convex.site` as an allowed origin.
+2. Set `WORKOS_CLIENT_ID` on the deployment, and leave `YARD_ACCOUNTS` and `YARD_OPERATOR` at `nobody`; then [publish](#publish).
+3. Run `dop-yard login`, which names your user id, and set both variables to it.
 
-6. Open the page, sign in, and run `npm run private -- readers <id>` with the user id it names; the open page then shows the yard.
-
-| Command | Does |
-|---|---|
-| `npm run private -- readers <ids>` | names the readers by their WorkOS user ids, separated by commas, in `YARD_READERS`, and sets `WORKOS_CLIENT_ID` |
-| `npm run private -- deploy` | deploys the functions and the page |
-| `npm run private -- store recording.json` | stores a recording |
-| `npm run private -- follow [wave] [options]` | waits until the wave has ended, exports it with the options of `dop-yard`, and stores it |
-
-Each command names its target and exits with `1` when the deployment is open to everyone, lacks a variable, names another WorkOS client than the file, or is the deployment of `hosted/.env.local`; `readers` sets the last two itself.
-`follow` finds the runs as `dop-yard` does, from the folder the command starts in, so from elsewhere it needs `--runs-dir <path>`.
-Without a wave it takes the one that runs now, and keeps to it when another one starts.
-It looks once a minute, and stores the reasons of parked lanes that the export repeats without asking again.
-A reader stays signed in on a device until they sign out; the page keeps the address's `wave` and `at` through the sign-in.
+Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
+Until then the page offers the sign-in only at `?signin`.
 
 ## Error reports
 
 `web/errors.ts` starts Sentry when the build knows a `SENTRY_DSN`.
 It turns off every category of data the SDK collects beside the error (user data, cookies, headers, bodies, query parameters), and leaves out breadcrumbs, session tracking and the visitor's locale and time zone.
-The page's Content-Security-Policy lets it connect to its deployment and to the host of the DSN only; the page of a private yard also to `api.workos.com`.
+The page's Content-Security-Policy lets it connect to its deployment, to `api.workos.com` and to the host of the DSN only.

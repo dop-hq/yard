@@ -75,11 +75,11 @@ The time window the graph shows: the whole wave, the last hour, the last 15 minu
 **Hosted yard**:
 The public web page and its Convex functions in `hosted/`, beside the local view and with premises of its own (ADR-0002).
 
-**Private yard**:
-A hosted yard that only its readers may read, after a sign-in with WorkOS (ADR-0003); a yard open to everyone is a public yard.
+**Account**:
+A WorkOS user on a hosted yard, who sends waves with `dop-yard push` and is the only one who sees them there (ADR-0003); a wave without an account is public.
 
-**Reader**:
-A person whose WorkOS user id stands in a private yard's `YARD_READERS`.
+**Operator's account**:
+The account that `YARD_OPERATOR` names; it has the larger quota.
 
 **Recording**:
 The metadata of one ended wave that may leave the machine, as `dop-yard --export` prints it; its source is `recorded` for a wave that ran and `simulated` for demo data written by a script.

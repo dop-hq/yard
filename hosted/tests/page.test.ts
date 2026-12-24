@@ -14,15 +14,9 @@ test("the page takes fonts and tokens from the local view", () => {
 
 test("the policy names the deployment, and Sentry only with a DSN", () => {
   const convex = "https://some-animal-1.convex.cloud";
-  expect(policy(convex, "")).toContain("connect-src https://some-animal-1.convex.cloud wss://some-animal-1.convex.cloud;");
-  expect(policy(convex, "https://key@o1.ingest.sentry.io/2")).toContain("https://o1.ingest.sentry.io;");
+  expect(policy(convex, "")).toContain("connect-src https://some-animal-1.convex.cloud wss://some-animal-1.convex.cloud https://api.workos.com;");
+  expect(policy(convex, "https://key@o1.ingest.sentry.io/2")).toContain("https://o1.ingest.sentry.io ");
   expect(policy(convex, "https://key@o1.ingest.sentry.io/2")).not.toContain("key");
-});
-
-test("the policy names WorkOS only for a page that signs readers in", () => {
-  const convex = "https://some-animal-1.convex.cloud";
-  expect(policy(convex, "")).not.toContain("workos");
-  expect(policy(convex, "", "client_1")).toMatch(/connect-src [^;]* https:\/\/api\.workos\.com;/);
 });
 
 test("the page loads nothing from another host and holds no inline script or style", () => {

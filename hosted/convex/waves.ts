@@ -1,7 +1,12 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { admit } from "./access";
+import { reader } from "./access";
 import { detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, shownValidator } from "./recording";
+
+// A signed-in account reads its own waves here, everybody else the public ones; `demo` asks for the
+// public ones in either case. A wave of another account is as absent as one that never was.
+
+const demo = v.optional(v.boolean());
 
 /**
  * The wave `run_id` names, or the latest one, as the page draws it: the wave's totals for the
@@ -9,15 +14,18 @@ import { detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, 
  * in start order for the train graph. Null when there is no such wave, or not all of it yet.
  */
 export const show = query({
-  args: { run_id: v.optional(v.string()) },
+  args: { run_id: v.optional(v.string()), demo },
   returns: v.union(shownValidator, v.null()),
-  handler: async (ctx, { run_id }) => {
-    await admit(ctx);
+  handler: async (ctx, { run_id, demo }) => {
+    const owner = demo ? undefined : await reader(ctx);
     const waves = ctx.db.query("waves");
     const found =
       run_id === undefined
-        ? await waves.withIndex("by_started_at").order("desc").take(10)
-        : await waves.withIndex("by_run_id", (q) => q.eq("run_id", run_id)).collect();
+        ? await waves
+            .withIndex("by_owner_and_started_at", (q) => q.eq("owner", owner))
+            .order("desc")
+            .take(10)
+        : await waves.withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id)).collect();
     const wave = found.find((one) => one && !one.loading);
     if (!wave) return null;
     const lanes = await ctx.db
@@ -28,7 +36,8 @@ export const show = query({
       .query("attempts")
       .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave._id))
       .take(MAX_ATTEMPTS);
-    const { _id, _creationTime, source, workflow, details = false, loading, ...totals } = wave;
+    const { _id, _creationTime, source, workflow, details = false, ...rest } = wave;
+    const { loading, owner: _owner, bytes, held, retired, ...totals } = rest;
     return {
       version: 1 as const,
       source,
@@ -46,8 +55,12 @@ export const list = query({
   args: {},
   returns: v.array(listedValidator),
   handler: async (ctx) => {
-    await admit(ctx);
-    const waves = await ctx.db.query("waves").withIndex("by_started_at").order("desc").take(MAX_LISTED);
+    const owner = await reader(ctx);
+    const waves = await ctx.db
+      .query("waves")
+      .withIndex("by_owner_and_started_at", (q) => q.eq("owner", owner))
+      .order("desc")
+      .take(MAX_LISTED);
     return waves
       .filter((wave) => !wave.loading)
       .map(({ run_id, status, started_at, workflow }) => ({ run_id, status, started_at, workflow: workflow.name }));
@@ -62,13 +75,14 @@ export const detail = query({
     flow: v.string(),
     step_id: v.string(),
     started_at: v.string(),
+    demo,
   },
   returns: v.union(detailValidator, v.null()),
-  handler: async (ctx, { run_id, lane, flow, step_id, started_at }) => {
-    await admit(ctx);
+  handler: async (ctx, { run_id, lane, flow, step_id, started_at, demo }) => {
+    const owner = demo ? undefined : await reader(ctx);
     const versions = await ctx.db
       .query("waves")
-      .withIndex("by_run_id", (q) => q.eq("run_id", run_id))
+      .withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id))
       .collect();
     const wave = versions.find((one) => !one.loading);
     if (!wave) return null;

@@ -9,6 +9,8 @@
  */
 
 import type * as access from "../access.js";
+import type * as accounts from "../accounts.js";
+import type * as limits from "../limits.js";
 import type * as recording from "../recording.js";
 import type * as recordings from "../recordings.js";
 import type * as waves from "../waves.js";
@@ -21,6 +23,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  accounts: typeof accounts;
+  limits: typeof limits;
   recording: typeof recording;
   recordings: typeof recordings;
   waves: typeof waves;

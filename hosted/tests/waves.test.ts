@@ -174,8 +174,9 @@ test("a recording whose parts do not fit together is refused", async () => {
   expect(await t.query(api.waves.show, {})).toBeNull();
 });
 
-test("every public function is a query", async () => {
+test("only the recordings have public functions that write", () => {
   const files = import.meta.glob("../convex/*.ts", { query: "?raw", import: "default", eager: true });
-  const source = Object.values(files).join("\n");
-  expect(source).not.toMatch(/import \{[^}]*\b(mutation|action|httpAction)\b[^}]*\} from "\.\/_generated\/server"/);
+  const writing = /import \{[^}]*\b(mutation|action|httpAction)\b[^}]*\} from "\.\/_generated\/server"/;
+  const names = Object.entries(files).filter(([, source]) => writing.test(source as string)).map(([path]) => path);
+  expect(names).toEqual(["../convex/recordings.ts"]);
 });

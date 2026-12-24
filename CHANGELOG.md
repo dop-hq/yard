@@ -18,11 +18,13 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Changed
 
-- A deployment of the hosted yard needs the Convex variables `YARD_READERS` and `WORKOS_CLIENT_ID`; a public yard sets `everyone` and `none` before its next deployment.
+- A deployment of the hosted yard needs the Convex variables `WORKOS_CLIENT_ID`, `YARD_ACCOUNTS` and `YARD_OPERATOR`; a yard without accounts sets `none`, `nobody` and `nobody` before its next deployment.
+- `dop-yard` has commands; without one it is `view`, so every earlier call means what it did.
 
 ### Added
 
-- A hosted yard can be private: readers sign in with WorkOS AuthKit, and every query answers only the user ids in `YARD_READERS`. `npm run private` deploys to it, stores recordings in it, and with `follow` stores a wave as soon as it has ended; it refuses a deployment that is not closed. A private yard opens a wave at its end.
+- `dop-yard login`, `push`, `remove` and `logout`: keep ended waves in an account at the hosted yard, where only you see them. `push` sends metadata, and prompts, outputs and sessions only with `--details`. An account has a quota, and its oldest waves go when it is full.
+- The hosted yard signs in with WorkOS AuthKit and shows an account its own waves, each at its end first; everybody else sees the demo.
 - The hosted yard offers the stored waves to choose from when it holds more than one.
 
 - `dop yard` (also `dop-yard`): a read-only web view of a wave on 127.0.0.1. The train graph draws every lane over time against the workflow's steps, the timetable spells out each step's rules in its tooltip, the departure board lists one row per lane, and following a lane opens its drawer with each attempt's input (the prompt as sent), output (findings and outputs) and session (the harness's log reader, else the raw log).

@@ -23,7 +23,6 @@
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "deploy": "convex deploy -y && static-hosting deploy --skip-convex --no-spa",
-    "store": "node scripts/store.mjs",
-    "private": "node scripts/private.mjs"
+    "store": "node scripts/store.mjs"
   }
 }
