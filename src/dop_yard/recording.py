@@ -15,6 +15,7 @@ from typing import Any
 
 from dopflow.plugin import AttemptRead, EdgeRead, RunRead, StepRead, UnitRead, WaveRead, read_wave
 
+from dop_yard.credentials import KEY_FORMAT, KEY_PREFIX, holds_credential
 from dop_yard.details import Scrubber, details
 from dop_yard.stopped import settle
 
@@ -24,6 +25,7 @@ PARK_OUTPUT = "task.park"
 
 _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
 _KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
+_SPACE = re.compile(r"\s")
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
 # what neither a name nor a reason may hold, each with the words a refusal names it by
 _PRIVATE = (
@@ -31,7 +33,8 @@ _PRIVATE = (
     (r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "an IPv4 address"),
     (r"(?:[0-9A-Fa-f]{0,4}:){2,}", "an IPv6 address"),
     (r"\b\w[\w-]*\.[A-Za-z]\w*\b", "a dot between words, as in a host or a file name"),
-    (r"\b(?:sk|pk|ghp|gho|ghs|xox[a-z]|AKIA|eyJ)[-_\w]{8,}", "a known key prefix and 8 or more characters"),
+    (KEY_PREFIX.pattern, "a known key prefix and 7 or more characters"),
+    (KEY_FORMAT.pattern, "a known key format"),
 )
 # letters and digits mixed, as in a key or a hash
 _MIXED = re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{12,}\b")
@@ -40,7 +43,6 @@ _WORD_AND_NUMBER = re.compile(r"[A-Za-z]+\d{1,4}")  # `implementation2`
 _PRIVATE_TEXT = (
     re.compile(r"[\w-]{20,}"),
     re.compile(r"\b[\w-]+:\d{2,5}\b"),  # a host with its port
-    re.compile(r"\b(?:password|passwd|secret|token|credential|api[ _-]?key)s?\b", re.IGNORECASE),
 )
 
 
@@ -53,6 +55,10 @@ def public_reason(text: str) -> str | None:
     if not line or _MIXED.search(line) or any(re.search(pattern, line) for pattern, _ in _PRIVATE):
         return None
     if any(pattern.search(line) for pattern in _PRIVATE_TEXT):
+        return None
+    # over its lines too: a block scalar is one only there, whatever breaks them
+    lines = "\n".join(_SPACE.sub(" ", part) for part in text.splitlines())
+    if holds_credential(line) or holds_credential(lines):
         return None
     return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
 

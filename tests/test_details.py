@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 from dop_yard.cli import app
 from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber
-from dop_yard.recording import recording
+from dop_yard.recording import public_reason, recording
 
 RUN = "20261221-1700-14dd"
 
@@ -238,3 +238,174 @@ def test_a_credential_of_any_text_goes_however_deep_it_is_quoted() -> None:
 )
 def test_odd_quotes_hide_no_credential(text: str) -> None:
     assert "hunter" not in Scrubber([])(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'os.environ["DB_PASSWORD"] = "hunter2222"',
+        'process.env["API_TOKEN"]="hunter2222"',
+        "config['secret'] = 'hunter2222'",
+        r"os.environ[\"DB_PASSWORD\"] = \"hunter2222\"",
+        'password: str = "hunter2222"',
+        'api_key: Optional[str] = "hunter2222"',
+        "const token: string | undefined = 'hunter2222';",
+        'const API_KEY: &str = "hunter2222";',
+        'password := "hunter2222"',
+        "'password' => 'hunter2222',",
+        "DB_PASS=hunter2222",
+        "PGPASS=hunter2222 psql",
+        "smtp_pass: hunter2222",
+        "password: |\n  hunter2222\n",
+        "  secret: >-\n    first\n\n    hunter2222\n  user: bob",
+        "- token: |2\n      hunter2222",
+        r'{"text": "password: |\n  hunter2222\n"}',
+        "password: |\r\n  hunter2222\r\n",
+    ],
+)
+def test_every_form_of_assignment_is_masked(text: str) -> None:
+    clean = Scrubber([])(text)
+    assert "hunter" not in clean, clean
+
+
+def test_a_block_ends_where_its_indent_does() -> None:
+    text = "- password: |\n    hunter2222\n  user: bob\nnext: 1"
+    assert Scrubber([])(text) == "- [key]\n  user: bob\nnext: 1"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBF\n-----END PGP PRIVATE KEY BLOCK-----",
+        "hf_" + "abcdefghij" * 3,
+        "npm_" + "abcdefghij" * 3,
+        "whsec_" + "abcdefghij" * 3,
+        "ghr_" + "abcdefghij" * 3,
+        "ASIA" + "ABCDEFGH" * 2,
+        "dop_v1_" + "abcdef" * 6,
+        "SG." + "a" * 22 + "." + "b" * 43,
+        "AGE-SECRET-KEY-1" + "QPZRY" * 6,
+        "ya29." + "abcdefghij" * 3,
+        "1//0g" + "abcdefghij" * 3,
+        "GOCSPX-" + "abcdefghij" * 3,
+        "shpat_" + "abcdefghij" * 3,
+        "glrt-" + "abcdefghij" * 2,
+        "xapp-1-" + "abcdefghij" * 2,
+        "lin_api_" + "abcdefghij" * 3,
+        "sntryu_" + "abcdef" * 6,
+        "pypi-AgEI" + "abcdefghij" * 3,
+    ],
+)
+def test_every_key_format_is_masked_and_withholds_a_reason(key: str) -> None:
+    assert Scrubber([])(f"got {key} here") == "got [key] here"
+    assert public_reason(f"got {key} here") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "public"),
+    [
+        ("/mnt/c/Users/Jane", "~"),
+        ("cd /mnt/d/users/Jane && ls", "cd ~ && ls"),
+        ("/mnt/c/Users/Jane Doe", "~"),
+        ("/mnt/c/Users/Jane Doe/Documents/x.txt", "…/x.txt"),
+        (r"C:\Users\Jane Doe\x.txt", "[path]"),
+        (r"open \\server\share\Jane\x.txt now", "open [path] now"),
+        (r"\\wsl.localhost\Ubuntu\home\jane", "[path]"),
+        (r"\\\\server\\Users\\Jane Doe\\x", "[path]"),
+        ("/media/jane", "~"),
+        ("/media/jane/My Disk/x.txt", "…/My Disk/x.txt"),
+        ("/run/media/jane/disk/x.txt", "…/x.txt"),
+        ("/Volumes/Jane Doe", "~"),
+        ("/Volumes/Jane Doe/x.txt", "…/x.txt"),
+        ("see ~jane", "see ~"),
+        ("~jane/x.txt", "…/x.txt"),
+        ("src/media/a.png and HEAD~main", "src/media/a.png and HEAD~main"),
+    ],
+)
+def test_every_path_form_is_masked(text: str, public: str) -> None:
+    clean = Scrubber([])(text)
+    assert "jane" not in clean.lower() and "Doe" not in clean, clean
+    if "My Disk" not in text:
+        assert clean == public
+
+
+@pytest.mark.parametrize("space", ["\r", "\x0b", "\x0c", "\x85", "\u2028", "\xa0"])
+def test_non_printable_whitespace_becomes_a_space_before_the_rules_apply(space: str) -> None:
+    assert Scrubber([])(f"foo{space}sk-abcdefgh1234") == "foo [key]"
+
+
+@pytest.mark.parametrize("details", [False, True])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Login fails with DB_PASSWORD=hunter2222, which one is right?",
+        "Is dbPassword hunter2222?",
+        "Use PGPASS=hunter2222?",
+        "Set db_pass to what?",
+        "Is pass: |\n  hunter2222 right?",
+        "Is pass: |\r\n  hunter2222 right?",
+        "PGPASS: |\r\n  hunter2222\r\n",
+        "PGPASS: |\r  hunter2222",
+        "PGPASS: |\xa0\n  hunter2222",
+        "PGPASS: |\u2028  hunter2222",
+        "Is hf_" + "abcdefghij" * 3 + " right?",
+    ],
+)
+def test_a_park_reason_with_a_credential_is_withheld(tmp_path: Path, reason: str, details: bool) -> None:
+    write_wave(tmp_path)
+    for journal in tmp_path.glob("*/events.jsonl"):
+        lines = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()]
+        for event in lines:
+            for holder in (event, event.get("outputs") or {}):
+                park = holder.get("park") or holder.get("task.park")
+                if isinstance(park, dict):
+                    park["reason"] = reason
+        journal.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    data = recording(tmp_path, WAVE, Scrubber([]) if details else None)
+    parks = [lane["park"] for lane in data["lanes"] if lane["park"] and lane["park"]["kind"] != "waiting"]
+    assert parks and all(park["reason"] is None for park in parks)
+
+
+def test_a_reason_about_a_check_that_should_pass_goes_out() -> None:
+    assert public_reason("Should the gate pass without it, or bypass it?") is not None
+
+
+def test_a_name_that_starts_like_a_key_prefix_stays() -> None:
+    assert Scrubber([])("npm_install_step and hf_download_model") == "npm_install_step and hf_download_model"
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "sntrys_eyJpYXQiOjE3MDAwMDAwMDAsInVybCI6Imh0dHBzOi8vc2VudHJ5LmlvIn0=_abcdefgh1234567890",
+        "sntrys_abc+def/ghijklmnopqrstuvwx_abc+def/ghij1234567890",
+    ],
+)
+def test_a_sentry_organization_token_goes_whole(token: str) -> None:
+    assert Scrubber([])(f"got {token} here") == "got [key] here"
+    assert public_reason(f"got {token} here") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{\n  "yaml": "password: |\\n  hunter2222\\n"\n}',
+        '    s = "password: |\\n  hunter2222\\n"',
+        '    s = "  - password: |\\n      hunter2222\\n"',
+        '{\n  "yaml": "password: |\\r\\n  hunter2222\\r\\n"\n}',
+        '{\n  "yaml": "password: |\\\\n  hunter2222\\\\n"\n}',
+        "password: |\\n\\thunter2222\\n",
+    ],
+)
+def test_a_block_scalar_in_an_indented_string_is_masked(text: str) -> None:
+    clean = Scrubber([])(text)
+    assert "hunter" not in clean, clean
+
+
+@pytest.mark.parametrize("escape", ["\\n", "\\t", "\\r", "\\\\n"])
+@pytest.mark.parametrize(
+    "path",
+    [r"\\server\share\Jane\x.txt", r"\\nas\share\Jane\x.txt", r"C:\Users\Jane\a.txt", r"\\\\nas\\Jane\\x"],
+)
+def test_a_windows_path_behind_an_escaped_break_is_masked(escape: str, path: str) -> None:
+    assert Scrubber([])(f"error{escape}{path} end") == f"error{escape}[path] end"

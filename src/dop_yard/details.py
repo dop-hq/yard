@@ -17,6 +17,8 @@ from typing import Any
 
 from dopflow.plugin import AttemptRead, WaveRead, read_attempt_log, read_attempt_prompt
 
+from dop_yard.credentials import COUNTER, CREDENTIAL_NAME, spans
+
 INPUT_CHARS = 12_000
 TEXT_CHARS = 4_000
 OUTPUTS = 12
@@ -25,124 +27,30 @@ WAVE_BYTES = 6_000_000
 
 _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)")
 _PART = r"[^/\s\"'`<>|;,()\[\]{}:\\]+"
-_HOME = re.compile(rf"/(?:home|Users)/{_PART}|(?<!\w)/root(?=/|\b)")
-_PATH = re.compile(rf"(?:(?<!\w)~|/(?:home|Users)|(?<![\w.])/(?:root|mnt|tmp|var|private|opt|srv))(?:/{_PART})+/?")
-_WINDOWS = re.compile(r"\b[A-Za-z]:(?:\\{1,2}[^\s\"'`<>|;,()\\]+)+")
+_WORD = r"[^\W_][\w.'-]*"
+# a user or volume name that may hold spaces: up to three further words before a separator, or capitalised ones
+_SPACED = rf"{_PART}(?:(?: {_WORD}){{1,3}}(?=[/\\])|(?: [A-Z][\w.-]*){{0,3}})"
+_USERS = r"(?:/mnt/[A-Za-z]/(?i:users)|/Users|/Volumes)"
+_TILDE_USER = r"(?<![\w~])~[A-Za-z_][\w.-]*"
+_HOME = re.compile(rf"{_USERS}/{_SPACED}|(?:/home|/media|/run/media)/{_PART}|(?<!\w)/root(?=/|\b)|{_TILDE_USER}")
+_PATH = re.compile(
+    rf"(?:(?:{_USERS}/{_SPACED}|{_TILDE_USER})(?:/{_PART})*"
+    rf"|(?:(?<!\w)~|/home|(?<![\w.])/(?:root|mnt|media|run/media|run/user|tmp|var|private|opt|srv))(?:/{_PART})+)/?"
+)
+_SEGMENT = r"[^\s\"'`<>|;,()\\]+"
+# behind a `\Users`, the user's name may hold spaces
+_BELOW = rf"(?:\\{{1,2}}(?:(?i:users)\\{{1,2}}{_SPACED}|{_SEGMENT}))+"
+# an escaped line break or tab ends a word, although its letter looks like a part of one
+_AFTER_ESCAPE = r"(?<=\\[ntr])"
+_WINDOWS = re.compile(rf"(?:\b|{_AFTER_ESCAPE})[A-Za-z]:{_BELOW}")
+_UNC = re.compile(rf"(?:(?<![\\\w])|{_AFTER_ESCAPE})\\\\(?:\\\\)?[\w-][\w.$-]+{_BELOW}")
 _SLUG = re.compile(r"-(?:home|Users)-[\w.-]+")  # a path as a harness writes it into a folder name
 _ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _IP = re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b")
 _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{3,}(?:\d*\.\d+){0,3}(?![\w:])")
-_CREDENTIAL = (
-    r"(?:passw(?:or)?d|passphrase|pwd|secret|token|credential|dsn|signature"
-    r"|[a-z][_-]key|(?:api|access|private|account)key)"
-)
-_COUNTER = re.compile(r"(?i)[\w-]{0,60}tokens")  # `total_tokens: 1234567` counts and opens nothing
-_CREDENTIAL_NAME = re.compile(rf"(?i){_CREDENTIAL}")
-# the name of a credential and its sign; `_value_end` reads the value behind it
-_ASSIGNED = re.compile(
-    rf"(?i)\b(?!{_COUNTER.pattern[4:]}[\\\"']*\s*[=:]\s*[\\\"']*\d+(?:[\s,;)}}\]\\\"']|$))"
-    rf"[\w-]{{0,40}}{_CREDENTIAL}[\w-]{{0,40}}[\\\"']*\s*[=:]\s*"
-)
-_OPENING = re.compile(r"(\\*[\"'])\1*")
-_QUOTE = re.compile(r"(?<!\\)(\\*)([\"'])")
-_BARE = re.compile(r"(?:[^\s\"',}]|[,}](?=[^\s\"']))+")
-# what stands right behind a closing quote and carries the value on, as in a shell: another quote or
-# plain text; a quote before a separator closes a text around the value instead
-_GOES_ON = re.compile(r"(?:\\*[\"'])(?=[^\s;,:)}\]|&<>`\\]|\\+')|(?=[^\s;,:)}\]|&<>`\\\"'])")
-_LITERAL_QUOTE = re.compile(r"\\+'(?=')")
-_PIECES = 200
-_KEYS = (
-    re.compile(r"-----BEGIN [A-Z ]*KEY-----.*?(?:-----END [A-Z ]*KEY-----|\Z)", re.DOTALL),
-    re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|ghu|glpat|xox[a-z]|AKIA|AIza|eyJ|github_pat)[-_\w.]{8,}"),
-    re.compile(r"\b[0-9a-fA-F]{32,}\b|(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{32,}"),
-    re.compile(r"(?<![\w/+-])(?=[\w/+-]*\d)(?=[\w/+-]*[a-z])(?=[\w/+-]*[A-Z])[\w/+-]{40,}={0,2}"),  # base64
-    re.compile(r"(?i)\bbearer\s+[\w.~+/=-]{8,}"),
-    re.compile(r"(?i)(?<=authorization)[\\\"']*\s*[:=]\s*[\\\"']*\w+\s+[\w.~+/=-]{6,}"),
-    re.compile(r"(?i)(?<=://)[^\s/:@]*:[^\s/@]+(?=@)"),  # user and password in a URL
-)
 # an escaped line break in quoted code or JSON, which would glue its letter to the next word; while
 # the patterns run, a control character that counts as white space stands for it
 _ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
-
-
-def _quoted_end(text: str, at: int, quote: str, wide: int) -> tuple[int, int]:
-    """Where the content of a quoted text that begins at `at` ends, and where the text behind its closing
-    quotes begins; both are the same when nothing closes it.
-
-    A quote closes when it is escaped as deep as the opening one; an even number of further escapes are
-    backslashes of the content. JSON doubles backslashes but leaves a single quote as it is, so an
-    escaped one may or may not close: then the content is read on, up to the last quote if no plain
-    one follows.
-    """
-    depth, end = len(quote) - 1, len(text)
-    for found in _QUOTE.finditer(text, at):
-        escapes, mark = len(found.group(1)), found.group(2)
-        if mark != quote[-1]:
-            continue
-        if escapes < depth:  # closes a text around this one
-            return found.start(), found.start()
-        if quote == "'" and escapes:
-            end = found.start()
-            continue
-        close = found.end() - len(quote)
-        further, odd = divmod(escapes - depth, depth + 1)
-        if not odd and further % 2 == 0 and text.startswith(quote * wide, close):
-            return close, close + wide * len(quote)
-    return end, end
-
-
-def _bare_end(text: str, at: int) -> int:
-    bare = _BARE.match(text, at)
-    if bare is None:
-        return at
-    # backslashes before a quote belong to the quote
-    closed = text[bare.end() : bare.end() + 1] in ('"', "'")
-    return at + len(bare.group().rstrip("\\")) if closed else bare.end()
-
-
-def _value_end(text: str, at: int) -> int | None:
-    """Where the value of a credential that begins at `at` ends, or None when there is none.
-
-    A value may stand bare, in one quote or in three, and its quotes may be escaped, once or more
-    often, when the text is code or JSON inside another text. A shell joins pieces without a space
-    between them to one value.
-    """
-    opening = _OPENING.match(text, at)
-    if opening is None:
-        end = behind = _bare_end(text, at)
-        least = at + 6
-    else:
-        quote = opening.group(1)
-        times = len(opening.group()) // len(quote)
-        wide = 3 if 3 <= times < 6 else 1
-        if times in (2, 6):  # an empty text, unless something goes on right behind it
-            on = _GOES_ON.match(text, opening.end())
-            if on is None and _LITERAL_QUOTE.match(text, opening.end()) is None:
-                return None
-            if times == 2 and on is not None and not on.group():
-                wide = 2
-        begin = at + wide * len(quote)
-        end, behind = _quoted_end(text, begin, quote, wide)
-        least = begin + 4
-    for _ in range(_PIECES):
-        if opening is not None and behind == end:  # nothing closed the last piece
-            break
-        # a shell writes a quote inside quotes as '\\'' or '"'"': behind it a quote always opens
-        literal = _LITERAL_QUOTE.match(text, behind)
-        if literal:
-            behind = literal.end()
-        if literal or text[end - 1] == "'" and text[behind : behind + 1] == "'" != text[behind - 1]:
-            on = _QUOTE.match(text, behind)
-        else:
-            on = _GOES_ON.match(text, behind)
-        if on is None:
-            break
-        opening = on if on.group() else None
-        if opening is None:
-            end = behind = _bare_end(text, behind)
-        else:
-            end, behind = _quoted_end(text, on.end(), on.group(), 1)
-    return end if end >= least else None
 
 
 class Scrubber:
@@ -182,13 +90,8 @@ class Scrubber:
         return self._sub("names", self._names, "[name]", text) if self._names is not None else text
 
     def _keys(self, text: str) -> str:
-        # all are looked for in the text as it stands, so that no find hides the name another needs
-        spans = [found.span() for pattern in _KEYS for found in pattern.finditer(text)]
-        for found in _ASSIGNED.finditer(text):
-            if (end := _value_end(text, found.end())) is not None:
-                spans.append((found.start(), end))
         out, done = [], 0
-        for start, end in sorted(spans):
+        for start, end in spans(text):
             if start >= done:
                 out += [text[done:start], "[key]"]
                 self.counts["keys"] += 1
@@ -196,8 +99,9 @@ class Scrubber:
         return "".join([*out, text[done:]])
 
     def __call__(self, text: str) -> str:
-        text = "".join(c for c in _ANSI.sub("", text) if c in "\n\t" or c.isprintable())
+        text = "".join(map(_printable, _ANSI.sub("", text).replace("\r\n", "\n")))
         text = self._sub("paths", _WINDOWS, "[path]", text)
+        text = self._sub("paths", _UNC, "[path]", text)
         for escape, stand_in in _ESCAPES.items():
             text = text.replace(escape, stand_in)
         text = self._sub("paths", _PATH, _shorten, text)
@@ -214,8 +118,8 @@ class Scrubber:
 
     def _entry(self, key: str, item: Any) -> Any:
         """An entry of a mapping: nothing of it when its key names a credential."""
-        counts = _COUNTER.fullmatch(key) and isinstance(item, int | float)
-        if _CREDENTIAL_NAME.search(key) and not counts and item not in (None, "", [], {}):
+        counts = isinstance(item, bool) or (COUNTER.fullmatch(key) and isinstance(item, int | float))
+        if CREDENTIAL_NAME.search(key) and not counts and item not in (None, "", [], {}):
             self.counts["keys"] += 1
             return "[key]"
         return self.value(item)
@@ -227,6 +131,14 @@ class Scrubber:
         if isinstance(value, dict):
             return {self(str(key)): self._entry(str(key), item) for key, item in value.items()}
         return [self.value(item) for item in value] if isinstance(value, list | tuple) else value
+
+
+def _printable(char: str) -> str:
+    """`char` as the patterns see it: white space that does not print is a space, so that no two words
+    grow together, and any other character that does not print is gone."""
+    if char in "\n\t" or char.isprintable():
+        return char
+    return " " if char.isspace() else ""
 
 
 def _shorten(path: re.Match[str]) -> str:

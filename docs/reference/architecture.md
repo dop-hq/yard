@@ -37,6 +37,7 @@ flowchart TB
 - `src/dop_yard/stopped.py`: `settle`, which the view's payloads and the recording pass a wave through.
 - `src/dop_yard/recording.py`: `recording`, the allowlist of fields that `--export` prints ([CLI](cli.md#the-recording)), and `public_reason`, which lets a park reason through or leaves it out.
 - `src/dop_yard/details.py`: `details` and `Scrubber`, the content of attempts that `--details` adds and what is replaced in it ([CLI](cli.md#the-content-of-attempts)).
+- `src/dop_yard/credentials.py`: the credential names and key formats both exports know ([CLI](cli.md#covered-forms)).
 - `src/dop_yard/static/`: `index.html`, `app.js` and `app.css` (the live view), `workflow.html`, `workflow.js` and `workflow.css` (the workflow view), and the self-hosted fonts with their licence.
 
 The hosted yard in `hosted/` is a surface of its own and shares only the colour tokens and fonts of `static/app.css` ([The hosted yard](hosted.md)).

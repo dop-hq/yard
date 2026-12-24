@@ -40,6 +40,7 @@ A run is marked `earlier` when a unit or a later run covers each of its tasks; t
 In a wave that ended without finishing, as after a crash, unfinished runs, their lanes and their open attempts are `interrupted` and end with their last event.
 It holds no prompt, command, output, error, account, lane name, commit or path.
 A parked lane carries the kind and the reason of its park; a reason that looks like it holds a path, an address, a host, a file name or a credential is left out as `null`.
+A reason that speaks of a credential by its name, such as `password`, `token` or `DB_PASS`, or that holds one of the [covered forms](#covered-forms), is left out too, with or without `--details`.
 The command repeats every reason that goes out on standard error, one line per lane.
 The check knows patterns, not meaning, so read the JSON before you publish it: task ids, workflow and step names and park reasons go out as they are.
 The command writes no file, and it ends with exit code `2` when there is no such wave, when the wave still runs, or when a name in it is no plain name.
@@ -55,16 +56,30 @@ Use it for a wave that may be public, such as one on a toy repository.
 | Replaced by | What |
 |---|---|
 | `…/<last part>` or `~` | paths under a home, temporary or mounted directory |
+| `[path]` | Windows drive paths and UNC paths |
 | `[address]`, `[host]` | mail addresses, IP addresses other than the loopback |
-| `[key]` | known key formats, passwords and tokens in assignments and URLs, private keys, long hashes |
+| `[key]` | the credentials and keys among the [covered forms](#covered-forms), long hashes |
 | `[name]` | your user name and every word given with `--hide`; one of up to three letters only as a whole word |
 
 A prompt keeps `12000` characters, any other text `4000`, and an attempt `90000` bytes; what is left out is marked.
 A session of a harness without a log reader stays behind.
 A hidden name is replaced in the park reasons as well, and the command ends with exit code `2` when one stands in a task id or a name of the workflow.
 Standard error says how many attempts have content and what was replaced.
-A credential is found by its name, such as `password=`, or by its form; in a shell command with several nested quotes a part of it can stay.
 The patterns know no meaning: names of people, customers and projects that you do not `--hide` go out, and so does source code.
+
+### Covered forms
+
+Both exports know one list of credential names and key formats.
+A character that does not print but is white space, such as a carriage return, counts as a space, and any other one is dropped before the rules apply.
+
+- Names: those that hold `password`, `passwd`, `passphrase`, `pwd`, `secret`, `token`, `credential`, `dsn`, `signature`, `apikey`, `accesskey`, `privatekey`, `accountkey` or a `_key` or `-key` part, and those that end in `pass`, such as `DB_PASS` or `PGPASS`.
+- Assignments to such a name: `=`, `:`, `:=` and `=>`, also behind a subscript such as `os.environ["DB_PASSWORD"]` or a type annotation such as `password: str =`, and YAML block scalars (`|`, `>`).
+- Keys by their prefix or shape: `sk-`, `pk-`, `rk-`, `ghp_`, `gho_`, `ghs_`, `ghu_`, `ghr_`, `github_pat_`, `glpat-`, `glrt-`, `xox?-`, `xapp-`, `AKIA`, `ASIA`, `AIza`, `ya29.`, `1//0`, `GOCSPX-`, `eyJ`, `hf_`, `npm_`, `pypi-AgEI`, `whsec_`, `shpat_`, `lin_api_`, `sntrys_`, `sntryu_`, `dop_v1_`, `SG.`, `AGE-SECRET-KEY-1`.
+- Private key blocks, PGP ones included, bearer and `Authorization` values, and user and password in a URL.
+- Paths: `/home`, `/Users`, `/root`, `~` and `~user`, `/mnt` with the Windows user names under `/mnt/<drive>/Users`, `/media`, `/run/media`, `/Volumes`, `/run/user`, `/tmp`, `/var`, `/private`, `/opt`, `/srv`, Windows drive paths and UNC paths.
+
+Other forms can pass, such as `--password <value>`, `curl -u <user>:<password>`, netrc and XML entries, cookies, a key of an unlisted format, or a user name with spaces in a place no rule expects one.
+In a shell command with several nested quotes a part of a credential can stay.
 
 ```bash
 dop-yard <wave> --export --details --hide <word> --hide <word> > recording.json
