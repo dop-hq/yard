@@ -8,6 +8,7 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Fixed
 
+- The view and `--export` read the waves of the current dopflow, whose journals hold `when_evaluated` events. `dop-yard` needs dopflow's plugin contract 4.5; `uv sync` installs it in a checkout, and an installed `dop-yard` is installed again.
 - The hosted yard's headline counts `closed` lanes as stopped and reports `everything landed` only when the wave has current lanes and every one is `ok`.
 
 ### Security

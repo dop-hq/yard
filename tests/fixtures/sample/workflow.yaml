@@ -157,7 +157,7 @@ flows:
     steps:
       - use: resolve-conflicts
       - use: land-gate
-        on_findings: {goto: resolve-conflicts, max: 2}
+        on_fail: {goto: resolve-conflicts, max: 2}
   repair:
     - use: repair
     - use: land-gate

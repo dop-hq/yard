@@ -189,11 +189,11 @@
       "type": "exec",
       "access": "worktree-write",
       "run": null,
-      "on_fail": null,
-      "on_findings": {
+      "on_fail": {
        "target": "resolve-conflicts",
        "max": 2
-      }
+      },
+      "on_findings": null
      }
     ]
    },
