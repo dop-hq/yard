@@ -38,7 +38,7 @@ A change under `hosted/` needs its own checks as well; [the hosted yard](https:/
 npm --prefix hosted test && npm --prefix hosted run typecheck
 ```
 
-A change to the page is checked in a browser as well, at `1440x900` and `390x844`, against a real or simulated wave, and against [DESIGN.md](https://github.com/dop-hq/yard/blob/main/DESIGN.md).
+A change to the page is checked in a browser as well, at `1440x900` and `390x844`, against a real or simulated wave.
 
 ## Documentation
 

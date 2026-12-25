@@ -19,7 +19,7 @@ A change is documented when every behaviour it adds or alters is described on it
 | The change touches | Document it in |
 |---|---|
 | a module, the read path, polling, or the boundary to dopflow | `docs/reference/architecture.md` |
-| what the page shows or how it responds: the graph, timetable, board, drawer, keys, address, or a breakpoint | `docs/reference/view.md`, and `DESIGN.md` when a token or a visual rule changes |
+| what the page shows or how it responds: the graph, timetable, board, drawer, keys, address, or a breakpoint | `docs/reference/view.md`, and the shared `DESIGN.md` when a token or a visual rule changes |
 | which workflow key makes which element of the workflow view | `docs/reference/workflow-drawing.md` |
 | a CLI argument, option, default, or printed line | `docs/reference/cli.md`, and `README.md` Quickstart when new users run it |
 | a route, a payload field, a header, or a refusal | `docs/reference/http.md` |
@@ -39,7 +39,6 @@ What each place holds:
 | `docs/contributing/` | contributor setup and documentation workflow | yes |
 | `docs/assets/` | screenshots of the view, taken from a simulated wave | yes |
 | `README.md` | overview (`<= 60` prose lines) pointing at `docs/reference/` | `intro` and `quickstart` snippets on `docs/index.md` |
-| `DESIGN.md` | the visual world, its tokens and rules | no |
 
 ## Style
 
