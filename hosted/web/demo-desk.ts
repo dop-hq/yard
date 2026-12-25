@@ -64,7 +64,7 @@ export function demoClient(): ConvexClient {
   ];
   const posts = [
     post("p1", "wave:demo-7", "wave", "draft", "A wave landed: 6 tasks, 94 minutes, 8 review rounds."),
-    post("p3", "learning:demo", "learning", "draft", "A parked lane waited 20 minutes for an answer that took 10 seconds.\nGet the question to your phone."),
+    post("p3", "learning:2026-12-21-wave-7:1", "learning", "draft", "A parked lane waited 20 minutes for an answer that took 10 seconds.\nGet the question to your phone."),
     post("p2", "feature:demo", "feature", "posted", "Atlas now resumes a parked task from where it stopped."),
   ];
   const watchers: (() => void)[] = [];

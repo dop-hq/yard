@@ -27,7 +27,7 @@ test("the page loads nothing from another host and holds no inline script or sty
 });
 
 test("the retros take the same tokens, and their classes never meet the wave view's", () => {
-  const defined = new Set(tokens(appCss).match(/--[\w-]+(?=:)/g));
+  const defined = new Set(`${tokens(appCss)}${retroCss}`.match(/--[\w-]+(?=:)/g));
   expect([...new Set(retroCss.match(/(?<=var\()--[\w-]+/g))].filter((token) => !defined.has(token))).toEqual([]);
   const classes = retroCss.replace(/\/\*[\s\S]*?\*\//g, "").match(/(?<![\w\d])\.[a-z][\w-]*/g) ?? [];
   expect(classes.filter((name) => !name.startsWith(".r-"))).toEqual([]);

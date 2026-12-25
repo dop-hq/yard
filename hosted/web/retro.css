@@ -1,6 +1,8 @@
 /* The operator's retros and posts, a sheet to read and write on, inside #desk. */
 
 #desk { min-height: calc(100dvh - 48px); font-size: 17px; line-height: 1.45; color: var(--ink); background: var(--sheet-2); }
+#desk:has(.r-demo:not([hidden])) { --r-strip: 37px; }
+
 #desk {
 h1, h2, p, dl, dd, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
@@ -61,7 +63,7 @@ textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 
 
 @media (min-width: 900px) {
   .r-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
-  .r-split .r-list, .r-split.r-open .r-list { display: block; position: sticky; top: 0; height: calc(100dvh - 48px); overflow: auto; border-right: 1px solid var(--rule); }
+  .r-split .r-list, .r-split.r-open .r-list { display: block; position: sticky; top: 0; height: calc(100dvh - 48px - var(--r-strip, 0px)); overflow: auto; border-right: 1px solid var(--rule); }
   .r-split .r-detail { display: block; width: 100%; max-width: 820px; padding: 24px 32px 64px; }
   .r-entry.r-on { background: var(--sheet-3); }
   .r-back { display: none; }

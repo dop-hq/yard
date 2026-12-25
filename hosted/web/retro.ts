@@ -270,10 +270,27 @@ export function mount(
     (desk.querySelector(".r-list") as HTMLElement).scrollTop = place;
   }
 
-  /** Redraw after an update, but not under somebody's fingers. */
+  /** Redraw after an update, but not under somebody's fingers: a button that is replaced while it
+   * is pressed loses its click, and a text field loses its cursor. */
+  let pressed = false;
+  let stale = false;
   const refresh = () => {
-    if (!(document.activeElement instanceof HTMLTextAreaElement)) render();
+    stale = pressed || document.activeElement instanceof HTMLTextAreaElement;
+    if (!stale) render();
   };
+  const settle = () =>
+    setTimeout(() => {
+      pressed = false;
+      if (stale) refresh();
+    });
+  const down = () => {
+    pressed = true;
+  };
+  const listening = new AbortController();
+  const { signal } = listening;
+  root.addEventListener("pointerdown", down, { signal });
+  root.addEventListener("focusout", () => setTimeout(() => !pressed && stale && refresh()), { signal });
+  for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end, settle, { signal });
   const stops = [
     client.onUpdate(api.evaluations.list, {}, (rows) => {
       retros = rows ?? [];
@@ -295,6 +312,7 @@ export function mount(
     },
     close() {
       for (const stop of stops) stop();
+      listening.abort();
       root.replaceChildren();
     },
   };

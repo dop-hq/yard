@@ -2,14 +2,14 @@
 
 - **Project:** dop-yard
 - **Event:** Build Break
-- **What it does:** Shows waves of coding agents run by dopflow: a read-only local web view (train graph, timetable, departure board, attempt drawer, workflow review) and a public page, made for a phone, that replays a recorded wave with its lanes, duration and cost; whoever signs in there sees the waves they sent from the command line.
+- **What it does:** Shows waves of coding agents run by dopflow: a read-only local web view (train graph, timetable, departure board, attempt drawer, workflow review) and a public page, made for a phone, that replays a recorded wave with its lanes, duration and cost; whoever signs in there sees the waves they sent from the command line. Keeps each wave\'s retro and drafts short posts about what it taught.
 - **Live app:** https://original-dinosaur-861.convex.site
 - **Repo:** https://github.com/dop-hq/yard
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://original-dinosaur-861.convex.cloud
 - **Components:** @convex-dev/static-hosting
 - **Partner stack:** convex, workos, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations (public and internal), realtime queries, scheduled functions, registered component
+- **Convex features:** schema, tables, indexes, queries, mutations (public and internal), realtime queries, scheduled functions, registered component, actions
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-18T14:49:29Z
