@@ -130,8 +130,8 @@ describe("the page", () => {
   });
 
   test("names its source and its pace", () => {
-    expect(text(sourceLabel(recording))).toBe("Demo data Recording of a simulated wave, 47× faster");
-    expect(text(sourceLabel({ ...recording, source: "recorded" }))).toBe("Recording A wave of 21 Dec 2026, 47× faster");
+    expect(text(sourceLabel(recording))).toBe(`Demo data Recording of a simulated wave, 47× faster · workflow ${recording.workflow.name}`);
+    expect(text(sourceLabel({ ...recording, source: "recorded" }))).toBe(`Recording A wave of 21 Dec 2026, 47× faster · workflow ${recording.workflow.name}`);
   });
 
   test("the graph keeps its rows while the wave plays", () => {

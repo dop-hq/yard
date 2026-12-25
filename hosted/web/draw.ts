@@ -73,9 +73,10 @@ export function summary(view: WaveView): string {
 export function sourceLabel(recording: Recording): string {
   const rate = speed(recording);
   const pace = rate > 1 ? `${Math.round(rate)}× faster` : "at its own pace";
-  if (recording.source === "simulated") return `<b>Demo data</b> Recording of a simulated wave, ${pace}`;
+  const flow = ` · workflow ${esc(recording.workflow.name)}`;
+  if (recording.source === "simulated") return `<b>Demo data</b> Recording of a simulated wave, ${pace}${flow}`;
   const day = new Date(recording.wave.started_at).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-  return `<b>Recording</b> A wave of ${esc(day)}, ${pace}`;
+  return `<b>Recording</b> A wave of ${esc(day)}, ${pace}${flow}`;
 }
 
 /** The stored waves as the options of a select, the shown one chosen; times are the reader's own. */

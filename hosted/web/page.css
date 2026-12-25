@@ -22,7 +22,6 @@ small { font-size: 13px; font-weight: 400; }
 
 .bar { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 0 16px; padding-top: env(safe-area-inset-top); }
 .brand { font-size: 20px; font-weight: 600; }
-.workflow { min-width: 0; font-size: 17px; font-weight: 500; color: var(--board-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .code { margin-left: auto; padding: 12px 0; color: var(--board-ink); text-decoration-color: var(--board-dim); text-underline-offset: 3px; white-space: nowrap; }
 .source { padding: 6px 16px; background: var(--board-3); font-size: 14px; }
 .source b { margin-right: 6px; color: var(--yellow); font-weight: 600; }
@@ -44,10 +43,9 @@ small { font-size: 13px; font-weight: 400; }
 .views button { min-height: 48px; padding: 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--board-dim); font-weight: 500; cursor: pointer; }
 .views button[aria-current="true"] { border-bottom-color: var(--yellow); color: var(--board-ink); }
 body:not([data-view="flow"]) { padding-bottom: 0; }
-body:not([data-view="flow"]) .workflow { visibility: hidden; }
 @media (max-width: 899px) {
   .bar { gap: 8px; padding-left: 12px; padding-right: 12px; }
-  .brand, .workflow { display: none; }
+  .brand { display: none; }
 }
 
 /* ---------------------------------------------------------------- summary */

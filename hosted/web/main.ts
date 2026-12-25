@@ -218,7 +218,6 @@ function show(data: Shown): void {
   recording = data;
   plan = layout(data);
   put($("source"), sourceLabel(data));
-  $("workflow").textContent = data.workflow.name;
   document.body.classList.add("ready");
   renderChoice();
   if (!first) return render();
