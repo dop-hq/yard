@@ -3,6 +3,8 @@ import appCss from "../../src/dop_yard/static/app.css?raw";
 import { policy, tokens } from "../scripts/page.mjs";
 import html from "../web/index.html?raw";
 import pageCss from "../web/page.css?raw";
+import retroCss from "../web/retro.css?raw";
+import retroHtml from "../web/retro.html?raw";
 
 test("the page takes fonts and tokens from the local view", () => {
   const css = tokens(appCss);
@@ -22,4 +24,11 @@ test("the policy names the deployment, and Sentry only with a DSN", () => {
 test("the page loads nothing from another host and holds no inline script or style", () => {
   expect(html.match(/(?:src|href)="https?:[^"]*"/g)).toEqual(['href="https://github.com/dop-hq/yard"']);
   expect(html).not.toMatch(/<style|style="|<script(?![^>]*src=)/);
+});
+
+test("the retro page takes the same tokens, holds nothing inline and asks not to be indexed", () => {
+  const defined = new Set(tokens(appCss).match(/--[\w-]+(?=:)/g));
+  expect([...new Set(retroCss.match(/(?<=var\()--[\w-]+/g))].filter((token) => !defined.has(token))).toEqual([]);
+  expect(retroHtml).not.toMatch(/<style|style="|<script(?![^>]*src=)/);
+  expect(retroHtml).toContain('name="robots" content="noindex"');
 });

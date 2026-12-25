@@ -6,7 +6,7 @@ import type { Detail, Recording } from "../convex/recording";
 import schema from "../convex/schema";
 import demo from "../demo/recording.json";
 import { accountHint, room, waveOptions } from "../web/draw";
-import { expected, keptSearch, remember } from "../web/signin";
+import { expected, keptSearch, landing, remember } from "../web/signin";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 const { details, ...recording } = demo as Recording & { details: Detail[] };
@@ -284,7 +284,9 @@ test("every public function is known, so none misses the tests above", () => {
     "posts:draft",
     "posts:edit",
     "posts:list",
+    "posts:markPosted",
     "posts:remove",
+    "posts:sends",
     "recordings:discard",
     "recordings:push",
     "recordings:pushMore",
@@ -334,4 +336,9 @@ test("a browser that refuses its storage still gets the demo", () => {
   vi.stubGlobal("location", { search: "?code=x" });
   expect(expected()).toBe(true);
   vi.unstubAllGlobals();
+});
+
+test("a sign-in ends on the yard or on the retro page, never where the state says", () => {
+  expect(landing({ page: "retro", search: "?wave=a" })).toBe("/retro.html");
+  for (const page of ["//evil.example", "retro.html", 1]) expect(landing({ page })).toBe("/");
 });

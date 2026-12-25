@@ -39,17 +39,6 @@ small { font-size: 13px; font-weight: 400; }
 .hint { padding: 10px 16px 14px; max-width: 80ch; overflow-wrap: anywhere; }
 .hint code { padding: 1px 5px; border-radius: 4px; background: var(--board-3); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; }
 
-/* ---------------------------------------------------------------- posts, for the operator */
-.posts { padding: 4px 16px 16px; max-width: 70ch; }
-.posts h2 { padding: 8px 0; font-size: 17px; }
-.post { padding: 10px 0; border-top: 1px solid var(--board-line); overflow-wrap: anywhere; }
-.post-state, .post-size { font-size: 13px; color: var(--board-dim); }
-.post-text { white-space: pre-wrap; }
-.post textarea { width: 100%; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--board-line); border-radius: 6px; font: inherit; font-size: 16px; color: var(--board-ink); background: var(--board-2); resize: vertical; }
-.post-actions { display: flex; gap: 8px; margin-top: 6px; }
-.post-actions button { min-height: 44px; padding: 0 16px; border: 1px solid var(--board-line); border-radius: 6px; background: var(--board-2); cursor: pointer; }
-.post-actions button:disabled { opacity: 0.5; cursor: default; }
-
 /* ---------------------------------------------------------------- summary */
 .summary { min-height: 104px; padding: 12px 16px; }
 .headline { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; line-height: 1.2; }
@@ -170,17 +159,14 @@ small { font-size: 13px; font-weight: 400; }
 
 @media (min-width: 900px) {
   .lanes button { grid-template-columns: 88px minmax(0, 1fr) 64px 60px; column-gap: 12px; }
-  body { display: grid; grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; padding: 0; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; padding: 0; overflow: hidden; }
   .bar { grid-row: 1; }
   .choose { grid-row: 2; }
   .hint { grid-row: 3; }
-  .posts { grid-row: 4; max-width: none; max-height: 40dvh; overflow: auto; padding-left: 20px; scrollbar-width: thin; scrollbar-color: var(--board-line) transparent; }
-  .posts > * { max-width: 70ch; }
-  .source { grid-row: 5; }
-  .notice { grid-row: 6; }
-  main { grid-row: 7; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
-  .posts .notice { grid-row: auto; }
-  .replay { grid-row: 8; position: static; }
+  .source { grid-row: 4; }
+  .notice { grid-row: 5; }
+  main { grid-row: 6; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
+  .replay { grid-row: 7; position: static; }
   .bar, .choose, .hint, .source, .replay { padding-left: 20px; padding-right: 20px; }
   .graph { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto; }
   .detail-open .graph { align-self: start; height: 42%; }

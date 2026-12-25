@@ -278,29 +278,37 @@ def post_add(
     if not changed:
         typer.echo(f"a post with the key {key} is already {state}; nothing changed")
         return
-    typer.echo(f"draft kept; approve it at {yard}/")
+    typer.echo(f"draft kept; see it at {yard}/retro.html")
 
 
 @post_app.command("evaluation")
 def post_evaluation(
-    file: Annotated[Path, typer.Argument(help="The JSON of an evaluation, with its `summary`", exists=True)],
+    file: Annotated[
+        Path | None, typer.Argument(help="The JSON of an evaluation, with its `summary`", exists=True)
+    ] = None,
+    name: Annotated[str | None, typer.Option("--name", help="The name of a retro without a file")] = None,
     hide: HideFromPost = None,
 ) -> None:
-    """Keep an evaluation's figures and the learnings on standard input on the yard you signed in to.
+    """Keep an evaluation's figures and the learnings on standard input, one a line, on the yard you signed in to.
 
     Only named figures of the file's `summary` leave the machine."""
     learnings = sys.stdin.read().strip()
     if found := _refused(learnings, hide):
         raise typer.BadParameter(f"the learnings hold {found}", param_hint="post evaluation")
+    if (file is None) == (name is None):
+        raise typer.BadParameter("give the file of an evaluation, or --name", param_hint="post evaluation")
+    figures: dict[str, float] = {}
+    if file is not None:
+        try:
+            figures = posts.figures(json.loads(file.read_text(encoding="utf-8")))
+        except (OSError, ValueError, AttributeError) as exc:
+            raise typer.BadParameter(f"{file.name}: {exc}", param_hint="post evaluation") from exc
+    kept = name or (file.stem if file else "")
     try:
-        figures = posts.figures(json.loads(file.read_text(encoding="utf-8")))
-    except (OSError, ValueError, AttributeError) as exc:
-        raise typer.BadParameter(f"{file.name}: {exc}", param_hint="post evaluation") from exc
-    try:
-        account.keep_evaluation(file.stem, figures, learnings)
+        account.keep_evaluation(kept, figures, learnings)
     except account.AccountError as exc:
         raise _failed(exc) from exc
-    typer.echo(f"kept {file.stem} with {len(figures)} figures")
+    typer.echo(f"kept {kept} with {len(figures)} figures")
 
 
 def main() -> None:

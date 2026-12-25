@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,12 @@ def figures(evaluation: Mapping[str, Any]) -> dict[str, float]:
     if not isinstance(summary, Mapping):
         raise ValueError("the file holds no `summary`")
     found = {name: summary[name] for name in FIGURES if isinstance(summary.get(name), int | float)}
+    # `run_seconds_sum` adds up runs that overlap; the time that passed is between start and end
+    try:
+        start, end = (datetime.fromisoformat(summary[key]) for key in ("first_start", "last_end"))
+        found["wall_seconds"] = (end - start).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        pass
     rounds = summary.get("review_rounds_histogram")
     if isinstance(rounds, Mapping):
         found["review_rounds"] = sum(int(many) * count for many, count in rounds.items())

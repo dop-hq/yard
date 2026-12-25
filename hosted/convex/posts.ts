@@ -62,6 +62,28 @@ export const draft = mutation({
   },
 });
 
+/** Whether this yard can send to X; false for everybody but the operator. */
+export const sends = query({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    const user = await signedIn(ctx);
+    return user !== null && isOperator(user) && env.WORKOS_API_KEY !== "none";
+  },
+});
+
+/** Note a post that the operator published by hand; its key stays taken. */
+export const markPosted = mutation({
+  args: { id: v.id("posts") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const post = await own(ctx, id);
+    if (post.state === "posted" || post.state === "posting") throw new ConvexError(`this post is ${post.state}`);
+    await ctx.db.patch("posts", id, { state: "posted", note: "by hand" });
+    return null;
+  },
+});
+
 /** The operator's latest posts, newest first; null for everybody else. */
 export const list = query({
   args: {},

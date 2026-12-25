@@ -24,6 +24,7 @@ export const figureFields = Object.fromEntries(
       "runs",
       "tasks",
       "run_seconds_sum",
+      "wall_seconds",
       "tokens_total",
       "tokens_cache_share",
       "review_rounds",

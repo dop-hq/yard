@@ -125,6 +125,17 @@ test("the newest drafts show, whatever their keys", async () => {
   expect(rows[0]!.key).toBe("learning:a");
 });
 
+test("a post published by hand keeps its key, and a yard without a key says it cannot send", async () => {
+  const t = yard();
+  const { id } = await drafted(t);
+  await expect(as(t, "user_other").mutation(api.posts.markPosted, { id })).rejects.toThrow("only the operator");
+  await operator(t).mutation(api.posts.markPosted, { id });
+  expect(await operator(t).mutation(api.posts.draft, post)).toEqual({ state: "posted", changed: false });
+  expect(await operator(t).query(api.posts.sends, {})).toBe(true);
+  vi.stubEnv("WORKOS_API_KEY", "none");
+  expect(await operator(t).query(api.posts.sends, {})).toBe(false);
+});
+
 test("links and wide characters are counted as X counts them", () => {
   expect(weight("see github.com/dop-hq/flow")).toBe(4 + 23);
   expect(weight("✓ 🚆")).toBe(5);

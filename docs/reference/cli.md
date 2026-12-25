@@ -65,8 +65,9 @@ These four commands are the only ones that reach the network ([ADR-0003](../adr/
 - `--local` sends nothing and prints the text, to post by hand.
 - `--hide <word>`, and each line of `~/.config/dop/post-hide`, names what no post or learning may hold, such as a private project.
 
-`dop-yard post evaluation <file.json>` keeps the figures of an evaluation and the learnings on standard input, which only the yard's operator reads.
-Of the file, only these figures of its `summary` leave the machine: runs, tasks, run time, tokens and their cache share, review rounds, checked criteria, open findings, resumes, denials and limit waits.
+`dop-yard post evaluation <file.json>` keeps the figures of an evaluation and the learnings on standard input, one a line, which only the yard's operator reads.
+`dop-yard post evaluation --name <name>` keeps learnings without a file, such as those of a session.
+Of the file, only these figures of its `summary` leave the machine: runs, tasks, run time, time from start to end, tokens and their cache share, review rounds, checked criteria, open findings, resumes, denials and limit waits.
 
 With `notifiers: [post]` in `policy.yaml`, a wave that landed leaves a draft with its figures under the key `wave:<run id>`.
 What the sending process says goes to `~/.local/state/dop/yard-post.log`.
