@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { postFields } from "./postFields";
+import { figureFields, postFields } from "./postFields";
 import { attemptFields, detailFields, laneFields, source, waveFields, workflowFields } from "./recording";
 
 const usage = {
@@ -43,6 +43,12 @@ export default defineSchema({
     coming: v.optional(v.id("waves")), // the one whose parts are still on their way
   }).index("by_user", ["user"]),
   posts: defineTable(postFields).index("by_owner_and_key", ["owner", "key"]),
+  evaluations: defineTable({
+    owner: v.string(),
+    name: v.string(),
+    figures: v.object(figureFields),
+    learnings: v.string(),
+  }).index("by_owner_and_name", ["owner", "name"]),
   // one document: all accounts but the operator's together
   totals: defineTable(usage),
 });

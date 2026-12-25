@@ -35,11 +35,16 @@ When X's answer leaves open whether it took the post, the post stays `unknown`; 
 
 **X4. A post is public text.**
 It is free text, so H1's allowlist cannot vouch for it.
-The command line refuses a text in which `dop_yard.details` recognises a path, an address, a key or the user's name; the patterns know forms, not meaning, and the operator reads the rest.
+The command line refuses a text in which `dop_yard.details` recognises a path, an address, a key or the user's name, also inside a web address, and an address that carries a user or a credential; the patterns know forms, not meaning, and the operator reads the rest.
 
 **X5. The secrets stay at their services.**
 The deployment holds the WorkOS secret key in `WORKOS_API_KEY`, or `none` for a yard that does not post.
 The X app's client secret is set at WorkOS, and the X token never reaches the page or the machine.
+
+**X6. An evaluation leaves the machine as figures and learnings.**
+`dop-yard post evaluation` copies the figures of the file's `summary` that `dop_yard.posts.FIGURES` names, and the learnings the operator gives it, checked like a post.
+The report itself, with its paths, branches, accounts and task details, stays on the machine.
+Only the operator reads and writes evaluations.
 
 ## Considered options
 

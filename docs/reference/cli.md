@@ -64,6 +64,12 @@ These four commands are the only ones that reach the network ([ADR-0003](../adr/
 - A text with a path, an address, a key or your user name is refused.
 - `--local` sends nothing and prints the text, to post by hand.
 
+`dop-yard post evaluation <file.json>` keeps the figures of an evaluation and the learnings on standard input, which only the yard's operator reads.
+Of the file, only these figures of its `summary` leave the machine: runs, tasks, run time, tokens and their cache share, review rounds, checked criteria, open findings, resumes, denials and limit waits.
+
+With `notifiers: [post]` in `policy.yaml`, a wave that landed leaves a draft with its figures under the key `wave:<run id>`.
+What the sending process says goes to `~/.local/state/dop/yard-post.log`.
+
 ## The recording
 
 `--export` prints what of a wave may leave the machine ([ADR-0002](../adr/0002-hosted-yard.md)): the wave, its workflow's flows and steps, one lane per unit run and per unit that has none, and every attempt with its times, state, runner, tokens, cost, number of findings and loop.

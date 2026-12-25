@@ -269,6 +269,27 @@ def post_add(
     typer.echo(f"draft kept; approve it at {yard}/")
 
 
+@post_app.command("evaluation")
+def post_evaluation(
+    file: Annotated[Path, typer.Argument(help="The JSON of an evaluation, with its `summary`", exists=True)],
+) -> None:
+    """Keep an evaluation's figures and the learnings on standard input on the yard you signed in to.
+
+    Only named figures of the file's `summary` leave the machine."""
+    learnings = sys.stdin.read().strip()
+    if found := posts.private(learnings, [Path.home().name]):
+        raise typer.BadParameter(f"the learnings hold {found}", param_hint="post evaluation")
+    try:
+        figures = posts.figures(json.loads(file.read_text(encoding="utf-8")))
+    except (OSError, ValueError, AttributeError) as exc:
+        raise typer.BadParameter(f"{file.name}: {exc}", param_hint="post evaluation") from exc
+    try:
+        account.keep_evaluation(file.stem, figures, learnings)
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    typer.echo(f"kept {file.stem} with {len(figures)} figures")
+
+
 def main() -> None:
     """Entry point of the `dop-yard` script."""
     app()

@@ -278,6 +278,8 @@ test("every public function is known, so none misses the tests above", () => {
   expect(named.sort()).toEqual([
     "access:client",
     "access:me",
+    "evaluations:keep",
+    "evaluations:list",
     "posts:approve",
     "posts:draft",
     "posts:edit",

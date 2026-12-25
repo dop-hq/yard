@@ -33,6 +33,9 @@ dop-yard = "dop_yard.cli:main"
 [project.entry-points."dop.commands"]
 yard = "dop_yard.cli:app"
 
+[project.entry-points."dopflow.notifiers"]
+post = "dop_yard.notifier:PostNotifier"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/dop_yard"]
 

@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from enum import StrEnum
+from typing import Any
+from urllib.parse import urlsplit
 
+from dop_yard.credentials import CREDENTIAL_NAME
 from dop_yard.details import Scrubber
 
-_URL = re.compile(r"https://\S+")
+_URL = re.compile(r"https?://\S+")
+# what of an evaluation's `summary` may leave the machine; `figureFields` of the yard names the same
+FIGURES = (
+    "runs",
+    "tasks",
+    "run_seconds_sum",
+    "tokens_total",
+    "tokens_cache_share",
+    "criteria_checked_total",
+    "findings_left_open_at_end",
+    "resumes",
+    "denials",
+    "limit_waits",
+)
 
 
 class Kind(StrEnum):
@@ -20,7 +36,51 @@ class Kind(StrEnum):
 def private(text: str, names: Iterable[str]) -> str | None:
     """What in `text` may not be public, such as `paths`; None when the patterns find nothing.
 
-    Web addresses are left to the operator: a post links to them on purpose."""
-    scrub = Scrubber(names)
-    scrub(_URL.sub("", text))
-    return ", ".join(sorted(kind for kind, count in scrub.counts.items() if count)) or None
+    A web address counts like any text, except that its path is not taken for one of this machine."""
+    words = list(names)
+    whole, outside = Scrubber(words), Scrubber(words)
+    whole(text)
+    outside(_URL.sub(" ", text))
+    found = {kind for kind, count in whole.counts.items() if count and kind != "paths"}
+    if outside.counts["paths"]:
+        found.add("paths")
+    if any(_signs_in(url) for url in _URL.findall(text)):
+        found.add("keys")
+    return ", ".join(sorted(found)) or None
+
+
+def _signs_in(url: str) -> bool:
+    """Whether a web address carries what opens something: a user, or a parameter named like a credential."""
+    try:
+        parts = urlsplit(url)
+        return "@" in parts.netloc or bool(CREDENTIAL_NAME.search(f"{parts.query}#{parts.fragment}"))
+    except ValueError:
+        return True  # an address nobody can read is not vouched for
+
+
+def figures(evaluation: Mapping[str, Any]) -> dict[str, float]:
+    """The named figures of an evaluation's `summary`; every other field stays behind."""
+    summary = evaluation.get("summary")
+    if not isinstance(summary, Mapping):
+        raise ValueError("the file holds no `summary`")
+    found = {name: summary[name] for name in FIGURES if isinstance(summary.get(name), int | float)}
+    rounds = summary.get("review_rounds_histogram")
+    if isinstance(rounds, Mapping):
+        found["review_rounds"] = sum(int(many) * count for many, count in rounds.items())
+    return found
+
+
+def _many(count: int, what: str) -> str:
+    return f"{count} {what}{'' if count == 1 else 's'}"
+
+
+def wave_text(report: Mapping[str, Any]) -> str | None:
+    """The draft for a landed wave, from the figures of its `dop report` data; None for one without tasks."""
+    total = report.get("sum") or {}
+    if not total.get("tasks"):
+        return None
+    facts = [_many(total["tasks"], "task"), f"{round(total.get('duration_ms', 0) / 60_000)} minutes"]
+    facts.append(_many(total.get("review_rounds", 0), "review round"))
+    if total.get("cost_usd_estimated"):
+        facts.append(f"~${total['cost_usd_estimated']:.2f} estimated")
+    return f"A dopflow wave landed: {', '.join(facts)}."

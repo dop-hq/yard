@@ -15,3 +15,22 @@ export const postFields = {
   state,
   note: v.optional(v.string()), // why it failed, or the id X gave it
 };
+
+/** The figures of an evaluation that may leave the machine; `dop_yard.posts.FIGURES` names the same. */
+export const figureFields = Object.fromEntries(
+  (
+    [
+      "runs",
+      "tasks",
+      "run_seconds_sum",
+      "tokens_total",
+      "tokens_cache_share",
+      "review_rounds",
+      "criteria_checked_total",
+      "findings_left_open_at_end",
+      "resumes",
+      "denials",
+      "limit_waits",
+    ] as const
+  ).map((name) => [name, v.optional(v.number())]),
+) as Record<string, ReturnType<typeof v.optional<ReturnType<typeof v.number>>>>;

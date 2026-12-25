@@ -65,7 +65,30 @@ export function watchPosts(client: ConvexClient, section: HTMLElement): void {
   problem.hidden = true;
   problem.setAttribute("role", "alert");
   const list = element("ol");
-  section.append(element("h2", "Posts"), problem, list);
+  const learned = element("ol");
+  section.append(element("h2", "Posts"), problem, list, learned);
+  let some = { posts: false, evaluations: false };
+  const show = () => {
+    section.hidden = !some.posts && !some.evaluations;
+  };
+  client.onUpdate(
+    api.evaluations.list,
+    {},
+    (rows) => {
+      some = { ...some, evaluations: Boolean(rows?.length) };
+      show();
+      learned.replaceChildren(
+        ...(rows ?? []).map((row) => {
+          const item = element("li", "", "post");
+          const figures = Object.entries(row.figures).map(([name, value]) => `${name.replaceAll("_", " ")} ${value}`);
+          item.append(element("p", row.name, "post-state"), element("p", row.learnings, "post-text"));
+          item.append(element("p", figures.join(" · "), "post-size"));
+          return item;
+        }),
+      );
+    },
+    report,
+  );
   const say = (text: string) => {
     problem.textContent = text;
     problem.hidden = text === "";
@@ -76,7 +99,8 @@ export function watchPosts(client: ConvexClient, section: HTMLElement): void {
     api.posts.list,
     {},
     (posts) => {
-      section.hidden = !posts?.length;
+      some = { ...some, posts: Boolean(posts?.length) };
+      show();
       const next = new Map<string, HTMLLIElement>();
       for (const post of posts ?? []) {
         const id = JSON.stringify(post);

@@ -299,3 +299,9 @@ def draft(key: str, kind: str, text: str) -> tuple[str, str, bool]:
     yard, token = signed_in()
     answer = call(yard, "mutation", "posts:draft", {"key": key, "kind": kind, "text": text}, token)
     return yard, str(answer["state"]), bool(answer["changed"])
+
+
+def keep_evaluation(name: str, figures: dict[str, float], learnings: str) -> None:
+    """Keep an evaluation's figures and learnings for the operator of the yard (ADR-0004)."""
+    yard, token = signed_in()
+    call(yard, "mutation", "evaluations:keep", {"name": name, "figures": figures, "learnings": learnings}, token)

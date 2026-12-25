@@ -10,6 +10,7 @@
 
 import type * as access from "../access.js";
 import type * as accounts from "../accounts.js";
+import type * as evaluations from "../evaluations.js";
 import type * as limits from "../limits.js";
 import type * as postFields from "../postFields.js";
 import type * as posts from "../posts.js";
@@ -27,6 +28,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   accounts: typeof accounts;
+  evaluations: typeof evaluations;
   limits: typeof limits;
   postFields: typeof postFields;
   posts: typeof posts;
