@@ -39,6 +39,17 @@ small { font-size: 13px; font-weight: 400; }
 .hint { padding: 10px 16px 14px; max-width: 80ch; overflow-wrap: anywhere; }
 .hint code { padding: 1px 5px; border-radius: 4px; background: var(--board-3); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; }
 
+/* ---------------------------------------------------------------- the views */
+.views { display: flex; gap: 2px; }
+.views button { min-height: 48px; padding: 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--board-dim); font-weight: 500; cursor: pointer; }
+.views button[aria-current="true"] { border-bottom-color: var(--yellow); color: var(--board-ink); }
+body:not([data-view="flow"]) { padding-bottom: 0; }
+body:not([data-view="flow"]) .workflow { visibility: hidden; }
+@media (max-width: 899px) {
+  .bar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .brand, .workflow { display: none; }
+}
+
 /* ---------------------------------------------------------------- summary */
 .summary { min-height: 104px; padding: 12px 16px; }
 .headline { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; line-height: 1.2; }
@@ -159,14 +170,15 @@ small { font-size: 13px; font-weight: 400; }
 
 @media (min-width: 900px) {
   .lanes button { grid-template-columns: 88px minmax(0, 1fr) 64px 60px; column-gap: 12px; }
-  body { display: grid; grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto; height: 100dvh; padding: 0; overflow: hidden; }
-  .bar { grid-row: 1; }
-  .choose { grid-row: 2; }
-  .hint { grid-row: 3; }
-  .source { grid-row: 4; }
-  .notice { grid-row: 5; }
-  main { grid-row: 6; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
-  .replay { grid-row: 7; position: static; }
+  body { display: flex; flex-direction: column; height: 100dvh; padding: 0; overflow: hidden; }
+  #flow { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+  #desk { flex: 1; min-height: 0; overflow: auto; }
+  .choose { grid-row: 1; }
+  .hint { grid-row: 2; }
+  .source { grid-row: 3; }
+  .notice { grid-row: 4; }
+  main { grid-row: 5; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
+  .replay { grid-row: 6; position: static; }
   .bar, .choose, .hint, .source, .replay { padding-left: 20px; padding-right: 20px; }
   .graph { grid-column: 1; grid-row: 1 / -1; min-height: 0; overflow: auto; }
   .detail-open .graph { align-self: start; height: 42%; }

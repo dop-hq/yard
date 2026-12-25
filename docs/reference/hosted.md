@@ -85,7 +85,7 @@ The deployment itself holds four variables, which `npx convex env set` writes, w
 | `WORKOS_ISSUER` | `issuer` from `https://api.workos.com/user_management/<client id>/.well-known/openid-configuration`, or `none`; it names the default application of the WorkOS environment, which can be another client |
 | `YARD_ACCOUNTS` | `everyone`, or the WorkOS user ids that may keep waves, separated by commas |
 | `YARD_OPERATOR` | the WorkOS user id with the operator's quota, or `nobody` |
-| `WORKOS_API_KEY` | the secret key of the WorkOS environment, to post to X ([posts](#posts)), or `none` |
+| `WORKOS_API_KEY` | the secret key of the WorkOS environment, to post to X ([retros and posts](#retros-and-posts)), or `none` |
 
 None has a default: Convex refuses a deployment that lacks one.
 
@@ -155,16 +155,18 @@ To turn accounts on:
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
 Until then turn sign-up off in the authentication section of the WorkOS dashboard once your own account exists, because the page offers the sign-in to every visitor.
 
-## Posts
+## Retros and posts
 
-The operator of the yard has a page of their own at `/retro.html` ([ADR-0004](../adr/0004-posts.md)):
+The page has three views: **Flow** shows the waves, **Retros** and **Posts** hold what they taught and what to say about it ([ADR-0004](../adr/0004-posts.md)).
+`?view=retros` and `?view=posts` open one of them.
 
 - **Retros:** every kept evaluation with its figures, per task and against the one before, and its learnings.
   A learning can be edited and turned into a draft.
-- **Posts:** the drafts with the length X counts. **Copy** takes the text to post by hand, **Mark as posted** keeps its key taken, and **Send to X** shows only on a yard that can post.
+- **Posts:** the drafts with the length X counts.
+  **Copy** takes the text to post by hand, **Mark as posted** keeps its key taken, and **Send to X** shows only on a yard that can post.
 
-The sign-in comes back to `/` and goes on to `/retro.html`, so WorkOS needs no further redirect address.
-The page asks search engines not to list it, and its files hold no retro and no post.
+The operator of the yard sees their own.
+Everybody else sees invented retros and posts, marked as demo data: they live in the page, a reload restores them, and nothing is saved or sent.
 
 To set up posting:
 

@@ -278,7 +278,7 @@ def post_add(
     if not changed:
         typer.echo(f"a post with the key {key} is already {state}; nothing changed")
         return
-    typer.echo(f"draft kept; see it at {yard}/retro.html")
+    typer.echo(f"draft kept; see it at {yard}/?view=posts")
 
 
 @post_app.command("evaluation")

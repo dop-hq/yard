@@ -29,17 +29,16 @@ const release = `dop-yard-hosted@${execFileSync("git", ["rev-parse", "--short=12
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 const css = tokens(await readFile(resolve(local, "app.css"), "utf8")) + (await readFile(resolve(hosted, "web/page.css"), "utf8"));
-const retroCss = tokens(await readFile(resolve(local, "app.css"), "utf8")) + (await readFile(resolve(hosted, "web/retro.css"), "utf8"));
-const sheets = { "page.css": css, "retro.css": retroCss };
+const styles = css + (await readFile(resolve(hosted, "web/retro.css"), "utf8"));
 const { metafile } = await build({
   absWorkingDir: hosted,
-  entryPoints: { app: "web/main.ts", page: "virtual:page.css", desk: "web/retro-main.ts", retro: "virtual:retro.css" },
+  entryPoints: { app: "web/main.ts", page: "virtual:page.css" },
   plugins: [
     {
       name: "page-css",
       setup(b) {
         b.onResolve({ filter: /^virtual:/ }, ({ path }) => ({ path: path.slice("virtual:".length), namespace: "sheet" }));
-        b.onLoad({ filter: /.*/, namespace: "sheet" }, ({ path }) => ({ contents: sheets[path], loader: "css", resolveDir: local }));
+        b.onLoad({ filter: /.*/, namespace: "sheet" }, ({ path }) => ({ contents: styles, loader: "css", resolveDir: local }));
       },
     },
   ],
@@ -70,11 +69,6 @@ const page = (await readFile(resolve(hosted, "web/index.html"), "utf8"))
   .replace("%CSS%", named(/^page-.*\.css$/))
   .replace("%JS%", named(/^app-.*\.js$/));
 await writeFile(resolve(dist, "index.html"), page);
-const retro = (await readFile(resolve(hosted, "web/retro.html"), "utf8"))
-  .replace("%CSP%", policy(convex, dsn))
-  .replace("%CSS%", named(/^retro-.*\.css$/))
-  .replace("%JS%", named(/^desk-.*\.js$/));
-await writeFile(resolve(dist, "retro.html"), retro);
 await copyFile(resolve(local, "fonts/OFL.txt"), resolve(dist, "OFL.txt"));
 const size = Math.round(Object.values(metafile.outputs).reduce((all, { bytes }) => all + bytes, 0) / 1024);
-console.log(`dist/: ${outputs.length + 3} files, ${size} KiB; Convex ${convex}; Sentry ${dsn ? "on" : "off, no SENTRY_DSN"}`);
+console.log(`dist/: ${outputs.length + 2} files, ${size} KiB; Convex ${convex}; Sentry ${dsn ? "on" : "off, no SENTRY_DSN"}`);

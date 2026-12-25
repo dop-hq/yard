@@ -15,7 +15,7 @@ The hosted yard already has a sign-in and a page there.
 ## Decision
 
 A **post** starts as a draft that the operator's command line keeps on the yard (`dop-yard post add`).
-The operator reads retros and drafts on a page of their own, `retro.html`, apart from the view of the waves.
+The operator reads retros and drafts in views of their own, beside the view of the waves; visitors see invented ones that are never stored.
 There they copy a draft to post it by hand and mark it posted, or, on a yard that can post, have the yard send it to X.
 WorkOS Pipes holds the X account's token and renews it.
 `dop-yard post add --local` sends nothing and prints the text, to post by hand.

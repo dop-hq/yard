@@ -17,14 +17,9 @@ export function keptSearch(state: unknown): string {
     const value = asked.get(name);
     if (value !== null) kept.set(name, value);
   }
+  const view = asked.get("view");
+  if (view === "retros" || view === "posts") kept.set("view", view);
   return kept.size ? `?${kept}` : "";
-}
-
-const RETRO = "retro.html";
-
-/** Where a sign-in ends. WorkOS always comes back to `/`; `state` may name the one other page. */
-export function landing(state: unknown): string {
-  return (state as { page?: unknown } | null | undefined)?.page === "retro" ? `/${RETRO}` : `/${keptSearch(state)}`;
 }
 
 /** The visitor's session, taken up again or completed when the page comes back from WorkOS. */
@@ -34,11 +29,7 @@ export const session = (clientId: string): Promise<AuthKit> =>
     // WorkOS can set its session cookie for a domain of ours only, and a yard on convex.site has none;
     // so the refresh token stays in the browser's storage, else every reload would sign the visitor out
     devMode: true,
-    onRedirectCallback: ({ state }) => {
-      const to = landing(state);
-      if (to.startsWith(`/${RETRO}`)) location.replace(to);
-      else history.replaceState(null, "", to);
-    },
+    onRedirectCallback: ({ state }) => history.replaceState(null, "", `/${keptSearch(state)}`),
   });
 
 const SIGNED_IN = "dop-yard:signed-in";
@@ -66,8 +57,7 @@ export function remember(signedIn: boolean): void {
   }
 }
 
-export const signIn = (authkit: AuthKit, page?: "retro"): Promise<void> =>
-  authkit.signIn({ state: { search: location.search, page } });
+export const signIn = (authkit: AuthKit): Promise<void> => authkit.signIn({ state: { search: location.search } });
 
 /** Hand the session's access token to Convex, and a fresh one whenever Convex asks. */
 export function authenticate(client: ConvexClient, authkit: AuthKit): void {

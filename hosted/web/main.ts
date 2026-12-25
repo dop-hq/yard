@@ -25,6 +25,7 @@ import {
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
+import { openDesk } from "./desk";
 import { authenticate, expected, remember, returning, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
@@ -55,6 +56,7 @@ let demo = true; // the wave on the page is a public one
 let plan: Layout | null = null;
 let clock: Clock = { moment: 0, since: null };
 let followed: string | null = null;
+let leftWhilePlaying = false; // the replay stands while another view is on the page
 let opened: string | null = null; // the id of the open attempt
 let tab: Tab = "output";
 /** Contents by run and attempt; undefined while one loads. */
@@ -183,7 +185,7 @@ function close(): void {
 }
 
 function render(): void {
-  if (!recording || !plan) return;
+  if (!recording || !plan || $("flow").hidden) return;
   const moment = now();
   const view = waveAt(recording, moment);
   if (view.ended) clock = { moment: view.end, since: null };
@@ -308,6 +310,7 @@ let unwatch = (): void => {};
 function watch(): void {
   unwatch();
   const run_id = new URLSearchParams(location.search).get("wave");
+  watched = run_id;
   const slow = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
   let answered = false;
   const stop = client.onUpdate(
@@ -339,7 +342,11 @@ $("waves").addEventListener("change", (event) => {
   history.pushState(null, "", `?${new URLSearchParams({ wave: (event.target as HTMLSelectElement).value })}`);
   watch();
 });
-window.addEventListener("popstate", watch);
+// going back from another view leaves the replay where it was
+let watched = new URLSearchParams(location.search).get("wave");
+window.addEventListener("popstate", () => {
+  if (new URLSearchParams(location.search).get("wave") !== watched) watch();
+});
 
 type Me = FunctionReturnType<typeof api.access.me>;
 
@@ -397,13 +404,22 @@ async function enter(): Promise<void> {
     if (completing) tellTrouble(); // WorkOS sent the visitor back, but the page got no session
     offer("Sign in", () => {
       Promise.resolve(authkit ?? session(workos.id))
-        .then((kit) => signIn(kit))
+        .then(signIn)
         .catch(failed);
     });
   }
 }
 
 function start(): void {
+  openDesk(client, (shown) => {
+    if (!shown && clock.since !== null) {
+      leftWhilePlaying = true;
+      pause();
+    } else if (shown && leftWhilePlaying) {
+      leftWhilePlaying = false;
+      play(clock.moment);
+    } else if (shown) render();
+  });
   let me: Me | undefined;
   let waves: Listed[] | undefined;
   const settle = () => me !== undefined && waves !== undefined && follow(me, waves);

@@ -14,10 +14,16 @@
 <body>
   <header class="bar">
     <span class="brand">dop yard</span>
+    <nav class="views" aria-label="Views">
+      <button type="button" id="view-flow">Flow</button>
+      <button type="button" id="view-retros">Retros</button>
+      <button type="button" id="view-posts">Posts</button>
+    </nav>
     <span class="workflow" id="workflow"></span>
     <a class="code" href="https://github.com/dop-hq/yard" rel="noreferrer">Code on GitHub</a>
     <button type="button" class="account" id="account" hidden></button>
   </header>
+  <div id="flow">
   <div class="choose" id="choose" hidden>
     <select id="waves" aria-label="Wave"></select>
     <span class="room" id="room"></span>
@@ -49,6 +55,11 @@
     <button type="button" id="play">Play</button>
     <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Moment of the wave">
     <span class="position" id="position"></span>
+  </div>
+  </div>
+  <div id="desk" hidden>
+    <p class="r-demo" id="demo-note" hidden><b>Demo data</b> Invented retros and posts. Nothing is saved or sent.</p>
+    <div id="desk-view"></div>
   </div>
   <noscript><p class="notice">This page draws the wave with JavaScript.</p></noscript>
   <script type="module" src="%JS%"></script>

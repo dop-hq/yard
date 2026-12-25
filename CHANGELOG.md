@@ -10,7 +10,7 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 - **Breaking for a deployment of the hosted yard:** it needs the Convex variable `WORKOS_API_KEY`; a yard that does not post sets it to `none` before its next deployment.
 - `dop-yard post add` keeps the text on standard input as a draft on the yard; `--local` only prints it. The yard's operator posts each draft by hand or has the yard send it to X through WorkOS Pipes ([ADR-0004](docs/adr/0004-posts.md)).
-- The operator reads retros and works on drafts at `/retro.html`, apart from the view of the waves.
+- The hosted page has three views, Flow, Retros and Posts; visitors try the last two with invented data.
 - `dop-yard post evaluation <file.json>` keeps the named figures of an evaluation and the learnings on standard input for the operator.
 - The notifier `post`, named in `policy.yaml` as `notifiers: [post]`, leaves a draft for each wave that landed.
 
