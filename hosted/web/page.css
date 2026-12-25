@@ -174,7 +174,8 @@ small { font-size: 13px; font-weight: 400; }
   .bar { grid-row: 1; }
   .choose { grid-row: 2; }
   .hint { grid-row: 3; }
-  .posts { grid-row: 4; max-height: 45dvh; overflow: auto; padding-left: 20px; }
+  .posts { grid-row: 4; max-width: none; max-height: 40dvh; overflow: auto; padding-left: 20px; scrollbar-width: thin; scrollbar-color: var(--board-line) transparent; }
+  .posts > * { max-width: 70ch; }
   .source { grid-row: 5; }
   .notice { grid-row: 6; }
   main { grid-row: 7; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto minmax(0, 1fr); }
