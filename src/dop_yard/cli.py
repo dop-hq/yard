@@ -23,6 +23,13 @@ POLICY_ENV = "DOP_POLICY"
 POLICY_PATHS = (Path.home() / ".config" / "dop" / "policy.yaml", Path.home() / ".config" / "dopflow" / "policy.yaml")
 
 VIEW = "view"
+# names that no post may hold, such as those of private projects: one a line
+HIDDEN = Path.home() / ".config" / "dop" / "post-hide"
+
+HideFromPost = Annotated[
+    list[str] | None,
+    typer.Option("--hide", metavar="<word>", help=f"A name to refuse, besides your user name and those in {HIDDEN}"),
+]
 
 
 class ViewByDefault(TyperGroup):
@@ -131,6 +138,10 @@ def view(
         pass
     finally:
         server.server_close()
+
+
+def _refused(text: str, hide: list[str] | None) -> str | None:
+    return posts.private(text, [Path.home().name, *posts.hidden_names(HIDDEN), *(hide or [])])
 
 
 def _taken(scrub: Scrubber) -> str:
@@ -248,12 +259,13 @@ def post_add(
         typer.Option("--key", help="One post per key, so `wave:<id>` never goes out twice; default: from the text"),
     ] = None,
     local: Annotated[bool, typer.Option("--local", help="Send nothing: print the post to publish by hand")] = False,
+    hide: HideFromPost = None,
 ) -> None:
     """Keep the text on standard input as a draft post on the yard you signed in to."""
     text = sys.stdin.read().strip()
     if not text:
         raise typer.BadParameter("give the text on standard input", param_hint="post add")
-    if found := posts.private(text, [Path.home().name]):
+    if found := _refused(text, hide):
         raise typer.BadParameter(f"the text holds {found}; a post is public", param_hint="post add")
     if local:
         typer.echo(text)
@@ -272,12 +284,13 @@ def post_add(
 @post_app.command("evaluation")
 def post_evaluation(
     file: Annotated[Path, typer.Argument(help="The JSON of an evaluation, with its `summary`", exists=True)],
+    hide: HideFromPost = None,
 ) -> None:
     """Keep an evaluation's figures and the learnings on standard input on the yard you signed in to.
 
     Only named figures of the file's `summary` leave the machine."""
     learnings = sys.stdin.read().strip()
-    if found := posts.private(learnings, [Path.home().name]):
+    if found := _refused(learnings, hide):
         raise typer.BadParameter(f"the learnings hold {found}", param_hint="post evaluation")
     try:
         figures = posts.figures(json.loads(file.read_text(encoding="utf-8")))

@@ -11,7 +11,7 @@ import pytest
 from dopflow.plugin import RoundEnded
 from typer.testing import CliRunner
 
-from dop_yard import account, notifier
+from dop_yard import account, cli, notifier
 from dop_yard.cli import app
 
 run = CliRunner().invoke
@@ -88,9 +88,23 @@ def test_only_a_landed_wave_leaves_a_draft(
     Process.started = []
     monkeypatch.setattr("subprocess.Popen", Process)
     monkeypatch.setattr(notifier, "LOG", tmp_path / "post.log")
-    total = {"tasks": 1, "duration_ms": 600_000, "review_rounds": 2, "cost_usd_estimated": 1.5}
-    notifier.PostNotifier().notify(RoundEnded(round_id="r1", ok=True, landed=landed, report={"sum": total}))
+    report = {
+        "duration_ms": 600_000,
+        "unit_runs": [{"tasks": [{"outcome": "completed"}]}, {"tasks": [{"outcome": "failed"}]}],
+        "sum": {"tasks": 2, "duration_ms": 1_100_000, "review_rounds": 2, "cost_usd_estimated": 1.5},
+    }
+    notifier.PostNotifier().notify(RoundEnded(round_id="r1", ok=True, landed=landed, report=report))
     assert len(Process.started) == started
     for command, stdin in Process.started:
-        assert command[-1] == "wave:r1"
+        assert command[1] == "-P" and command[-1] == "wave:r1"
         assert stdin.getvalue() == b"A dopflow wave landed: 1 task, 10 minutes, 2 review rounds, ~$1.50 estimated."
+
+
+def test_a_name_of_the_list_is_refused(
+    drafts: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "hide").write_text("Nightjar\n")
+    monkeypatch.setattr(cli, "HIDDEN", tmp_path / "hide")
+    assert run(app, ["post", "add"], input="the nightjar build failed").exit_code == 2
+    assert run(app, ["post", "add", "--hide", "heron"], input="Heron landed").exit_code == 2
+    assert not drafts

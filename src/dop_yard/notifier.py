@@ -28,10 +28,13 @@ class PostNotifier:
         if text is None:
             return
         LOG.parent.mkdir(parents=True, exist_ok=True)
-        command = [sys.executable, "-c", "from dop_yard.cli import main; main()"]
+        # the engine runs in a repository that agents write: `-P` and `cwd` keep its files off the import path
+        command = [sys.executable, "-P", "-c", "from dop_yard.cli import main; main()"]
         command += ["post", "add", "--kind", "wave", "--key", f"wave:{event.round_id}"]
         with LOG.open("ab") as log:
-            process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=log, stderr=log, start_new_session=True)
+            process = subprocess.Popen(
+                command, cwd=LOG.parent, stdin=subprocess.PIPE, stdout=log, stderr=log, start_new_session=True
+            )
         assert process.stdin is not None
         process.stdin.write(text.encode())
         process.stdin.close()

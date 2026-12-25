@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Proposed |
 | **Date** | 2026-12-25 |
-| **Package** | `hosted/` and `dop_yard.posts` · amends H1, H3 and H6 of ADR-0002 and P5 of ADR-0003 |
+| **Package** | `hosted/` and `dop_yard.posts` · amends Y2 and Y3 of ADR-0001, H1, H3 and H6 of ADR-0002 and P5 of ADR-0003 |
 
 ## Context
 
@@ -45,6 +45,15 @@ The X app's client secret is set at WorkOS, and the X token never reaches the pa
 `dop-yard post evaluation` copies the figures of the file's `summary` that `dop_yard.posts.FIGURES` names, and the learnings the operator gives it, checked like a post.
 The report itself, with its paths, branches, accounts and task details, stays on the machine.
 Only the operator reads and writes evaluations.
+
+**X7. A wave drafts only when the policy asks.**
+The notifier `post` runs only where `policy.yaml` names it (Y4).
+For a wave that landed, it starts `dop-yard post add` as a process of its own, which reaches the yard with the operator's session and writes what it says to `~/.local/state/dop/yard-post.log`.
+The draft holds counts, the duration and the estimated cost, and no task, path or name.
+So besides the commands of P5, this process reaches the network and writes files (Y2, Y3).
+
+**X8. The operator's posts and evaluations are not charged.**
+Only the operator stores them, each is at most 2000 characters, and they stay outside the quota and the monthly allowance of P3.
 
 ## Considered options
 

@@ -63,6 +63,7 @@ These four commands are the only ones that reach the network ([ADR-0003](../adr/
   Without `--key`, the key comes from the text.
 - A text with a path, an address, a key or your user name is refused.
 - `--local` sends nothing and prints the text, to post by hand.
+- `--hide <word>`, and each line of `~/.config/dop/post-hide`, names what no post or learning may hold, such as a private project.
 
 `dop-yard post evaluation <file.json>` keeps the figures of an evaluation and the learnings on standard input, which only the yard's operator reads.
 Of the file, only these figures of its `summary` leave the machine: runs, tasks, run time, tokens and their cache share, review rounds, checked criteria, open findings, resumes, denials and limit waits.

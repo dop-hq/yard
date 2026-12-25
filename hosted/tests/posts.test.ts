@@ -117,6 +117,14 @@ test("a yard without a key or with a long text refuses the approval", async () =
   await expect(operator(t).mutation(api.posts.approve, { id, text: "short" })).rejects.toThrow("by hand");
 });
 
+test("the newest drafts show, whatever their keys", async () => {
+  const t = yard();
+  for (let i = 0; i < 31; i++) await operator(t).mutation(api.posts.draft, { ...post, key: `wave:${i}` });
+  await operator(t).mutation(api.posts.draft, { ...post, key: "learning:a", kind: "learning" });
+  const rows = (await operator(t).query(api.posts.list, {}))!;
+  expect(rows[0]!.key).toBe("learning:a");
+});
+
 test("links and wide characters are counted as X counts them", () => {
   expect(weight("see github.com/dop-hq/flow")).toBe(4 + 23);
   expect(weight("✓ 🚆")).toBe(5);

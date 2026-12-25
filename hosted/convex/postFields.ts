@@ -14,6 +14,7 @@ export const postFields = {
   text: v.string(),
   state,
   note: v.optional(v.string()), // why it failed, or the id X gave it
+  attempt: v.optional(v.number()), // which approval is on its way
 };
 
 /** The figures of an evaluation that may leave the machine; `dop_yard.posts.FIGURES` names the same. */

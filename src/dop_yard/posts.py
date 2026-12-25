@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -31,6 +32,14 @@ class Kind(StrEnum):
     WAVE = "wave"
     LEARNING = "learning"
     FEATURE = "feature"
+
+
+def hidden_names(path: Path) -> list[str]:
+    """The names of the operator's list, one a line: what a post may never name."""
+    try:
+        return path.read_text(encoding="utf-8").split("\n")
+    except FileNotFoundError:
+        return []
 
 
 def private(text: str, names: Iterable[str]) -> str | None:
@@ -76,10 +85,12 @@ def _many(count: int, what: str) -> str:
 
 def wave_text(report: Mapping[str, Any]) -> str | None:
     """The draft for a landed wave, from the figures of its `dop report` data; None for one without tasks."""
+    # `sum` adds the wave run to its unit runs, so the wave's own duration is the one that passed
     total = report.get("sum") or {}
-    if not total.get("tasks"):
+    done = sum(t.get("outcome") == "completed" for unit in report.get("unit_runs", []) for t in unit.get("tasks", []))
+    if not done:
         return None
-    facts = [_many(total["tasks"], "task"), f"{round(total.get('duration_ms', 0) / 60_000)} minutes"]
+    facts = [_many(done, "task"), f"{round(report.get('duration_ms', 0) / 60_000)} minutes"]
     facts.append(_many(total.get("review_rounds", 0), "review round"))
     if total.get("cost_usd_estimated"):
         facts.append(f"~${total['cost_usd_estimated']:.2f} estimated")

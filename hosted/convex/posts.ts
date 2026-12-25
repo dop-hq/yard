@@ -74,7 +74,7 @@ export const list = query({
     if (user === null || !isOperator(user)) return null;
     return await ctx.db
       .query("posts")
-      .withIndex("by_owner_and_key", (q) => q.eq("owner", user))
+      .withIndex("by_owner", (q) => q.eq("owner", user))
       .order("desc")
       .take(SHOWN);
   },
@@ -111,10 +111,12 @@ export const approve = mutation({
     if (post.text !== text) throw new ConvexError("the text has changed since you read it");
     if (weight(text) > MAX_WEIGHT) throw new ConvexError(`X takes at most ${MAX_WEIGHT} characters`);
     if (env.WORKOS_API_KEY === "none") throw new ConvexError("this yard cannot post to X; post it by hand");
-    await ctx.db.patch("posts", id, { state: "posting", note: undefined });
+    const attempt = (post.attempt ?? 0) + 1;
+    await ctx.db.patch("posts", id, { state: "posting", note: undefined, attempt });
     await ctx.scheduler.runAfter(0, internal.posts.send, { id });
     await ctx.scheduler.runAfter(STALE_MS, internal.posts.finish, {
       id,
+      attempt,
       state: "unknown",
       note: "no answer arrived; look on X before you do anything",
     });
@@ -124,20 +126,20 @@ export const approve = mutation({
 
 export const due = internalQuery({
   args: { id: v.id("posts") },
-  returns: v.union(v.null(), v.object({ text: v.string(), owner: v.string() })),
+  returns: v.union(v.null(), v.object({ text: v.string(), owner: v.string(), attempt: v.number() })),
   handler: async (ctx, { id }) => {
     const post = await ctx.db.get("posts", id);
-    return post?.state === "posting" ? { text: post.text, owner: post.owner } : null;
+    return post?.state === "posting" ? { text: post.text, owner: post.owner, attempt: post.attempt ?? 0 } : null;
   },
 });
 
 /** Note how a post on its way ended; a post that already ended keeps its state. */
 export const finish = internalMutation({
-  args: { id: v.id("posts"), state, note: v.string() },
+  args: { id: v.id("posts"), attempt: v.number(), state, note: v.string() },
   returns: v.null(),
-  handler: async (ctx, { id, state: end, note }) => {
+  handler: async (ctx, { id, attempt, state: end, note }) => {
     const post = await ctx.db.get("posts", id);
-    if (post?.state === "posting") await ctx.db.patch("posts", id, { state: end, note });
+    if (post?.state === "posting" && post.attempt === attempt) await ctx.db.patch("posts", id, { state: end, note });
     return null;
   },
 });
@@ -171,7 +173,7 @@ export const send = internalAction({
     const post = await ctx.runQuery(internal.posts.due, { id });
     if (!post) return null;
     const end = (to: "posted" | "failed" | "unknown", note: string) =>
-      ctx.runMutation(internal.posts.finish, { id, state: to, note });
+      ctx.runMutation(internal.posts.finish, { id, attempt: post.attempt, state: to, note });
     const got = await token(post.owner);
     if ("why" in got) {
       await end("failed", got.why);

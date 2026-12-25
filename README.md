@@ -63,4 +63,4 @@ dop yard --workflow workflow.yaml          # the workflow view of a workflow fil
 - [ADR-0001: Architecture & premises](docs/adr/0001-architecture.md): premises Y1–Y5 and the placement test every design change is checked against.
 - [ADR-0002: The hosted yard](docs/adr/0002-hosted-yard.md): what a page outside the machine may store and show, premises H1–H7.
 - [ADR-0003: Accounts](docs/adr/0003-accounts.md): your own waves on the hosted yard, premises P1–P7.
-- [ADR-0004: Posts](docs/adr/0004-posts.md): posts to X that the operator approves, premises X1–X6.
+- [ADR-0004: Posts](docs/adr/0004-posts.md): posts to X that the operator approves, premises X1–X8.

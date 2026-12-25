@@ -42,7 +42,7 @@ export default defineSchema({
     waves: v.number(), // how many it keeps, one on its way included
     coming: v.optional(v.id("waves")), // the one whose parts are still on their way
   }).index("by_user", ["user"]),
-  posts: defineTable(postFields).index("by_owner_and_key", ["owner", "key"]),
+  posts: defineTable(postFields).index("by_owner", ["owner"]).index("by_owner_and_key", ["owner", "key"]),
   evaluations: defineTable({
     owner: v.string(),
     name: v.string(),
