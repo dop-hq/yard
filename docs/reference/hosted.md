@@ -159,7 +159,8 @@ Until then turn sign-up off in the authentication section of the WorkOS dashboar
 
 The operator of the yard has a page of their own at `/retro.html` ([ADR-0004](../adr/0004-posts.md)):
 
-- **Retros:** every kept evaluation with its figures, per task and against the one before, and its learnings. A learning can be edited and turned into a draft.
+- **Retros:** every kept evaluation with its figures, per task and against the one before, and its learnings.
+  A learning can be edited and turned into a draft.
 - **Posts:** the drafts with the length X counts. **Copy** takes the text to post by hand, **Mark as posted** keeps its key taken, and **Send to X** shows only on a yard that can post.
 
 The sign-in comes back to `/` and goes on to `/retro.html`, so WorkOS needs no further redirect address.

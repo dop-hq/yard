@@ -34,7 +34,7 @@ def test_a_draft_goes_to_the_yard_with_its_key(drafts: list[dict[str, Any]]) -> 
     done = run(app, ["post", "add", "--kind", "wave", "--key", "wave:1"], input="3 tasks landed\n")
     assert done.exit_code == 0, done.output
     assert drafts == [{"key": "wave:1", "kind": "wave", "text": "3 tasks landed"}]
-    assert "approve it at https://yard.example/" in done.output
+    assert "see it at https://yard.example/retro.html" in done.output
 
 
 def test_local_sends_nothing(drafts: list[dict[str, Any]]) -> None:
