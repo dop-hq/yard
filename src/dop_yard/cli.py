@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import sys
 import webbrowser
 from pathlib import Path
 from typing import Annotated, Any
@@ -12,7 +14,7 @@ import typer
 from dopflow.plugin import resolve_runs_dir
 from typer.core import TyperGroup
 
-from dop_yard import __version__, account
+from dop_yard import __version__, account, posts
 from dop_yard.details import Scrubber
 from dop_yard.recording import recording
 from dop_yard.server import make_server
@@ -37,7 +39,7 @@ app = typer.Typer(
     cls=ViewByDefault,
     help="Serve a live, read-only view of a dopflow wave, and a view of a workflow for review, on 127.0.0.1. "
     "Without a command it is `view`. `login`, `push`, `remove` and `logout` keep waves in your account at a "
-    "hosted yard; nothing else leaves the machine.",
+    "hosted yard, and `post` drafts a post there; nothing else leaves the machine.",
     add_completion=False,
 )
 
@@ -232,6 +234,39 @@ def logout() -> None:
     typer.echo("signed out")
     if not told:
         typer.echo("WorkOS could not be told; the session there ends by itself", err=True)
+
+
+post_app = typer.Typer(help="Draft posts to X; the operator of the yard approves each on its page.")
+app.add_typer(post_app, name="post")
+
+
+@post_app.command("add")
+def post_add(
+    kind: Annotated[posts.Kind, typer.Option("--kind", help="What the post tells")] = posts.Kind.LEARNING,
+    key: Annotated[
+        str | None,
+        typer.Option("--key", help="One post per key, so `wave:<id>` never goes out twice; default: from the text"),
+    ] = None,
+    local: Annotated[bool, typer.Option("--local", help="Send nothing: print the post to publish by hand")] = False,
+) -> None:
+    """Keep the text on standard input as a draft post on the yard you signed in to."""
+    text = sys.stdin.read().strip()
+    if not text:
+        raise typer.BadParameter("give the text on standard input", param_hint="post add")
+    if found := posts.private(text, [Path.home().name]):
+        raise typer.BadParameter(f"the text holds {found}; a post is public", param_hint="post add")
+    if local:
+        typer.echo(text)
+        return
+    key = key or f"{kind.value}:{hashlib.sha256(text.encode()).hexdigest()[:16]}"
+    try:
+        yard, state, changed = account.draft(key, kind.value, text)
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    if not changed:
+        typer.echo(f"a post with the key {key} is already {state}; nothing changed")
+        return
+    typer.echo(f"draft kept; approve it at {yard}/")
 
 
 def main() -> None:

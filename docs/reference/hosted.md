@@ -63,6 +63,7 @@ npx convex env set WORKOS_CLIENT_ID none
 npx convex env set WORKOS_ISSUER none
 npx convex env set YARD_ACCOUNTS nobody
 npx convex env set YARD_OPERATOR nobody
+npx convex env set WORKOS_API_KEY none
 npx convex dev --once                       # updates it
 npm test && npm run typecheck               # need no deployment
 ```
@@ -84,6 +85,7 @@ The deployment itself holds four variables, which `npx convex env set` writes, w
 | `WORKOS_ISSUER` | `issuer` from `https://api.workos.com/user_management/<client id>/.well-known/openid-configuration`, or `none`; it names the default application of the WorkOS environment, which can be another client |
 | `YARD_ACCOUNTS` | `everyone`, or the WorkOS user ids that may keep waves, separated by commas |
 | `YARD_OPERATOR` | the WorkOS user id with the operator's quota, or `nobody` |
+| `WORKOS_API_KEY` | the secret key of the WorkOS environment, to post to X ([posts](#posts)), or `none` |
 
 None has a default: Convex refuses a deployment that lacks one.
 
@@ -152,6 +154,20 @@ To turn accounts on:
 
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
 Until then turn sign-up off in the authentication section of the WorkOS dashboard once your own account exists, because the page offers the sign-in to every visitor.
+
+## Posts
+
+The operator of the yard sees their drafts above the wave, with the length X counts and the price of a post with a link.
+**Post to X** sends the text as it stands there ([ADR-0004](../adr/0004-posts.md)).
+
+To set up posting:
+
+1. Create an app at the X developer console with OAuth 2.0 and buy API credits.
+2. In the WorkOS dashboard under Pipes, set up the `x-com` provider with that app's client id and secret and the scopes `tweet.read tweet.write users.read offline.access`.
+3. Set the Convex variable `WORKOS_API_KEY`.
+4. Run `npx convex run --prod posts:connect` in `hosted/`, open the address and authorise the account that is to post.
+
+With `WORKOS_API_KEY` set to `none`, the yard keeps drafts and sends none.
 
 ## Error reports
 

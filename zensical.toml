@@ -22,6 +22,7 @@ nav = [
     "adr/0001-architecture.md",
     "adr/0002-hosted-yard.md",
     "adr/0003-accounts.md",
+    "adr/0004-posts.md",
   ] },
   { "Contributing" = [
     "contributing/index.md",

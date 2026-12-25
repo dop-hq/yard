@@ -11,8 +11,11 @@
 import type * as access from "../access.js";
 import type * as accounts from "../accounts.js";
 import type * as limits from "../limits.js";
+import type * as postFields from "../postFields.js";
+import type * as posts from "../posts.js";
 import type * as recording from "../recording.js";
 import type * as recordings from "../recordings.js";
+import type * as text from "../text.js";
 import type * as waves from "../waves.js";
 
 import type {
@@ -25,8 +28,11 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   accounts: typeof accounts;
   limits: typeof limits;
+  postFields: typeof postFields;
+  posts: typeof posts;
   recording: typeof recording;
   recordings: typeof recordings;
+  text: typeof text;
   waves: typeof waves;
 }>;
 

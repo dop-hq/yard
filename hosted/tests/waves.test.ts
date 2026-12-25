@@ -182,9 +182,9 @@ test("a recording whose parts do not fit together is refused", async () => {
   expect(await t.query(api.waves.show, {})).toBeNull();
 });
 
-test("only the recordings have public functions that write", () => {
+test("only the recordings and the posts have public functions that write", () => {
   const files = import.meta.glob("../convex/*.ts", { query: "?raw", import: "default", eager: true });
   const writing = /import \{[^}]*\b(mutation|action|httpAction)\b[^}]*\} from "\.\/_generated\/server"/;
   const names = Object.entries(files).filter(([, source]) => writing.test(source as string)).map(([path]) => path);
-  expect(names).toEqual(["../convex/recordings.ts"]);
+  expect(names).toEqual(["../convex/posts.ts", "../convex/recordings.ts"]); // ADR-0002 H3, ADR-0004
 });

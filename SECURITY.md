@@ -34,6 +34,10 @@ Somebody who signs in keeps waves that only their account reads ([ADR-0003](docs
 - **What leaves the machine:** only what `dop-yard push` sends. The view and `--export` stay offline.
 - **The session:** `dop-yard` keeps it in `~/.config/dop/yard-session.json` with mode `0600`, and the page keeps its own in the browser's storage until you sign out. Whoever reads either acts as you; `dop-yard logout` and `Sign out` end them.
 
+### Posts
+
+The operator of a yard can send posts to X ([ADR-0004](docs/adr/0004-posts.md)). Only they read and write drafts. The command line cannot approve one, but whoever holds the operator's session file can call the yard's approval directly, so a coding agent with access to that file could publish. WorkOS Pipes holds the X token; the deployment holds the WorkOS secret key.
+
 ## Reporting a vulnerability
 
 Report security vulnerabilities privately through **GitHub's private vulnerability reporting** on this repository (`Security` -> `Advisories` -> `Report a vulnerability`).

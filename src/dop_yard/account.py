@@ -1,9 +1,9 @@
 """The account at a hosted yard: sign in, send an ended wave, remove it again (ADR-0003).
 
-This module holds all of dop-yard's network access, and only `login`, `push`, `remove` and `logout`
-use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of WorkOS and
-calls the yard's public Convex functions over HTTP. The session lies in one file that only its
-user may read.
+This module holds all of dop-yard's network access, and only `login`, `push`, `remove`, `logout` and
+`post add` use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of
+WorkOS and calls the yard's public Convex functions over HTTP. The session lies in one file that only
+its user may read.
 """
 
 from __future__ import annotations
@@ -290,3 +290,12 @@ def remove(run_id: str | None) -> int:
     """Delete the account's wave `run_id`, or all its waves; returns how many there were."""
     yard, token = signed_in()
     return int(call(yard, "mutation", "recordings:discard", {"run_id": run_id}, token))
+
+
+def draft(key: str, kind: str, text: str) -> tuple[str, str, bool]:
+    """Keep a post as a draft on the yard, which only its operator may approve (ADR-0004).
+
+    Returns the yard's address, the post's state and whether this text is now its draft."""
+    yard, token = signed_in()
+    answer = call(yard, "mutation", "posts:draft", {"key": key, "kind": kind, "text": text}, token)
+    return yard, str(answer["state"]), bool(answer["changed"])

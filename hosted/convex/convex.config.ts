@@ -11,6 +11,7 @@ const app = defineApp({
     WORKOS_ISSUER: v.string(), // who its tokens say made them: `issuer` of its OpenID configuration, or `none`
     YARD_ACCOUNTS: v.string(), // `everyone`, or the WorkOS user ids that may, separated by commas
     YARD_OPERATOR: v.string(), // the user id of the operator, who has the larger quota, or `nobody`
+    WORKOS_API_KEY: v.string(), // the secret key that fetches the X token from WorkOS Pipes, or `none` (ADR-0004)
   },
 });
 app.use(staticHosting, { httpPrefix: "/" });

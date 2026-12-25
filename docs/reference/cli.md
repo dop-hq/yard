@@ -52,6 +52,18 @@ These four commands are the only ones that reach the network ([ADR-0003](../adr/
 - `login` takes the yard of the project unless `--yard` names another one, which must use `https`, and asks before it signs in there.
 - A command that the yard or WorkOS refuses writes the reason to standard error and exits with `1`; so does `remove` for a wave the account does not hold.
 
+## Posts
+
+`dop-yard post add [--kind wave|learning|feature] [--key <key>] [--local]` reads the text of a post from standard input.
+
+- It keeps the text as a draft on the yard of your sign-in.
+  Only the yard's operator may, and approves it on the yard's page before it goes to X.
+- `--key` names what the post is about, such as `wave:<run id>`.
+  A new text replaces the draft of the same key; a key whose post is on its way, posted or unknown stays as it is.
+  Without `--key`, the key comes from the text.
+- A text with a path, an address, a key or your user name is refused.
+- `--local` sends nothing and prints the text, to post by hand.
+
 ## The recording
 
 `--export` prints what of a wave may leave the machine ([ADR-0002](../adr/0002-hosted-yard.md)): the wave, its workflow's flows and steps, one lane per unit run and per unit that has none, and every attempt with its times, state, runner, tokens, cost, number of findings and loop.

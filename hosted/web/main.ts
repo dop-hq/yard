@@ -25,6 +25,7 @@ import {
 } from "./draw";
 import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
+import { watchPosts } from "./posts";
 import { authenticate, expected, remember, returning, session, signIn } from "./signin";
 import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
 
@@ -404,6 +405,7 @@ async function enter(): Promise<void> {
 }
 
 function start(): void {
+  watchPosts(client, $("posts"));
   let me: Me | undefined;
   let waves: Listed[] | undefined;
   const settle = () => me !== undefined && waves !== undefined && follow(me, waves);
