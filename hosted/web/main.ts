@@ -67,6 +67,8 @@ let opened: string | null = null; // the id of the open attempt
 let tab: Tab = "output";
 /** Contents by run and attempt; undefined while one loads. */
 const contents = new Map<string, Detail | null | undefined>();
+/** Keys of `contents` whose content was not there and is asked for again; the pane keeps its text meanwhile. */
+const again = new Set<string>();
 let hiddenWhilePlaying = false;
 const html = new WeakMap<Element, string>();
 
@@ -157,9 +159,10 @@ function renderBoard(view: WaveView, data: Shown): void {
 
 /** Fetch what the open attempt read and wrote, once; `attempt` is the one as recorded. */
 function load(data: Shown, attempt: Attempt, key: string): void {
-  if (contents.has(key)) return;
+  const retry = again.delete(key);
+  if (contents.has(key) && !retry) return;
   const there = mayHaveContent(data, attempt);
-  contents.set(key, there ? undefined : null);
+  contents.set(key, there ? contents.get(key) : null);
   if (!there) return;
   const { lane, flow, step_id, started_at } = attempt;
   client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at, demo }).then(
@@ -371,7 +374,7 @@ function watch(): void {
         answered = true;
         // a running wave changes often: what was read stays, and what was not there yet is asked again
         if (data.wave.finished_at !== null || data.wave.run_id !== recording?.wave.run_id) contents.clear();
-        else for (const [key, detail] of contents) if (detail === null) contents.delete(key);
+        else for (const [key, detail] of contents) if (detail === null) again.add(key);
         arrived = at;
         show(data);
       }

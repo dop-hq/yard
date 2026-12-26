@@ -225,6 +225,7 @@ flowchart LR
 The page reads a running wave in parts, so a change of one attempt does not read the whole wave again; `convex/limits.ts` states what it reads.
 A sign of life makes it read two documents anew: the tally, and the account's row that `access:me` reads.
 It asks for no content of an attempt that still runs.
+The open pane of an ended attempt without content keeps its text while the page asks for the content again, and shows it once it arrived.
 
 ## Retros and posts
 

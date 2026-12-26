@@ -27,6 +27,7 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Fixed
 
+- The hosted page's pane of an ended attempt without content keeps its text while its wave runs, instead of showing `Loading.` at every change and sign of life.
 - The hosted page's replay of a wave that arrives while the page is hidden or shows retros or posts waits until you see it, instead of running unseen.
 - The view and `--export` read the waves of the current dopflow, whose journals hold `when_evaluated` events. `dop-yard` needs dopflow's plugin contract 4.5; `uv sync` installs it in a checkout, and an installed `dop-yard` is installed again.
 - `/api/wave` and `/api/attempt` carry `last_event_at` for each run and attempt, and a wave no scheduler runs, its lanes and its open attempts end with that event, waits and resumed starts included.
