@@ -169,10 +169,10 @@ def test_an_entry_named_like_a_credential_goes_whole() -> None:
 
 
 def test_long_texts_take_no_time() -> None:
-    begin = time.monotonic()
+    begin = time.process_time()  # the scrubber's own time, however busy the machine is
     for text in ("a-" * 50_000, "x" * 100_000, "password" * 12_000, "a:" * 50_000, "/home/a" * 14_000, "\\" * 100_000):
         Scrubber(["someone"])(text)
-    assert time.monotonic() - begin < 5
+    assert time.process_time() - begin < 5
 
 
 QUOTES = ('"', "'", '"""', "'''")
