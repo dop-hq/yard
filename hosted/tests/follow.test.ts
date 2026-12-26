@@ -291,17 +291,83 @@ test("a followed wave keeps to the size of a wave and to the account's month", a
     return { ...part(), attempts: [{ ...done, started_at: at }], details: [{ ...content(KB_900), started_at: at }] };
   };
   await ann.mutation(api.recordings.change, { ...begin(), lanes: [lane] });
-  for (let i = 0; i < 5; i++) await ann.mutation(api.recordings.change, big(i));
+  for (let i = 0; i < 4; i++) await ann.mutation(api.recordings.change, big(i));
   const before = await usage(t);
-  await expect(ann.mutation(api.recordings.change, big(5))).rejects.toThrow("larger than the 10 MB");
+  await expect(ann.mutation(api.recordings.change, big(4))).rejects.toThrow("larger than the 8 MB");
+  // rows that would not fit even without the content that is stored, which then stays
+  const rows = { ...part(), lanes: [1, 2, 3, 4, 5, 6].map((i) => ({ ...lane, key: `lane-${i}`, label: KB_900 })) };
+  await expect(ann.mutation(api.recordings.change, rows)).rejects.toThrow("larger than the 10 MB");
   expect(await usage(t)).toEqual(before);
   // the same rows again count again, until the month's allowance is used up
-  await ann.mutation(api.recordings.change, big(0));
-  await ann.mutation(api.recordings.change, big(1));
-  await ann.mutation(api.recordings.change, big(2));
-  await expect(ann.mutation(api.recordings.change, big(3))).rejects.toThrow("has sent its 15 MB for this month");
+  for (let i = 0; i < 4; i++) await ann.mutation(api.recordings.change, big(i));
+  await expect(ann.mutation(api.recordings.change, big(0))).rejects.toThrow("has sent its 15 MB for this month");
   vi.setSystemTime(Date.parse("2027-01-01T00:00:00Z"));
-  await ann.mutation(api.recordings.change, big(3));
+  await ann.mutation(api.recordings.change, big(0));
+});
+
+test("content yields to metadata: a wave full of content still gets all its rows and its end", async () => {
+  const t = yard();
+  const ann = as(t, "user_ann");
+  const lanes = Array.from({ length: 90 }, (_, i) => ({ ...lane, key: `lane-${i}`, order: i }));
+  const at = (i: number) => new Date(Date.parse(START) + i * 1000).toISOString();
+  const attempts = Array.from({ length: 700 }, (_, i) => ({ ...done, lane: `lane-${i % 90}`, started_at: at(i) }));
+  await ann.mutation(api.recordings.change, { ...begin(), lanes });
+  // as a follow that bounds no content: a refusal of the yard ends the content, and the rest goes again
+  let withContent = true;
+  for (let i = 0; i < attempts.length; i += 10) {
+    const rows = attempts.slice(i, i + 10);
+    const details = rows.map(({ lane, started_at }) => ({ ...content("x".repeat(12_000)), lane, started_at }));
+    const change = { ...part(), attempts: rows };
+    if (withContent) {
+      try {
+        await ann.mutation(api.recordings.change, { ...change, details });
+        continue;
+      } catch (error) {
+        expect(String(error)).toContain("larger than");
+        withContent = false;
+      }
+    }
+    await ann.mutation(api.recordings.change, change);
+  }
+  expect(withContent).toBe(false);
+  const finished = lanes.map((one) => ({ ...one, status: "ok", finished_at: END, tokens: 5 }));
+  await ann.mutation(api.recordings.change, { ...part(), lanes: finished, wave: ended() });
+
+  const held = await ann.query(api.recordings.held, { run_id: RUN });
+  expect(held?.wave).toEqual(ended());
+  expect(held?.lanes).toEqual(finished);
+  expect(held?.attempts).toHaveLength(700);
+  expect(held?.content.length).toBeGreaterThan(250); // content took what metadata left
+  const { account } = await usage(t);
+  expect(account?.stored).toBeLessThanOrEqual(10_000_000);
+  expect(account?.stored).toBe(await kept(t));
+}, 60_000);
+
+test("a wave that a push filled gives up content when it runs again, and still ends", async () => {
+  const t = yard();
+  const ann = as(t, "user_ann");
+  const at = (i: number) => new Date(Date.parse(START) + i * 1000).toISOString();
+  const attempts = [0, 1, 2, 3, 4].map((i) => ({ ...done, started_at: at(i) }));
+  const filled = attempts.map(({ started_at }) => ({ ...content(KB_900), started_at }));
+  const wave = { version: 1 as const, ...head, wave: ended(), lanes: [lane] };
+  await ann.mutation(api.recordings.push, { ...wave, attempts, details: filled }); // 9 MB of the 10 MB
+
+  // resumed and followed: rows without content that no longer fit beside what is stored
+  const later = [5, 6, 7].map((i) => ({ ...done, started_at: at(i), runner: "r".repeat(200_000) }));
+  await ann.mutation(api.recordings.change, { ...part(), wave: running() });
+  for (const attempt of later) await ann.mutation(api.recordings.change, { ...part(), attempts: [attempt] });
+  await ann.mutation(api.recordings.change, { ...part(), wave: ended() });
+  await settle(t);
+
+  const held = await ann.query(api.recordings.held, { run_id: RUN });
+  expect(held?.wave).toEqual(ended());
+  expect(held?.attempts).toEqual([...attempts, ...later]);
+  expect(held?.content).toHaveLength(4); // one content went, no more than the rows needed
+  const now = await usage(t);
+  expect(now.details).toHaveLength(4);
+  expect(now.tallies).toMatchObject([{ bytes: now.account?.stored, details: 4 }]);
+  expect(now.account?.stored).toBeLessThanOrEqual(10_000_000);
+  expect(now.account?.stored).toBe(await kept(t));
 });
 
 test("the changes of all accounts together stay within the yard's bound", async () => {
@@ -320,10 +386,11 @@ test("a full account drops its oldest wave for the one that grows", async () => 
   const ann = as(t, "user_ann");
   const at = "2026-12-20T00:00:00.000000Z";
   const old = { ...part("old"), head, wave: { ...ended("old"), started_at: at, finished_at: at } };
-  await ann.mutation(api.recordings.change, { ...old, lanes: [{ ...lane, label: KB_900, started_at: null }] });
+  const heavy = { ...lane, label: KB_900, started_at: null };
+  await ann.mutation(api.recordings.change, { ...old, lanes: [heavy, { ...heavy, key: "lane-2" }] });
   await ann.mutation(api.recordings.change, { ...begin(), lanes: [lane] });
   let dropped: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     const started_at = `2026-12-24T10:00:0${i}.000000Z`;
     const change = { ...part(), attempts: [{ ...done, started_at }], details: [{ ...content(KB_900), started_at }] };
     dropped = (await ann.mutation(api.recordings.change, change)).dropped;

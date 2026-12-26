@@ -170,6 +170,7 @@ class Yard:
         self.down: str | None = None  # why no call arrives
         self.deaf = False  # calls arrive, their answers do not
         self.refuses: str | None = None  # why the yard takes no content
+        self.takes = 0  # how many contents it takes before that
         self.dropped: list[str] = []
         self.signs: list[str] = []  # the waves a sign of life came for
         self.tries = 0  # every sign of life that was sent, whether it arrived or not
@@ -210,7 +211,7 @@ class Yard:
 
     def change(self, part: dict[str, Any]) -> list[str]:
         self._reach("change")
-        if self.refuses and part["details"]:
+        if self.refuses and part["details"] and len(self.sent("details")) + len(part["details"]) > self.takes:
             raise account.Refused(self.refuses)
         part = json.loads(json.dumps(part))
         run_id = part["run_id"]

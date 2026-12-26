@@ -45,6 +45,10 @@ This replaces the last consequence of ADR-0003.
   A change that brings nothing is refused, so no call reads a wave and counts nothing.
 - The limits of P3 and P4 hold: one wave takes at most its size, and a full account drops its oldest waves.
   A wave that grows gives each further content a smaller share, so all of them stay within what `push` keeps; once the yard refuses content as too much, the wave goes on without it.
+- Content yields to metadata: the yard takes no change that adds content past `2 MB` short of the wave's size, and takes rows without content up to all of it.
+  The yard keeps the reserve, so a `follow` of any version leaves it free, and a refused change can come again without its content.
+  The reserve holds the rows of about `3000` attempts, the most a wave has.
+  `push` fills a wave up to its whole size; when such a wave is followed and its rows find no room, the yard drops stored content until they fit.
 - The owner comes from the token (P1).
   As `push`, the change and what the yard answers about a wave take an account that the yard admits (P2); one that it no longer admits can still remove its waves.
   A change to a wave that the account does not hold is refused, unless it brings the workflow, which makes a wave of that account.

@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from "./_generated/server";
 import { signedIn, writer } from "./access";
 import { accountOf, added, arrive, charge, complete, excess, limitsOf, release } from "./accounts";
-import { COPIES, megabytes, WAVE_BYTES, WAVE_COPIES } from "./limits";
+import { COPIES, METADATA_BYTES, megabytes, WAVE_BYTES, WAVE_COPIES } from "./limits";
 import {
   type Attempt,
   type AttemptKey,
@@ -357,12 +357,35 @@ function counting(wave: Doc<"waves">) {
   return fields;
 }
 
+/** Delete stored contents of a wave until the rows of a change leave it within `most` bytes. */
+async function yieldContent(
+  ctx: MutationCtx,
+  wave: Id<"waves">,
+  held: number,
+  most: number,
+  cost: Cost,
+  count: { details: number },
+): Promise<void> {
+  const stored = () => ctx.db.query("details").withIndex("by_attempt", (q) => q.eq("wave", wave)).first();
+  while (held + cost.stored > most) {
+    const detail = await stored();
+    if (!detail) return;
+    cost.stored -= counted([sentRow(detail)]);
+    count.details -= 1;
+    await ctx.db.delete("details", detail._id);
+    const attempt = await attemptAt(ctx, wave, detail);
+    if (attempt) await ctx.db.patch("attempts", attempt._id, { content: undefined });
+  }
+}
+
 /**
  * Take the changes of one wave of the account that calls (ADR-0005). Its first call brings the
  * workflow and makes the wave; without it, a wave the account does not hold is refused. A row
  * replaces the one of the same key, and every row counts as sent each time it comes; so does the whole
  * wave with its workflow when it is written. An attempt that runs again loses its content, so it gets
- * it once more when it ended.
+ * it once more when it ended. Content yields to metadata: a change that adds content stops
+ * `METADATA_BYTES` short of the wave's size, and one without it goes up to the whole size. Where rows
+ * find no room beside the content that is stored, as after a `push` that filled the wave, content goes.
  */
 async function apply(ctx: MutationCtx, user: string, part: Infer<typeof changes>): Promise<string[]> {
   const { run_id, head, wave: row, lanes, gone, attempts, details } = part;
@@ -443,6 +466,7 @@ async function apply(ctx: MutationCtx, user: string, part: Infer<typeof changes>
       await ctx.db.insert("attempts", next);
     }
   }
+  const rows = cost.stored;
   for (const detail of details) {
     const attempt = await attemptAt(ctx, id, detail);
     if (!attempt) throw new ConvexError(`the content of ${detail.step_id} of ${detail.started_at} has no attempt`);
@@ -458,6 +482,12 @@ async function apply(ctx: MutationCtx, user: string, part: Infer<typeof changes>
   checkCount(count.attempts, count.details);
 
   const most = Math.min(WAVE_BYTES, limitsOf(user).stored);
+  // `follow` looks for "larger than" in a refusal, and sends the same rows again without content
+  if (cost.stored > rows && held.bytes + cost.stored > most - METADATA_BYTES) {
+    const room = megabytes(most - METADATA_BYTES);
+    throw new ConvexError(`this wave is larger than the ${room} one may take here with its content`);
+  }
+  await yieldContent(ctx, id, held.bytes, most, cost, count);
   const bytes = held.bytes + cost.stored;
   if (bytes > most) throw new ConvexError(`this wave is larger than the ${megabytes(most)} one may take here`);
   await charge(ctx, user, cost.sent, cost.stored);

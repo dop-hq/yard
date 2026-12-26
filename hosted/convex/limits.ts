@@ -32,6 +32,10 @@ export const ACCOUNTS: Limits = { stored: 200 * MB, sent: 60 * MB };
 
 /** The most one wave takes, so one transaction can delete it. */
 export const WAVE_BYTES = 14 * MB;
+/** What of a followed wave's size its content leaves free, so that lanes, attempts and the end of the
+ * wave still arrive when the content is full (ADR-0005). It holds about 3000 attempts, the most a wave
+ * has. */
+export const METADATA_BYTES = 2 * MB;
 export const MAX_WAVES = 500;
 
 export const megabytes = (bytes: number): string => `${Number((bytes / MB).toFixed(1))} MB`;

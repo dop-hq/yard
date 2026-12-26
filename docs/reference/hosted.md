@@ -145,6 +145,7 @@ sequenceDiagram
 | one wave | `10 MB` | `14 MB` | |
 
 The sizes are Convex's: about twice the JSON, because every index counts as a copy.
+The content of a followed wave stops `2 MB` short of what one wave may take, at `8 MB` for an account and `12 MB` for the operator, so its lanes, attempts and end still arrive.
 `convex/limits.ts` holds them and says how they fit into Convex's Free plan.
 When a new wave is complete and the account is over its quota, its oldest waves go.
 A wave over a limit is refused, and the version sent before stays.
@@ -189,6 +190,8 @@ sequenceDiagram
 - A wave of `8` hours sends at most `480` signs, about `0.34 MB` of the account's month; `convex/limits.ts` states it.
 - The tally of a wave that was followed before the yard took signs names no account yet, so a sign reaches it from the wave's next change on.
 - A change is one transaction: a row that belongs to no lane, a content without its attempt, or a limit that is passed refuses all of it.
+- A change that adds content is refused from `2 MB` short of [the wave's size](#accounts), and the same rows without content are taken.
+- Rows that find no room beside the stored content, as in a followed wave that `push` filled, take its place: the yard drops as much content as they need, and those attempts show their metadata only.
 - Every row counts as sent each time it comes, and as kept by what it adds to the row it replaces.
 - A change that brings `wave` or `head`, or the wave's first content, writes the wave with its workflow anew, and all of it counts as sent.
 - An attempt that runs again, as after a resume, loses its content.

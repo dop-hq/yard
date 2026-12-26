@@ -81,7 +81,8 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - A session that ended is named; after `dop-yard login` in another terminal, `follow` goes on.
 - A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again.
 - A wave without an end that no scheduler runs, as after a stop or a crash, is sent as `interrupted` at the second look.
-- A content session keeps at most `60000` bytes for the first attempt and less for each later one, so a wave's contents stay within what `push` keeps; when the yard refuses more, the wave goes on without content.
+- The content of an attempt takes at most `60000` bytes for the first one and less for each later one, so a wave's contents stay within what `push` keeps.
+- The yard takes content up to `2 MB` short of [what one wave may take](hosted.md#accounts); when it refuses more, `follow` says so once, and the wave's lanes, attempts and end go on without content.
 - The [page](hosted.md#running-waves) shows a wave while it runs.
 
 It prints the runs directories it reads, a line with the wave's address when it starts to follow one, and one when it has sent it whole.
@@ -157,7 +158,9 @@ Use it for a wave that may be public, such as one on a toy repository.
 | `[key]` | the credentials and keys among the [covered forms](#covered-forms), long hashes |
 | `[name]` | your user name and every word given with `--hide`; one of up to three letters only as a whole word |
 
-A prompt keeps `12000` characters, any other text `4000`, and an attempt `90000` bytes; what is left out is marked.
+A prompt keeps `12000` characters, any other text `4000`, and an attempt's content `90000` bytes, less in a wave of many attempts; what is left out is marked.
+Half those bytes are for the first steps of the session.
+The input, error and outputs get what the steps that fit there leave, cut to one length so short ones stay whole, and further steps follow while there is room.
 A session of a harness without a log reader stays behind.
 A hidden name is replaced in the park reasons as well, and the command ends with exit code `2` when one stands in a task id or a name of the workflow.
 Standard error says how many attempts have content and what was replaced.

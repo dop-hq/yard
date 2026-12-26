@@ -6,13 +6,15 @@ import json
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
+from dopflow.plugin import read_wave
 from simulated_wave import WAVE, write_wave
 from typer.testing import CliRunner
 
 from dop_yard.cli import app
-from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber
+from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber, detail_of
 from dop_yard.recording import public_reason, recording
 
 RUN = "20261221-1700-14dd"
@@ -118,6 +120,56 @@ def test_content_passes_the_scrubber_and_stays_within_its_size(tmp_path: Path) -
     assert len(json.dumps(plan, ensure_ascii=False).encode()) <= ATTEMPT_BYTES
     assert scrub.counts["addresses"] == 1
     assert scrub.counts["paths"] == 60
+
+
+def test_the_input_and_outputs_of_an_attempt_keep_to_its_bytes_as_its_session_does(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("é" * 12_000, encoding="utf-8")
+    wave = read_wave(tmp_path, WAVE)
+    assert wave is not None
+    plan = next(a for run in wave.runs for a in run.attempts if a.run_id == RUN and a.step_id == "plan")
+    outputs = {f"out.{n}": "y" * 4_000 for n in range(12)} | {"short": "kept whole"}
+    plan = plan.model_copy(update={"outputs": outputs | {"short": "kept whole"}, "error": "z" * 4_000})
+    for limit in (60_000, 8_000, 2_000):
+        detail = detail_of(tmp_path, plan, Scrubber([]), limit)
+        assert len(json.dumps(detail, ensure_ascii=False).encode()) <= limit
+        assert detail["input"].endswith("characters left out]") and detail["error"].endswith("characters left out]")
+        assert detail["left_out"] + len(detail["session"]) > 0
+    detail = detail_of(tmp_path, plan.model_copy(update={"outputs": {"short": "kept whole"}}), Scrubber([]), 8_000)
+    assert detail["outputs"] == [{"key": "short", "text": "kept whole"}]  # only the long texts are cut
+    assert detail["session"], "the texts leave the session room"
+
+
+def test_the_texts_of_an_attempt_get_what_the_kept_session_steps_leave(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_wave(tmp_path)
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("word " * 2_400, encoding="utf-8")
+    wave = read_wave(tmp_path, WAVE)
+    assert wave is not None
+    plan = next(a for run in wave.runs for a in run.attempts if a.run_id == RUN and a.step_id == "plan")
+
+    def step(length: int) -> dict[str, object]:
+        return {"kind": "tool", "title": "Bash", "text": "s" * length, "output": "o" * length, "failed": False}
+
+    def detail(steps: list[dict[str, object]], limit: int) -> dict[str, Any]:
+        monkeypatch.setattr("dop_yard.details._session", lambda *_: steps)
+        made = detail_of(tmp_path, plan, Scrubber([]), limit)
+        assert len(json.dumps(made, ensure_ascii=False).encode()) <= limit
+        assert made["session"] == steps[: len(made["session"])]
+        assert made["left_out"] == len(steps) - len(made["session"])
+        return made
+
+    # a step larger than half the bytes finds no room beside the prompt, so the prompt takes its place
+    for first, kept in (([], 0), ([step(25)], 1)):
+        made = detail(first + [step(4_000)] * 6, 8_571)
+        assert len(made["session"]) == kept
+        assert len(json.dumps(made, ensure_ascii=False).encode()) > 8_500
+    assert detail([step(4_000)] * 6, 15_000)["input"] == "word " * 2_400
+    # and beside short texts the session takes what they leave, a large first step included
+    plan = plan.model_copy(update={"outputs": {}})
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("short", encoding="utf-8")
+    assert len(detail([step(2_500), step(2_500)], 8_571)["session"]) == 1
 
 
 def test_cli_prints_content_only_with_details(tmp_path: Path) -> None:

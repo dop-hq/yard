@@ -12,6 +12,7 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from ipaddress import ip_address
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
@@ -200,29 +201,59 @@ def share(before: int) -> int:
     return WAVE_BYTES * 100 // (100 + before) ** 2
 
 
+def _within(build: Callable[[int], dict[str, Any]], limit: int) -> dict[str, Any]:
+    """`build` with the longest texts, up to `INPUT_CHARS`, that takes at most `limit` bytes; with none
+    of them when even that takes more."""
+    full = build(INPUT_CHARS)
+    if _size(full) <= limit:
+        return full
+    low, high = 0, INPUT_CHARS - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if _size(build(middle)) <= limit:
+            low = middle
+        else:
+            high = middle - 1
+    return build(low)
+
+
 def detail_of(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -> dict[str, Any]:
-    """The input, outputs and session of `attempt`, passed through `scrub`; the session keeps its first
-    steps until the whole takes `limit` bytes."""
+    """The input, outputs and session of `attempt`, passed through `scrub`, in at most `limit` bytes.
+
+    Half the bytes are for the first steps of the session: the input, error and outputs get what the
+    steps that fit there leave, cut to one length so the short ones stay whole, and further steps follow
+    while there is room.
+    """
     prompt = read_attempt_prompt(runs_dir, attempt.run_id, attempt.node_id, attempt.attempt, attempt.task_id)
     text = prompt if prompt is not None else attempt.cmd
-    outputs = list(attempt.outputs.items())
-    detail: dict[str, Any] = {
-        "lane": attempt.run_id,
-        "flow": attempt.flow,
-        "step_id": attempt.step_id,
-        "started_at": attempt.started_at,
-        "input_kind": "prompt" if prompt is not None else "command",
-        "input": _cut(scrub(text), INPUT_CHARS) if text else None,
-        "error": _cut(scrub(attempt.error)) if attempt.error else None,
-        "exit_code": attempt.exit_code,
-        "outputs": [{"key": scrub(k), "text": _cut(scrub(_value(k, scrub.value(v))))} for k, v in outputs[:OUTPUTS]],
-        "session": [],
-        "left_out": 0,
-    }
-    size = _size(detail)
+    text = scrub(text) if text else None
+    error = scrub(attempt.error) if attempt.error else None
+    items = list(attempt.outputs.items())[:OUTPUTS]
+    outputs = [(scrub(k), scrub(_value(k, scrub.value(v)))) for k, v in items]
+
+    def build(length: int) -> dict[str, Any]:
+        short = min(length, TEXT_CHARS)
+        return {
+            "lane": attempt.run_id,
+            "flow": attempt.flow,
+            "step_id": attempt.step_id,
+            "started_at": attempt.started_at,
+            "input_kind": "prompt" if prompt is not None else "command",
+            "input": None if text is None else _cut(text, length),
+            "error": None if error is None else _cut(error, short),
+            "exit_code": attempt.exit_code,
+            "outputs": [{"key": key, "text": _cut(output, short)} for key, output in outputs],
+            "session": [],
+            "left_out": 0,
+        }
+
     steps = _session(runs_dir, attempt, scrub)
+    sizes = [_size(step) + 2 for step in steps]
+    fitting = max((total for total in accumulate(sizes) if total <= limit // 2), default=0)
+    detail = _within(build, limit - fitting)
+    size = _size(detail)
     for at, step in enumerate(steps):
-        size += _size(step) + 2
+        size += sizes[at]
         if size > limit:
             detail["left_out"] = len(steps) - at
             break
@@ -233,8 +264,8 @@ def detail_of(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int)
 def details(runs_dir: Path, wave: WaveRead, scrub: Scrubber) -> list[dict[str, Any]]:
     """The input, outputs and session of every attempt of `wave`, passed through `scrub`.
 
-    Long texts are cut, and a session keeps its first steps up to the attempt's share of
-    `WAVE_BYTES`, at most `ATTEMPT_BYTES`; `left_out` counts the steps after them.
+    Long texts are cut, and all of an attempt's content keeps to its share of `WAVE_BYTES`, at most
+    `ATTEMPT_BYTES`; `left_out` counts the session steps that found no room.
     """
     attempts = [attempt for run in (wave.wave, *wave.runs) for attempt in run.attempts]
     limit = min(ATTEMPT_BYTES, WAVE_BYTES // max(1, len(attempts)))

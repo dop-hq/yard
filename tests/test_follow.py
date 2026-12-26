@@ -282,14 +282,18 @@ def test_with_details_each_ended_attempt_sends_its_content_once_as_push_would(tm
     assert "[name]: ok" in json.dumps(sent)
 
 
-def test_a_refused_content_leaves_the_wave_followed(tmp_path: Path) -> None:
+@pytest.mark.parametrize("takes", [0, 5])
+def test_a_refused_content_leaves_the_wave_followed_to_its_end(tmp_path: Path, takes: int) -> None:
     yard = Yard()
-    yard.refuses = "the yard refused: this wave is larger than the 10 MB one may take here"
+    yard.refuses = "the yard refused: this wave is larger than the 8 MB one may take here with its content"
+    yard.takes = takes
     watch, said = follower(tmp_path, yard, content=True)
     play(Playback(tmp_path, journals()), watch)
     for _ in range(3):
         watch.poll()
-    assert stored(yard) == exported(tmp_path) and yard.sent("details") == []
+    assert stored(yard) == exported(tmp_path)
+    assert yard.waves[WAVE]["wave"]["status"] == "completed" and yard.waves[WAVE]["wave"]["finished_at"]
+    assert len(yard.sent("details")) <= takes and bool(yard.sent("details")) == bool(takes)
     assert len([line for line in said if "without further content" in line]) == 1
 
 
