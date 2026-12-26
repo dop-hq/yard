@@ -517,7 +517,7 @@ def test_the_names_of_the_settings_stay_on_the_machine(
     assert result.exit_code == 2 and "--hide belongs to --details" in result.output
     _settings(tmp_path, monkeypatch, f'runs = ["{playback.runs}"]\nhide = ["T-1"]\n')
     result = run(app, ["push"])  # also without content a hidden name does not go out
-    assert result.exit_code == 2 and "'T-1' stands in a task id" in " ".join(result.output.split())
+    assert result.exit_code == 2 and "'T-1' stands in lanes[0]" in " ".join(result.output.split())
 
 
 @pytest.mark.parametrize(

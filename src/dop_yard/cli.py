@@ -112,7 +112,7 @@ def view(
     if (with_details or hide) and not export:
         raise typer.BadParameter("--details and --hide belong to --export", param_hint="--details")
     if export:
-        scrub = Scrubber([Path.home().name, *(hide or [])]) if with_details else None
+        scrub = Scrubber(hide or [], user=Path.home().name) if with_details else None
         try:
             data = recording(directory, wave, scrub)
         except (LookupError, ValueError) as exc:
@@ -231,7 +231,7 @@ def _scrubbers(settings: local.Settings, hide: list[str] | None, content: bool) 
         raise typer.BadParameter("--hide belongs to --details", param_hint="--hide")
     hidden = [*settings.hide, *(hide or [])]
     names = Scrubber(hidden) if hidden else None
-    return names, Scrubber([Path.home().name, *hidden]) if content else None
+    return names, Scrubber(hidden, user=Path.home().name) if content else None
 
 
 @app.command()

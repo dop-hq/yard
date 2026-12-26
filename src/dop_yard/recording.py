@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,11 @@ _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
 _KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
 _SPACE = re.compile(r"\s")
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
+# the fields whose words are the recording's or dopflow's own, or the runner the policy names; every
+# other text is searched for the hidden names, a field added later included
+_FIXED = frozenset(
+    {"source", "status", "runner", "type", "node_type", "access", "edge", "started_at", "finished_at", "ended_at"}
+)
 # what neither a name nor a reason may hold, each with the words a refusal names it by
 _PRIVATE = (
     (r"[/\\~@]", "`/`, `\\`, `~` or `@`, as in a path, a URL or an address"),
@@ -277,11 +283,30 @@ def recording(
     return data
 
 
+def _texts(value: Any, field: str = "", key: str = "") -> Iterator[tuple[str, str]]:
+    """Each text of the recording `value` whose words come from outside, with the field it stands in."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            yield from _texts(item, f"{field}.{name}" if field else name, name)
+    elif isinstance(value, list):
+        for at, item in enumerate(value):
+            yield from _texts(item, f"{field}[{at}]", key)
+    elif isinstance(value, str) and key not in _FIXED and (key, value) != ("target", "end"):
+        yield field, value.removeprefix("unit:") if key == "key" else value
+
+
 def _hide_names(data: dict[str, Any], scrub: Scrubber) -> None:
-    """Replace the names in the park reasons, and stop the export when one stands in an id or a name
-    of the workflow: a replacement there would tear lanes, steps and attempts apart."""
+    """Replace the names in the park reasons, and stop the export when one stands in a text from
+    outside, such as a task id or a name of the workflow: a replacement there would tear lanes, steps
+    and attempts apart. A name given to hide, unlike the user's own, may stand nowhere else either."""
     for lane in data["lanes"]:
         if lane["park"] and lane["park"]["reason"]:
             lane["park"]["reason"] = scrub.names(lane["park"]["reason"])
-    if found := scrub.named(json.dumps(data, ensure_ascii=False)):
-        raise ValueError(f"{found!r} stands in a task id or a name of the workflow; rename it there or do not hide it")
+    for field, text in _texts(data):
+        if found := scrub.named(text):
+            raise ValueError(f"{found!r} stands in {field} ({text!r}), which is not replaced; rename it there")
+    if found := scrub.given(json.dumps(data, ensure_ascii=False)):
+        raise ValueError(
+            f"{found!r} stands in the recording outside its names, as in a runner, a status or the name of a field; "
+            "do not hide it"
+        )

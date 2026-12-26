@@ -101,7 +101,7 @@ hide = ["acme"]
 |---|---|
 | `runs` | the runs directories to read |
 | `details` | `true`, `false` (default), or directories such as repositories: content goes with the waves of the runs directories inside them, and no others |
-| `hide` | names that never leave the machine: replaced in park reasons and content, and a wave with one in a task id or a name of the workflow is not sent |
+| `hide` | names that never leave the machine: replaced in park reasons and content, and a wave with one anywhere else is [not sent](#hidden-names) |
 
 - Paths are absolute, `~` included.
 - A command line option wins over the file: `--runs-dir`, `--policy`, `--details` and `--no-details`; `--hide` adds to `hide`.
@@ -162,9 +162,17 @@ A prompt keeps `12000` characters, any other text `4000`, and an attempt's conte
 Half those bytes are for the first steps of the session.
 The input, error and outputs get what the steps that fit there leave, cut to one length so short ones stay whole, and further steps follow while there is room.
 A session of a harness without a log reader stays behind.
-A hidden name is replaced in the park reasons as well, and the command ends with exit code `2` when one stands in a task id or a name of the workflow.
 Standard error says how many attempts have content and what was replaced.
 The patterns know no meaning: names of people, customers and projects that you do not `--hide` go out, and so does source code.
+
+### Hidden names
+
+A hidden name, your user name included, is replaced in the park reasons as well as in the content.
+Elsewhere a replacement would tear the recording apart, so the command ends with exit code `2` and names the field, such as `lanes[0].tasks[0]`.
+It searches every text whose words come from outside: run ids, task ids, lane labels, pools, the names of the workflow, its flows and its steps, loop targets and the kind of a park.
+A word given with `--hide` or in the settings' `hide` may stand nowhere else in the recording either, such as in a runner, a status or the name of a field.
+Your user name is not searched for there, so a user such as `max`, `runner` or `claude` can export.
+A name of more than three letters is also found inside a longer word, so the user `lane` cannot export a workflow with a step `build-lanes`.
 
 ### Covered forms
 

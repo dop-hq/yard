@@ -54,17 +54,25 @@ _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f
 _ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
 
 
+def _any_of(names: Iterable[str]) -> re.Pattern[str] | None:
+    words = sorted({name.strip() for name in names} - {""}, key=len, reverse=True)
+    parts = [re.escape(w) if len(w) > 3 else rf"(?<![^\W_]){re.escape(w)}(?![^\W_])" for w in words]
+    return re.compile("|".join(parts), re.IGNORECASE) if parts else None
+
+
 class Scrubber:
     """Replaces what may not be public in a text and counts it by kind in `counts`.
 
-    A name of up to three letters is replaced as a whole word only, a longer one wherever it stands.
+    It replaces the `names` it is given and the `user`'s name alike; `given` searches for the first
+    alone. A name of up to three letters is replaced as a whole word only, a longer one wherever it
+    stands.
     """
 
-    def __init__(self, names: Iterable[str]) -> None:
+    def __init__(self, names: Iterable[str], user: str = "") -> None:
         self.counts: Counter[str] = Counter()
-        words = sorted({name.strip() for name in names} - {""}, key=len, reverse=True)
-        parts = [re.escape(w) if len(w) > 3 else rf"(?<![^\W_]){re.escape(w)}(?![^\W_])" for w in words]
-        self._names = re.compile("|".join(parts), re.IGNORECASE) if parts else None
+        given = list(names)
+        self._given = _any_of(given)
+        self._names = _any_of([*given, user])
 
     def _sub(self, kind: str, pattern: re.Pattern[str], to: str | Callable[[re.Match[str]], str], text: str) -> str:
         text, n = pattern.subn(to, text)
@@ -84,6 +92,11 @@ class Scrubber:
     def named(self, text: str) -> str | None:
         """The first name in `text` that may not go out."""
         found = self._names.search(text) if self._names is not None else None
+        return found.group() if found else None
+
+    def given(self, text: str) -> str | None:
+        """The first name in `text` that was given to hide, the user's own name aside."""
+        found = self._given.search(text) if self._given is not None else None
         return found.group() if found else None
 
     def names(self, text: str) -> str:
