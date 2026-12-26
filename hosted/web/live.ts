@@ -4,14 +4,19 @@ import type { Attempt, Shown } from "../convex/recording";
 
 // The subscriptions of one wave. An ended wave comes whole from `waves:show`. A running one comes in
 // parts, so a change reads what it touched (ADR-0006): the wave with its lanes, the attempts of each
-// lane, and when the last change came.
+// lane, and when the last change or sign of life came.
 
 type Client = Pick<ConvexClient, "onUpdate">;
 
+/** Whether the yard can hold what an attempt read and wrote: a running wave sends it once the attempt
+ * ended. `recorded` is the attempt as it came, not as an earlier moment shows it. */
+export const mayHaveContent = (data: Shown, recorded: Attempt): boolean =>
+  data.details === true && (data.wave.finished_at !== null || recorded.ended_at !== null);
+
 /**
  * Watch the wave `run_id` names, or the latest one; `demo` asks for a public one. `on` gets the wave
- * with its attempts once all of it is here, and when the last change of a running one came; null when
- * there is no such wave. Returns how to stop.
+ * with its attempts once all of it is here, and when the last change or sign of life of a running one
+ * came; null when there is no such wave. Returns how to stop.
  *
  * A running wave that was found as the latest one stays on the page, so its end shows even when a
  * later wave starts.

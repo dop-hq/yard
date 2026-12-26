@@ -119,6 +119,92 @@ def test_a_wave_that_no_scheduler_runs_is_ended_at_the_second_look(tmp_path: Pat
     assert yard.waves[WAVE]["wave"]["status"] == "running"
 
 
+class Time:
+    """A clock the test moves on; a look every `15` s, as `follow` does."""
+
+    def __init__(self) -> None:
+        self.at = 1_000.0
+
+    def __call__(self) -> float:
+        return self.at
+
+    def look(self, watch: Follower, seconds: float) -> None:
+        for _ in range(int(seconds / 15)):
+            self.at += 15
+            watch.poll()
+
+
+def test_a_long_step_that_changes_nothing_gets_a_sign_of_life_about_once_a_minute(tmp_path: Path) -> None:
+    yard, time = Yard(), Time()
+    watch, _ = follower(tmp_path, yard, clock=time)
+    play(Playback(tmp_path, journals()), watch, stop=4)
+    calls = len(yard.calls)
+    time.look(watch, 45)
+    assert yard.signs == []  # something went less than a minute ago
+    time.look(watch, 15)
+    assert yard.signs == [WAVE]
+    time.look(watch, 29 * 60)
+    assert yard.signs == [WAVE] * 30 and len(yard.calls) == calls  # not at every look, and no change
+
+
+def test_no_sign_of_life_goes_while_changes_do(tmp_path: Path) -> None:
+    yard, time = Yard(), Time()
+    watch, _ = follower(tmp_path, yard, clock=time)
+    playback = Playback(tmp_path, journals())
+    for at in playback.times[:-1]:  # a look that sends something at least every 30 s
+        playback.until(at)
+        time.look(watch, 15)
+    assert yard.signs == []
+
+
+def test_a_scheduler_that_died_gets_no_further_sign_of_life(tmp_path: Path) -> None:
+    yard, time = Yard(), Time()
+    watch, _ = follower(tmp_path, yard, clock=time)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=10)
+    time.look(watch, 120)
+    assert yard.signs == [WAVE] * 2
+    playback.scheduler(False)
+    time.at += 120
+    watch.poll()  # the first look without it: nothing says it is alive
+    assert yard.signs == [WAVE] * 2
+    time.look(watch, 600)
+    assert yard.signs == [WAVE] * 2
+    assert yard.waves[WAVE]["wave"]["status"] == "interrupted"
+
+
+def test_a_lost_sign_of_life_is_named_once_and_the_next_one_waits_a_minute(tmp_path: Path) -> None:
+    yard, time = Yard(), Time()
+    watch, said = follower(tmp_path, yard, clock=time)
+    play(Playback(tmp_path, journals()), watch, stop=10)
+    asked = len(yard.asked)
+    yard.down = "yard.example cannot be reached"
+    time.look(watch, 600)
+    assert yard.signs == [] and yard.tries == 10  # once a minute, though none arrives
+    assert len([line for line in said if "no sign of life" in line]) == 1
+    yard.down = None
+    time.look(watch, 60)
+    assert yard.signs == [WAVE]
+    assert yard.asked[asked:] == ["alive"]  # a lost sign changes nothing the yard holds, so it is not asked
+    yard.down = "gone again"
+    time.look(watch, 60)
+    assert len([line for line in said if "no sign of life" in line]) == 2
+
+
+def test_a_yard_that_takes_no_sign_of_life_still_gets_the_changes(tmp_path: Path) -> None:
+    yard, time = Yard(), Time()
+    yard.unsigned = "the yard refused: Could not find public function for 'recordings:alive'"
+    watch, said = follower(tmp_path, yard, clock=time)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=10)
+    time.look(watch, 600)
+    play(playback, watch, start=10, stop=14)
+    time.look(watch, 600)
+    assert len([line for line in said if "no sign of life" in line]) == 1
+    play(playback, watch, start=14)
+    assert stored(yard) == exported(tmp_path)
+
+
 def test_a_follow_that_starts_again_sends_nothing_twice(tmp_path: Path) -> None:
     yard = Yard()
     playback = Playback(tmp_path, journals())

@@ -6,7 +6,7 @@ import { attemptFields, detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANE
 // A signed-in account reads its own waves here, everybody else the public ones; `demo` asks for the
 // public ones in either case. A wave of another account is as absent as one that never was. A wave
 // that still runs is read in parts, so a change reads what it touched (ADR-0006): `show` for the wave
-// and its lanes, `attempts` for one lane and `pulse` for when the last change came.
+// and its lanes, `attempts` for one lane and `pulse` for when the last change or sign of life came.
 
 const demo = v.optional(v.boolean());
 
@@ -87,11 +87,23 @@ export const attempts = query({
   },
 });
 
-/** When the last change of a followed wave came, in ms since the epoch; null when the yard does not know. */
+/**
+ * When the last change or sign of life of a followed wave came, in ms since the epoch; null when the
+ * yard does not know. It reads the tally alone, because every sign of life makes it run again.
+ */
 export const pulse = query({
   args: { run_id: v.string(), demo },
   returns: v.union(v.number(), v.null()),
   handler: async (ctx, { run_id, demo }) => {
+    const owner = demo ? undefined : await reader(ctx);
+    if (owner !== undefined) {
+      const named = await ctx.db
+        .query("tallies")
+        .withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id))
+        .first();
+      if (named) return named.arrived ?? null;
+    }
+    // a tally that names no account yet is found through its wave
     const wave = await waveOf(ctx, run_id, demo);
     if (!wave) return null;
     const tally = await ctx.db

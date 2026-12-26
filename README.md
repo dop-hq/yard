@@ -66,3 +66,4 @@ dop yard --workflow workflow.yaml          # the workflow view of a workflow fil
 - [ADR-0004: Posts](docs/adr/0004-posts.md): posts to X that the operator approves, premises X1–X8.
 - [ADR-0005: Follow](docs/adr/0005-follow.md): a running wave goes to your account as it changes.
 - [ADR-0006: Running waves](docs/adr/0006-running-waves.md): the hosted page shows a running wave as it stands.
+- [ADR-0007: Sign of life](docs/adr/0007-sign-of-life.md): a long step that changes nothing still reads as running.

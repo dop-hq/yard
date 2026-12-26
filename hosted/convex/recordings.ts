@@ -26,7 +26,8 @@ import {
 // How a recording gets in, in parts. `store`, `append` and `remove` take the public waves; only somebody
 // signed in to the Convex project can call them, as `npm run store` does. `push`, `pushMore` and
 // `discard` take the waves of the account that calls them, within its limits (ADR-0003), and so does
-// `change`, which takes a wave piece by piece while it runs (ADR-0005).
+// `change`, which takes a wave piece by piece while it runs (ADR-0005). `alive` says that such a wave
+// is followed still while nothing of it changes (ADR-0007).
 
 type Owner = string | undefined;
 const RUN_ID = /^[\w.-]{1,80}$/;
@@ -146,6 +147,8 @@ async function* wavesOf(ctx: MutationCtx, user: string): AsyncGenerator<Doc<"wav
  * because it may be too large for this one. */
 async function drop(ctx: MutationCtx, wave: Doc<"waves">): Promise<void> {
   if (wave.owner !== undefined) await release(ctx, wave.owner, wave._id, await bytesOf(ctx, wave));
+  const tally = await tallyOf(ctx, wave._id);
+  if (tally) await ctx.db.delete("tallies", tally._id); // so no sign of life reaches it
   await ctx.db.patch("waves", wave._id, { loading: true, retired: true });
   await ctx.scheduler.runAfter(0, internal.recordings.sweep, { wave: wave._id });
 }
@@ -458,7 +461,7 @@ async function apply(ctx: MutationCtx, user: string, part: Infer<typeof changes>
   const bytes = held.bytes + cost.stored;
   if (bytes > most) throw new ConvexError(`this wave is larger than the ${megabytes(most)} one may take here`);
   await charge(ctx, user, cost.sent, cost.stored);
-  await ctx.db.patch("tallies", held._id, { bytes, ...count, arrived: Date.now() });
+  await ctx.db.patch("tallies", held._id, { bytes, ...count, arrived: Date.now(), owner: user, run_id });
   return cost.stored > 0 ? makeRoom(ctx, user, id) : [];
 }
 
@@ -469,6 +472,29 @@ export const change = mutation({
     const user = await writer(ctx);
     if (!RUN_ID.test(part.run_id)) throw new ConvexError("a run id has at most 80 letters, digits and `_.-`");
     return { dropped: await apply(ctx, user, part) };
+  },
+});
+
+/**
+ * `follow` runs and sees the wave's scheduler alive, and sent nothing of the wave for a while
+ * (ADR-0007). It reads and writes the wave's tally alone, whatever the wave holds, and counts the tally
+ * it writes anew. A wave the account does not hold has none, so nothing happens.
+ */
+export const alive = mutation({
+  args: { run_id: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { run_id }) => {
+    const user = await writer(ctx);
+    const found = await ctx.db
+      .query("tallies")
+      .withIndex("by_owner_and_run_id", (q) => q.eq("owner", user).eq("run_id", run_id))
+      .first();
+    if (!found) return null;
+    const { _id, _creationTime, ...tally } = found;
+    const next = { ...tally, arrived: Date.now() };
+    await charge(ctx, user, counted([next], WAVE_COPIES), 0);
+    await ctx.db.patch("tallies", _id, { arrived: next.arrived });
+    return null;
   },
 });
 

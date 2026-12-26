@@ -1,10 +1,12 @@
-"""`dop-yard follow`: send a running wave to the account as it changes (ADR-0005).
+"""`dop-yard follow`: send a running wave to the account as it changes (ADR-0005, ADR-0007).
 
 It reads the runs directories through `dopflow.plugin` as the view does, writes nothing there and
 takes no lock, so no run waits for it or fails by it. Each look sends the lanes and attempts that the
 yard does not hold as they are, and the content of an attempt once it ended. What the yard holds is
 asked of the yard: after a lost call, and by a `follow` that starts again, so what arrived is not sent
-twice. `dop_yard.account` does all of the network.
+twice. A running wave that sent nothing for a while, and whose scheduler is alive, sends a sign of
+life, so a long step does not read as a `follow` that stopped. `dop_yard.account` does all of the
+network.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from dop_yard.recording import snapshot
 from dop_yard.stopped import settle
 
 POLL_S = 15.0
+SIGN_S = 60.0  # how long nothing went for a running wave before it gets a sign of life
 PART_ITEMS = 100  # rows of one call, so one transaction of the yard takes it
 RETRY_POLLS = 8  # the most looks between two tries of a wave that failed
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
@@ -40,6 +43,7 @@ class Yard(Protocol):
     def held(self, run_id: str) -> dict[str, Any] | None: ...
     def unfinished(self) -> list[str]: ...
     def change(self, part: dict[str, Any]) -> list[str]: ...
+    def alive(self, run_id: str) -> None: ...
     def wave_url(self, run_id: str) -> str: ...
 
 
@@ -164,6 +168,8 @@ class _Followed:
     unread: set[Key] = field(default_factory=set)  # attempts whose content does not read
     failures: int = 0
     skip: int = 0
+    sent: float = 0  # when a change or a sign of life last went, or was tried
+    unsigned: bool = False  # the last sign of life did not arrive
 
 
 class Follower:
@@ -179,12 +185,14 @@ class Follower:
         scrub: Scrubber | None = None,
         yard: Yard = account,
         since: datetime | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """`scrub` passes over the content and, for a source with content, over the hidden names in its
         metadata; `names` does that for a source without."""
         self.sources, self.names, self.scrub, self.yard = sources, names, scrub, yard
         self.say, self.warn = say, warn
         self.since = since or datetime.now(UTC)
+        self.clock = clock
         self.waves: dict[tuple[Path, str], _Followed] = {}
         self.done: set[tuple[Path, str]] = set()  # ended waves the yard has whole
         self.left_out: set[tuple[Path, str]] = set()  # waves the account removed
@@ -200,7 +208,7 @@ class Follower:
     def _follow(self, source: Source, run_id: str) -> None:
         key = (source.runs_dir, run_id)
         if key not in self.left_out:
-            self.waves.setdefault(key, _Followed(source, run_id))
+            self.waves.setdefault(key, _Followed(source, run_id, sent=self.clock()))
 
     def _new(self, wave: WaveRead) -> bool:
         """Whether `wave` started after `follow` did, so it was not there to be followed."""
@@ -291,6 +299,19 @@ class Follower:
 
         return read
 
+    def _sign(self, followed: _Followed) -> None:
+        """Say that the running wave is followed still, though nothing of it changed. A sign that does
+        not arrive changes nothing the yard holds, so what it holds is not asked again."""
+        followed.sent = self.clock()  # whether it arrives or not, the next one is a while away
+        try:
+            self.yard.alive(followed.run_id)
+        except account.AccountError as exc:
+            if not followed.unsigned:  # once, until a sign arrives again
+                self.warn(f"wave {followed.run_id}: {exc}; no sign of life arrived, so the page may read Quiet")
+            followed.unsigned = True
+        else:
+            followed.unsigned = False
+
     def _send(self, key: tuple[Path, str], followed: _Followed, wave: WaveRead | None) -> None:
         if wave is None:
             try:
@@ -320,6 +341,7 @@ class Follower:
                 head = {"source": data["source"], "workflow": data["workflow"]}
                 running = {**data["wave"], "status": "running", "finished_at": None}
                 self.yard.change({**_call(followed.run_id), "head": head, "wave": running})
+                followed.sent = self.clock()
                 held = Held(wave=running, head=head)
                 self.say(f"wave {followed.run_id}: following it, {self.yard.wave_url(followed.run_id)}")
             else:
@@ -336,12 +358,15 @@ class Follower:
                     return
                 raise
             held.took(call)
+            followed.sent = self.clock()
             self.told.clear()
             if dropped:
                 self.say(f"removed from the yard to make room: {', '.join(map(account.printable, dropped))}")
         if ended:
             self.say(f"wave {followed.run_id}: ended and sent, {self.yard.wave_url(followed.run_id)}")
             self._drop(key)
+        elif self.clock() - followed.sent >= SIGN_S:  # not ended: this look saw its scheduler alive
+            self._sign(followed)
 
 
 def follow(follower: Follower, every: float = POLL_S, sleep: Callable[[float], None] | None = None) -> None:

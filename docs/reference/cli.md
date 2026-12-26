@@ -72,6 +72,9 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - `--hide <word>`: with details, a name to replace, besides your user name and the settings' `hide`.
 - `--every <seconds>`: how often to look (default `15`, at least `1`).
 - It sends the lanes and attempts that are new or differ; the tokens and cost of what still runs go when it ended.
+- While a scheduler runs the wave and nothing of it went for `60` s, it sends a sign of life with the run id alone, so the page reads a long step as `Running` ([ADR-0007](../adr/0007-sign-of-life.md)).
+  A sign that does not arrive is named once on standard error, and the next one goes a minute later.
+  With `--every` above `240`, the page reads `Quiet` between two looks.
 - It writes nothing in a runs directory and takes no lock, so it never holds up or fails a run.
 - When the network or the yard fails, it says so once on standard error and tries again, less often the longer it fails; then it asks the yard what arrived, and sends the rest.
   The same holds after a restart, so nothing that arrived goes twice.

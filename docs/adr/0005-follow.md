@@ -5,7 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-12-26 |
 | **Package** | `dop_yard.follow` and `hosted/` · amends P5, P6 and the consequence on running waves of [ADR-0003](0003-accounts.md) |
-| **Amended by** | [ADR-0006](0006-running-waves.md): the page draws running waves |
+| **Amended by** | [ADR-0006](0006-running-waves.md): the page draws running waves; [ADR-0007](0007-sign-of-life.md): `follow` sends a sign of life |
 
 ## Context
 

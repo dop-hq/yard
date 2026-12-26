@@ -21,7 +21,7 @@ flowchart LR
 - `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last; a [running wave](#running-waves) comes without its attempts.
 - `waves:list` returns the stored waves, the latest first and at most `20`, without their content.
-- `waves:attempts` returns the attempts of one lane of a wave, and `waves:pulse` when the last change of a followed one arrived.
+- `waves:attempts` returns the attempts of one lane of a wave, and `waves:pulse` when the last change or sign of life of a followed one arrived.
 - All of them read the waves of the signed-in account, and the public ones for everybody else.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
@@ -161,6 +161,7 @@ Until then turn sign-up off in the authentication section of the WorkOS dashboar
 ## Running waves
 
 [`dop-yard follow`](cli.md#following-running-waves) sends a wave while it runs ([ADR-0005](../adr/0005-follow.md)), and the page shows it as it stands ([ADR-0006](../adr/0006-running-waves.md)).
+While nothing of the wave changes, `follow` sends a sign of life, so a long step reads as running ([ADR-0007](../adr/0007-sign-of-life.md)).
 
 ```mermaid
 sequenceDiagram
@@ -171,22 +172,27 @@ sequenceDiagram
     C-->>D: what the account holds of it
     D->>C: recordings:change, the workflow and the running wave
     D->>C: recordings:change, new and changed rows
+    D->>C: recordings:alive, while nothing changes
     D->>C: recordings:change, the ended wave
 ```
 
 | Function | Takes | Does |
 |---|---|---|
 | `recordings:change` | `run_id`, `lanes`, `gone`, `attempts`, `details`, and `head` (source and workflow) or `wave` when they differ | adds or replaces rows by the lane's key and the attempt's lane, flow, step and start, and drops the lanes of `gone` |
+| `recordings:alive` | `run_id` | notes on the wave's tally that a sign of life arrived; does nothing for a wave that the account does not hold |
 | `recordings:held` | `run_id` | the wave, its workflow, lanes and attempts, and which attempts' content arrived; `null` when the account holds none |
 | `recordings:unfinished` | nothing | the run ids of the account's waves without an end, among the `20` latest |
 
 - Each takes the account from the token, one that the yard admits, as `push` does; `change` refuses a wave that the account does not hold, unless it brings `head` and `wave`, which make one.
 - A change that brings nothing is refused.
+- A sign of life reads and writes the wave's tally alone, takes the account from the token as `change` does, counts the tally it writes anew as sent and keeps nothing more.
+- A wave of `8` hours sends at most `480` signs, about `0.34 MB` of the account's month; `convex/limits.ts` states it.
+- The tally of a wave that was followed before the yard took signs names no account yet, so a sign reaches it from the wave's next change on.
 - A change is one transaction: a row that belongs to no lane, a content without its attempt, or a limit that is passed refuses all of it.
 - Every row counts as sent each time it comes, and as kept by what it adds to the row it replaces.
 - A change that brings `wave` or `head`, or the wave's first content, writes the wave with its workflow anew, and all of it counts as sent.
 - An attempt that runs again, as after a resume, loses its content.
-- The table `tallies` holds what a followed wave counts, so a change of rows alone leaves the wave with its workflow as it is.
+- The table `tallies` holds what a followed wave counts and when its last change or sign of life arrived, so a change of rows alone leaves the wave with its workflow as it is.
 - The same limits hold as for `push`, and a full account drops its oldest waves.
 
 ### On the page
@@ -194,7 +200,8 @@ sequenceDiagram
 - A running wave of the account opens at the present moment, and new steps, landings and parked lanes show without a reload.
 - The source line says `Running`; the headline names what runs and what stopped.
 - The elapsed time of the wave, its lanes and its open attempts moves with the clock of the visitor's device.
-- When nothing arrived for `5` minutes, the source line says `Quiet`, the headline says since when, and the times stand at that moment; a long step that changes nothing reads so too, because `follow` sends no sign of life.
+- A step that changes nothing for longer reads `Running` as long as the signs of life of `follow` arrive.
+- When neither a change nor a sign of life arrived for `5` minutes, the source line says `Quiet`, the headline says since when, and the times stand at that moment: `follow` stopped, lost the network, was refused, or is older than the sign of life and waits out a long step.
 - A lane that runs counts the tokens and cost of its ended attempts.
 - The slider goes back to any moment up to now, which shows nothing that happened later, and `Now` returns to the present with one press.
 - When the wave ends, the open page shows its end summary; a visitor who looks back stays there, and `Now` leads to the end.
@@ -205,6 +212,7 @@ sequenceDiagram
 flowchart LR
     C["a change arrives"] --> A["waves:attempts<br/>of the lane it touched"]
     C --> P["waves:pulse"]
+    G["a sign of life arrives"] --> P
     C -->|"a lane or the wave differs"| S["waves:show<br/>wave and lanes"]
     A --> W["waveAt<br/>up to the present"]
     P --> W
@@ -212,6 +220,8 @@ flowchart LR
 ```
 
 The page reads a running wave in parts, so a change of one attempt does not read the whole wave again; `convex/limits.ts` states what it reads.
+A sign of life makes it read two documents anew: the tally, and the account's row that `access:me` reads.
+It asks for no content of an attempt that still runs.
 
 ## Retros and posts
 

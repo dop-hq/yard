@@ -93,8 +93,11 @@ The part of a recording that the yard does not hold yet: new and changed lanes a
 **Running wave**:
 A wave without an end, which the hosted page shows at the **present**, the latest moment it can stand at.
 
+**Sign of life**:
+What `follow` sends for a running wave when nothing of it went for about a minute: that `follow` runs and saw the wave's scheduler alive (ADR-0007).
+
 **Quiet**:
-A running wave that sent nothing for `5` minutes; the hosted page says since when and stops counting.
+A running wave of which neither a change nor a sign of life arrived for `5` minutes; the hosted page says since when and stops counting.
 
 **Replay**:
 A recording played on the hosted page with a compressed clock, so a wave of an hour or more passes in about two minutes.

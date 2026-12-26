@@ -10,7 +10,7 @@ import type { Attempt, Lane, Recording as Ended, Shown } from "../convex/recordi
 import schema from "../convex/schema";
 import demo from "../demo/recording.json";
 import { attemptPane, graph, laneRow, layout, sourceLabel, summary } from "../web/draw";
-import { watchWave } from "../web/live";
+import { mayHaveContent, watchWave } from "../web/live";
 import { presentOf, QUIET_MS, type Recording, span, waveAt } from "../web/replay";
 
 const modules = import.meta.glob("../convex/**/*.*s");
@@ -187,6 +187,22 @@ describe("the present", () => {
   });
 });
 
+// a sign of life makes the page draw anew once a minute, and an open attempt must not be asked for each time
+test("the page asks for no content that a running wave cannot hold yet", () => {
+  const [open, over] = [attempt("a", "plan", 1, null), attempt("a", "plan", 1, 4)];
+  const wave = (finished_at: string | null, details: boolean): Shown => ({
+    version: 1,
+    ...head,
+    wave: { ...running, finished_at },
+    lanes: [],
+    attempts: [],
+    details,
+  });
+  expect([mayHaveContent(wave(null, true), open), mayHaveContent(wave(null, true), over)]).toEqual([false, true]);
+  expect(mayHaveContent(wave(at(20), true), open)).toBe(true);
+  expect(mayHaveContent(wave(at(20), false), over)).toBe(false);
+});
+
 // ---------------------------------------------------------------- the subscriptions
 
 interface Subscription {
@@ -294,6 +310,7 @@ describe("watching a wave", () => {
 // ---------------------------------------------------------------- what a change reads
 
 test("a change of one attempt reads the wave document and one lane, not the whole wave", async () => {
+  // and the tally, which `pulse` reaches by the account and the run id (ADR-0007)
   const { t, ann } = await followed();
   const lanes = Array.from({ length: 8 }, (_, i) => lane(`l${i}`, { order: 3 + i }));
   const attempts = Array.from({ length: 214 }, (_, i) => attempt(`l${i % 8}`, `step-${i}`, 6, 7));
@@ -307,8 +324,8 @@ test("a change of one attempt reads the wave document and one lane, not the whol
     attempts: await ctx.db.query("attempts").collect(),
   }));
   const one = stored.attempts.filter((a) => a.lane === "l0");
-  // the two queries that read an attempt: its lane's attempts and the pulse
-  const read = size(stored.waves) * 2 + size(stored.tallies) + size(one);
+  // the two queries that a change of an attempt runs again: its lane's attempts and the pulse
+  const read = size(stored.waves) + size(stored.tallies) + size(one);
   const whole = size(stored.waves) + size(stored.lanes) + size(stored.attempts);
   expect(one).toHaveLength(27);
   console.log(`one change reads ${read} bytes, the whole wave is ${whole}`);

@@ -66,7 +66,7 @@ function headline(view: WaveView, quiet: number | null): string {
   return [step ? `${step.step_id} running` : begun ? "Wave running" : "Wave starting", ...stopped].join(" · ");
 }
 
-/** The result line and figures; `quiet` is since when a running wave sent nothing, at its present moment. */
+/** The result line and figures; `quiet` is since when nothing of a running wave arrived, at its present moment. */
 export function summary(view: WaveView, quiet: number | null = null): string {
   const lanes = current(view.lanes);
   const landed = lanes.filter((lane) => lane.status === "ok").length;

@@ -9,7 +9,8 @@ export type Recording = Omit<Shown, "details">;
 /** How long a replay takes, whatever the wave took. */
 export const REPLAY_MS = 120_000;
 
-/** How long a running wave sends nothing before the page stops counting and says since when. */
+/** How long neither a change nor a sign of life of a running wave arrives before the page stops
+ * counting and says since when (ADR-0007). */
 export const QUIET_MS = 5 * 60_000;
 
 export type LaneView = Lane & { attempts: Attempt[] };
@@ -59,7 +60,7 @@ function latestTime({ wave, lanes, attempts }: Recording): number {
 /**
  * The present moment of a running wave, by the page's `clock`: it moves on until nothing arrived for
  * `QUIET_MS`, and then stands at the last arrival, which `quiet` names. `arrived` is when the last
- * change came, null when unknown. The present is never before anything the wave names.
+ * change or sign of life came, null when unknown. The present is never before anything the wave names.
  */
 export function presentOf(recording: Recording, arrived: number | null, clock: number): { present: number; quiet: number | null } {
   const seen = latestTime(recording);

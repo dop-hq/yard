@@ -52,6 +52,9 @@ class Hosted:
                 value: Any = {"dropped": self.yard.change(args)}
             elif path == "recordings:held":
                 value = self.yard.held(args["run_id"])
+            elif path == "recordings:alive":
+                self.yard.alive(args["run_id"])
+                value = None
             else:
                 value = self.yard.unfinished()
         except account.Refused as exc:
@@ -79,7 +82,7 @@ class Hosted:
             if args["grant_type"] == "refresh_token" and args["refresh_token"] != f"refresh-{self.issued}":
                 return 400, {"error": "invalid_grant"}
             return (400, {"error": self.pending.pop(0)}) if self.pending else (200, self.tokens())
-        if path in ("recordings:change", "recordings:held", "recordings:unfinished"):
+        if path in ("recordings:alive", "recordings:change", "recordings:held", "recordings:unfinished"):
             return self.follows(path, args)
         values = {
             "access:client": self.client,
@@ -217,6 +220,14 @@ def test_login_says_when_a_yard_takes_named_accounts_only(hosted: tuple[Hosted, 
     assert "named accounts only" in run(app, ["login", "--yard", url]).output
     state.client = {"id": "client_1", "open": True}
     assert "named accounts only" not in run(app, ["login", "--yard", url]).output
+
+
+def test_a_sign_of_life_names_the_wave_alone(hosted: tuple[Hosted, str]) -> None:
+    state, url = hosted
+    _login(url)
+    account.alive(WAVE)
+    assert state.asked("recordings:alive") == [{"run_id": WAVE}]
+    assert state.calls[-1][2]  # with the token
 
 
 def test_the_functions_of_a_yard_on_convex_lie_beside_its_page() -> None:

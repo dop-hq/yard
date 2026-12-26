@@ -9,6 +9,8 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 ### Running waves
 
 - The hosted page shows a running wave of your account at the present moment and moves on as changes arrive: elapsed times count on, the slider goes back and `Now` returns, and the end summary shows when the wave ends. After `5` minutes without news it says since when and stops counting ([ADR-0006](docs/adr/0006-running-waves.md)).
+- A step that runs for a long time and changes nothing reads as `Running`: while the wave's scheduler is alive, `dop-yard follow` sends a sign of life when nothing went for about a minute, and the page says `Quiet` only when neither a change nor a sign of life arrived for `5` minutes ([ADR-0007](docs/adr/0007-sign-of-life.md)).
+- **For a deployment of the hosted yard:** it gets the function `recordings:alive`, and the table `tallies` two optional fields and an index, with its next deployment; no variable and no data migration is needed. An older `follow` goes on working with it.
 - **For a deployment of the hosted yard:** it gets the functions `waves:attempts` and `waves:pulse` and a new index on the table `attempts` with its next deployment; no variable and no data migration is needed.
 - `dop-yard follow` sends each running wave to your account as it changes, and its final state when it ends ([ADR-0005](docs/adr/0005-follow.md)). It sends new and changed lanes and attempts, and with `--details` the content of each attempt once it ended.
 - `~/.config/dop/yard.toml` gives `follow` and `push` their runs directories, details and names to hide; details can be on for named directories only, and the command line wins. `push` takes `--no-details`.

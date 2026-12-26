@@ -27,7 +27,7 @@ import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
 import { openDesk } from "./desk";
 import { authenticate, expected, remember, returning, session, signIn } from "./signin";
-import { watchWave } from "./live";
+import { mayHaveContent, watchWave } from "./live";
 import { type Clock, momentFromQuery, momentOf, presentOf, type Recording, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
@@ -59,7 +59,7 @@ let demo = true; // the wave on the page is a public one
 let plan: Layout | null = null;
 /** A running wave's present moment is `Number.POSITIVE_INFINITY`: the views clamp it to their end. */
 let clock: Clock = { moment: 0, since: null };
-let arrived: number | null = null; // when the last change of a running wave came
+let arrived: number | null = null; // when the last change or sign of life of a running wave came
 let toLatest = false; // the wave ran while on the page, so one press leads back to its latest moment
 let followed: string | null = null;
 let leftWhilePlaying = false; // the replay stands while another view is on the page
@@ -155,11 +155,12 @@ function renderBoard(view: WaveView, data: Shown): void {
   $("empty").hidden = lanes.length > 0;
 }
 
-/** Fetch what the open attempt read and wrote, once. */
+/** Fetch what the open attempt read and wrote, once; `attempt` is the one as recorded. */
 function load(data: Shown, attempt: Attempt, key: string): void {
   if (contents.has(key)) return;
-  contents.set(key, data.details ? undefined : null);
-  if (!data.details) return;
+  const there = mayHaveContent(data, attempt);
+  contents.set(key, there ? undefined : null);
+  if (!there) return;
   const { lane, flow, step_id, started_at } = attempt;
   client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at, demo }).then(
     (detail) => {
@@ -189,7 +190,7 @@ function renderDetail(view: WaveView, data: Shown): void {
   // as recorded, not as the moment shows it
   const recorded = data.attempts.find((one) => attemptId(one) === opened) ?? attempt;
   const key = `${data.wave.run_id} ${attemptId(attempt)} ${recorded.ended_at} ${data.details}`;
-  load(data, attempt, key);
+  load(data, recorded, key);
   put($("detail-head"), attemptHead(attempt, view, lane?.label ?? "wave"));
   for (const name of TABS) {
     const button = $(`tab-${name}`);

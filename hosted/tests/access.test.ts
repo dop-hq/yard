@@ -290,6 +290,7 @@ test("every public function is known, so none misses the tests above", () => {
     "posts:markPosted",
     "posts:remove",
     "posts:sends",
+    "recordings:alive",
     "recordings:change",
     "recordings:discard",
     "recordings:held",

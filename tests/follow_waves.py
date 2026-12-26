@@ -171,6 +171,9 @@ class Yard:
         self.deaf = False  # calls arrive, their answers do not
         self.refuses: str | None = None  # why the yard takes no content
         self.dropped: list[str] = []
+        self.signs: list[str] = []  # the waves a sign of life came for
+        self.tries = 0  # every sign of life that was sent, whether it arrived or not
+        self.unsigned: str | None = None  # why the yard takes no sign of life
 
     def _reach(self, what: str) -> None:
         if self.down:
@@ -193,6 +196,13 @@ class Yard:
         rows = {name: list(wave[name].values()) for name in ("lanes", "attempts")}
         sent: dict[str, Any] = json.loads(json.dumps({**answer, **rows, "content": content}))
         return sent
+
+    def alive(self, run_id: str) -> None:
+        self.tries += 1
+        self._reach("alive")
+        if self.unsigned:
+            raise account.Refused(self.unsigned)
+        self.signs.append(run_id)
 
     def unfinished(self) -> list[str]:
         self._reach("unfinished")

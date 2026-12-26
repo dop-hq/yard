@@ -1,4 +1,4 @@
-"""The account at a hosted yard: sign in, send a wave, remove it again (ADR-0003, ADR-0005).
+"""The account at a hosted yard: sign in, send a wave, remove it again (ADR-0003, ADR-0005, ADR-0007).
 
 This module holds all of dop-yard's network access, and only `login`, `push`, `follow`, `remove`,
 `logout` and `post add` use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of
@@ -316,6 +316,12 @@ def change(part: dict[str, Any]) -> list[str]:
     """Send changes of a wave; returns the older waves the yard dropped to make room."""
     yard, token = signed_in()
     return [str(run_id) for run_id in call(yard, "mutation", "recordings:change", part, token)["dropped"]]
+
+
+def alive(run_id: str) -> None:
+    """Say that the running wave `run_id` is followed still, though nothing of it changed (ADR-0007)."""
+    yard, token = signed_in()
+    call(yard, "mutation", "recordings:alive", {"run_id": run_id}, token)
 
 
 def usage() -> dict[str, Any]:

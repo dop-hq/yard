@@ -5,6 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-12-26 |
 | **Package** | `hosted/` · amends the running waves of [ADR-0005](0005-follow.md), and H1 and H5 of [ADR-0002](0002-hosted-yard.md) |
+| **Amended by** | [ADR-0007](0007-sign-of-life.md): `follow` sends a sign of life, so a long step reads as running |
 
 ## Context
 

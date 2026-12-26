@@ -57,6 +57,7 @@ The workflow view asks `/api/workflow` once, when it loads; a reload reads the w
 
 `follow` looks every `15` s: it reads the running wave of each runs directory with `read_wave`, takes its `snapshot`, and sends the rows that differ from what the yard holds, with `read_attempt_prompt` and `read_attempt_log` for the content of an attempt that ended.
 It asks the yard what it holds at its start and after a failed call, and keeps that in memory only.
+A running wave of which nothing went for `60` s gets a sign of life, `recordings:alive`, after a look that saw its scheduler alive.
 
 ## Boundary to dopflow
 
