@@ -10,7 +10,8 @@ dop-yard [WAVE] [--runs-dir <dir>] [--policy <path>] [--workflow <path>] [--port
 dop-yard [WAVE] [--runs-dir <dir>] --export > recording.json
 dop-yard --version
 dop-yard login
-dop-yard push [WAVE] [--runs-dir <dir>] [--details]
+dop-yard push [WAVE] [--runs-dir <dir>] [--details | --no-details]
+dop-yard follow [--runs-dir <dir>]... [--details | --no-details] [--every <seconds>]
 ```
 
 ## Argument
@@ -36,21 +37,73 @@ A port in use ends the command with an `OSError` (`Address already in use`) befo
 
 ## An account at a hosted yard
 
-These four commands are the only ones that reach the network ([ADR-0003](../adr/0003-accounts.md)).
+These five commands and [`post add`](#posts) are the only ones that reach the network ([ADR-0003](../adr/0003-accounts.md), [ADR-0005](../adr/0005-follow.md)).
 
 | Command | Does |
 |---|---|
 | `dop-yard login [--yard <url>]` | shows an address and a code to confirm in the browser of any device, and keeps the session; an account is made there on the first visit |
 | `dop-yard push [WAVE]` | sends an ended wave to your account and prints its address (default: the latest wave) |
+| [`dop-yard follow`](#following-running-waves) | sends each running wave to your account as it changes, and its final state when it ends |
 | `dop-yard remove <run id>` | deletes that wave from your account; `--all` deletes every wave |
 | `dop-yard logout` | ends the session; the waves stay |
 
 - `push` sends what `--export` prints, and takes `--runs-dir`, `--policy`, and `--details` with `--hide`, which add [the content of attempts](#the-content-of-attempts).
+  `--no-details` keeps the content back when the [settings](#settings) turn it on.
+  With several runs directories in the settings, `push` takes `WAVE` from the one that holds it, and without `WAVE` the wave that started last.
 - A wave that you sent before is replaced.
 - When the account is full, its oldest waves go, and `push` names them; the [limits](hosted.md#accounts) are the yard's.
 - The session lies in `~/.config/dop/yard-session.json`, readable for you only; it belongs to one yard, and is renewed when it has to be.
 - `login` takes the yard of the project unless `--yard` names another one, which must use `https`, and asks before it signs in there.
 - A command that the yard or WorkOS refuses writes the reason to standard error and exits with `1`; so does `remove` for a wave the account does not hold.
+
+## Following running waves
+
+```bash
+dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-details] [--hide <word>]... [--every <seconds>]
+```
+
+`follow` runs until `Ctrl-C` stops it, and needs a sign-in.
+
+- It finds the wave that a scheduler runs in each runs directory, without being told its id, sends what changed at every look, and sends its final state when it ends; then it goes on with the next wave.
+  A wave that started and ended between two looks is sent as well; one that ended before `follow` started is not, unless your account still holds it as running.
+- `--runs-dir <dir>`: a runs directory, once or more (default: the [settings](#settings), else `paths.runs` of the policy).
+- `--policy <path>` / `-p`: the `policy.yaml` to read `paths.runs` from; it wins over the settings' `runs`.
+- `--details` / `--no-details`: add [the content of attempts](#the-content-of-attempts), each attempt's once after it ended (default: the settings, else not).
+- `--hide <word>`: with details, a name to replace, besides your user name and the settings' `hide`.
+- `--every <seconds>`: how often to look (default `15`, at least `1`).
+- It sends the lanes and attempts that are new or differ; the tokens and cost of what still runs go when it ended.
+- It writes nothing in a runs directory and takes no lock, so it never holds up or fails a run.
+- When the network or the yard fails, it says so once on standard error and tries again, less often the longer it fails; then it asks the yard what arrived, and sends the rest.
+  The same holds after a restart, so nothing that arrived goes twice.
+- A session that ended is named; after `dop-yard login` in another terminal, `follow` goes on.
+- A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again.
+- A wave without an end that no scheduler runs, as after a stop or a crash, is sent as `interrupted` at the second look.
+- A content session keeps at most `60000` bytes for the first attempt and less for each later one, so a wave's contents stay within what `push` keeps; when the yard refuses more, the wave goes on without content.
+- The page shows a wave once it ended.
+
+It prints the runs directories it reads, a line with the wave's address when it starts to follow one, and one when it has sent it whole.
+
+## Settings
+
+`follow` and `push` read their defaults from `~/.config/dop/yard.toml`, when there is one.
+
+```toml
+runs = ["~/projects/toy/.dopflow/runs", "~/projects/app/.dopflow/runs"]
+details = ["~/projects/toy"]
+hide = ["acme"]
+```
+
+| Key | Meaning |
+|---|---|
+| `runs` | the runs directories to read |
+| `details` | `true`, `false` (default), or directories such as repositories: content goes with the waves of the runs directories inside them, and no others |
+| `hide` | names that never leave the machine: replaced in park reasons and content, and a wave with one in a task id or a name of the workflow is not sent |
+
+- Paths are absolute, `~` included.
+- A command line option wins over the file: `--runs-dir`, `--policy`, `--details` and `--no-details`; `--hide` adds to `hide`.
+- A repository whose policy puts its runs outside it gets content only when the directory that holds them is named.
+- A file that does not read, or holds an unknown key or a value of another kind, ends the command with exit code `2` before anything is sent.
+- `dop-yard` never writes the file.
 
 ## Posts
 

@@ -1,4 +1,4 @@
-"""The recording of an ended wave: the metadata that may leave the machine (ADR-0002).
+"""The recording of a wave: the metadata that may leave the machine (ADR-0002).
 
 `recording` copies an allowlist of fields out of `dopflow.plugin`'s read models. A field that is not
 listed here stays on the machine, one that dopflow adds later included: no prompt, command, output,
@@ -217,27 +217,23 @@ def _pool(unit: UnitRead | None) -> str | None:
     return "/".join(_name("pool", part) for part in unit.pool.split("/", 1))
 
 
-def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None) -> dict[str, Any]:
-    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
-    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
+def snapshot(read: WaveRead, names: Scrubber | None = None) -> dict[str, Any]:
+    """The recording of `read` as it stands, without content. A wave that a scheduler runs has the
+    status `running` and no end; one that none runs is settled (`dop_yard.stopped`). With `names`, the
+    names it hides are replaced in the park reasons.
 
     Raises:
-        LookupError: no such wave.
-        ValueError: the wave still runs, or a name in it is a path, an address or a key.
+        ValueError: a name in the wave is a path, an address or a key, or one that `names` hides.
     """
-    wave = read_wave(runs_dir, run_id)
-    if wave is None:
-        raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
-    if wave.live:
-        raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
-    held, wave = wave, settle(wave)
+    wave = settle(read)
     workflow = wave.workflow
+    running = wave.live and wave.wave.finished_at is None
     data: dict[str, Any] = {
         "version": VERSION,
         "source": "recorded",
         "wave": {
             "run_id": wave.wave.run_id,
-            "status": wave.wave.status,
+            "status": "running" if running else wave.wave.status,
             "started_at": wave.wave.started_at,
             "finished_at": wave.wave.finished_at,
             **_totals(wave.wave),
@@ -251,12 +247,33 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
                 for name, steps in (workflow.flows if workflow else {}).items()
             ],
         },
-        "lanes": _lanes(wave, held),
+        "lanes": _lanes(wave, read),
         "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
     }
+    if names is not None:
+        _hide_names(data, names)
+    return data
+
+
+def recording(
+    runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None, names: Scrubber | None = None
+) -> dict[str, Any]:
+    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
+    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
+    Without `scrub`, `names` replaces the names it hides in the park reasons.
+
+    Raises:
+        LookupError: no such wave.
+        ValueError: the wave still runs, or a name in it is a path, an address or a key.
+    """
+    wave = read_wave(runs_dir, run_id)
+    if wave is None:
+        raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
+    if wave.live:
+        raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
+    data = snapshot(wave, scrub or names)
     if scrub is not None:
-        _hide_names(data, scrub)
-        data["details"] = details(runs_dir, wave, scrub)
+        data["details"] = details(runs_dir, settle(wave), scrub)
     return data
 
 

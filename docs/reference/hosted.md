@@ -21,6 +21,7 @@ flowchart LR
 - `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
 - `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
 - `waves:list` returns the stored waves, the latest first and at most `20`, without their content.
+- Both leave out a wave that has no end yet, as [`follow`](#running-waves) sends it, and so does `waves:detail`.
 - All three read the waves of the signed-in account, and the public ones for everybody else.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
@@ -116,7 +117,7 @@ The page takes its fonts and colour tokens from `src/dop_yard/static/app.css`.
 ## Accounts
 
 An account keeps waves that only it can read ([ADR-0003](../adr/0003-accounts.md)).
-[`dop-yard login`, `push`, `remove` and `logout`](cli.md#an-account-at-a-hosted-yard) use it from the command line.
+[`dop-yard login`, `push`, `follow`, `remove` and `logout`](cli.md#an-account-at-a-hosted-yard) use it from the command line.
 
 ```mermaid
 sequenceDiagram
@@ -154,6 +155,38 @@ To turn accounts on:
 
 Before `YARD_ACCOUNTS` becomes `everyone`, read [what that needs](../adr/0003-accounts.md#before-a-yard-opens-to-everyone).
 Until then turn sign-up off in the authentication section of the WorkOS dashboard once your own account exists, because the page offers the sign-in to every visitor.
+
+## Running waves
+
+[`dop-yard follow`](cli.md#following-running-waves) sends a wave while it runs ([ADR-0005](../adr/0005-follow.md)).
+
+```mermaid
+sequenceDiagram
+    participant D as dop-yard follow
+    participant C as Convex
+    D->>C: recordings:unfinished
+    D->>C: recordings:held, the wave's run id
+    C-->>D: what the account holds of it
+    D->>C: recordings:change, the workflow and the running wave
+    D->>C: recordings:change, new and changed rows
+    D->>C: recordings:change, the ended wave
+```
+
+| Function | Takes | Does |
+|---|---|---|
+| `recordings:change` | `run_id`, `lanes`, `gone`, `attempts`, `details`, and `head` (source and workflow) or `wave` when they differ | adds or replaces rows by the lane's key and the attempt's lane, flow, step and start, and drops the lanes of `gone` |
+| `recordings:held` | `run_id` | the wave, its workflow, lanes and attempts, and which attempts' content arrived; `null` when the account holds none |
+| `recordings:unfinished` | nothing | the run ids of the account's waves without an end, among the `20` latest |
+
+- Each takes the account from the token, one that the yard admits, as `push` does; `change` refuses a wave that the account does not hold, unless it brings `head` and `wave`, which make one.
+- A change that brings nothing is refused.
+- A change is one transaction: a row that belongs to no lane, a content without its attempt, or a limit that is passed refuses all of it.
+- Every row counts as sent each time it comes, and as kept by what it adds to the row it replaces.
+- A change that brings `wave` or `head`, or the wave's first content, writes the wave with its workflow anew, and all of it counts as sent.
+- An attempt that runs again, as after a resume, loses its content.
+- The table `tallies` holds what a followed wave counts, so a change of rows alone leaves the wave with its workflow as it is.
+- The same limits hold as for `push`, and a full account drops its oldest waves.
+- The page shows the wave once it ended.
 
 ## Retros and posts
 

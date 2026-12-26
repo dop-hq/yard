@@ -11,10 +11,12 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-from dopflow.plugin import resolve_runs_dir
+from dopflow.plugin import read_wave, resolve_runs_dir
 from typer.core import TyperGroup
 
 from dop_yard import __version__, account, posts
+from dop_yard import follow as following
+from dop_yard import settings as local
 from dop_yard.details import Scrubber
 from dop_yard.recording import recording
 from dop_yard.server import make_server
@@ -45,8 +47,8 @@ app = typer.Typer(
     name="yard",
     cls=ViewByDefault,
     help="Serve a live, read-only view of a dopflow wave, and a view of a workflow for review, on 127.0.0.1. "
-    "Without a command it is `view`. `login`, `push`, `remove` and `logout` keep waves in your account at a "
-    "hosted yard, and `post` drafts a post there; nothing else leaves the machine.",
+    "Without a command it is `view`. `login`, `push`, `follow`, `remove` and `logout` keep waves in your "
+    "account at a hosted yard, and `post` drafts a post there; nothing else leaves the machine.",
     add_completion=False,
 )
 
@@ -176,33 +178,85 @@ def login(
         typer.echo("this yard takes no waves of your account yet", err=True)
 
 
+def _settings() -> local.Settings:
+    try:
+        return local.load()
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc), param_hint="yard.toml") from exc
+
+
+def _runs_dirs(given: list[Path], policy: Path | None, settings: local.Settings) -> list[Path]:
+    """The runs directories of `--runs-dir`, else of `--policy`, else of the settings, else of the policy
+    that `dop` reads."""
+    if given:
+        found = given
+    elif policy is None and settings.runs:
+        found = list(settings.runs)
+    else:
+        found = [resolve_runs_dir(Path.cwd(), policy_path(policy))]
+    return list({directory.resolve(): directory for directory in found}.values())
+
+
+def _holding(directories: list[Path], wave: str | None) -> Path:
+    """The directory that holds `wave`, or without one the latest wave."""
+    if len(directories) == 1:
+        return directories[0]
+    latest: list[tuple[str, Path]] = []
+    for directory in directories:
+        try:
+            found = read_wave(directory, wave)
+        except LookupError:
+            continue
+        if found is not None:
+            latest.append((found.wave.started_at or "", directory))
+    return max(latest, key=lambda one: one[0])[1] if latest else directories[0]
+
+
+Details = Annotated[
+    bool | None,
+    typer.Option(
+        "--details/--no-details",
+        help="Also send prompts, outputs and sessions; they may hold your code. Default: the settings, else not",
+    ),
+]
+Hide = Annotated[
+    list[str] | None,
+    typer.Option("--hide", metavar="<word>", help="With --details: a name to replace, besides your user name"),
+]
+
+
+def _scrubbers(settings: local.Settings, hide: list[str] | None, content: bool) -> tuple[Scrubber | None, ...]:
+    """What replaces the hidden names in the metadata, and what passes over the content when some goes."""
+    if hide and not content:
+        raise typer.BadParameter("--hide belongs to --details", param_hint="--hide")
+    hidden = [*settings.hide, *(hide or [])]
+    names = Scrubber(hidden) if hidden else None
+    return names, Scrubber([Path.home().name, *hidden]) if content else None
+
+
 @app.command()
 def push(
     wave: Annotated[
         str | None, typer.Argument(help="A wave run id, or a unit run id for its wave; default: the latest")
     ] = None,
     runs_dir: Annotated[
-        Path | None, typer.Option("--runs-dir", help="Runs directory; default: `paths.runs` of the policy")
+        Path | None, typer.Option("--runs-dir", help="Runs directory; default: the settings, else the policy")
     ] = None,
     policy: Annotated[Path | None, typer.Option("--policy", "-p", help="policy.yaml to read `paths.runs` from")] = None,
-    with_details: Annotated[
-        bool, typer.Option("--details", help="Also send prompts, outputs and sessions; they may hold your code")
-    ] = False,
-    hide: Annotated[
-        list[str] | None,
-        typer.Option("--hide", metavar="<word>", help="With --details: a name to replace, besides your user name"),
-    ] = None,
+    with_details: Details = None,
+    hide: Hide = None,
 ) -> None:
     """Send an ended wave to your account: lanes, steps, times, costs and the reason a task was parked.
 
     A wave you sent before is replaced. When your account is full, its oldest waves go.
     """
-    if hide and not with_details:
-        raise typer.BadParameter("--hide belongs to --details", param_hint="--hide")
-    directory = runs_dir if runs_dir is not None else resolve_runs_dir(Path.cwd(), policy_path(policy))
-    scrub = Scrubber([Path.home().name, *(hide or [])]) if with_details else None
+    settings = _settings()
+    directories = _runs_dirs([runs_dir] if runs_dir else [], policy, settings)
     try:
-        data = recording(directory, wave, scrub)
+        directory = _holding(directories, wave)
+        content = settings.content(directory) if with_details is None else with_details
+        names, scrub = _scrubbers(settings, hide, content)
+        data = recording(directory, wave, scrub, names)
     except (LookupError, ValueError) as exc:
         raise typer.BadParameter(str(exc), param_hint="push") from exc
     try:
@@ -216,6 +270,45 @@ def push(
     if dropped:
         typer.echo(f"removed from the yard to make room: {', '.join(map(account.printable, dropped))}")
     typer.echo(f"your account holds {_megabytes(me['stored'])} of {_megabytes(me['quota'])}")
+
+
+@app.command()
+def follow(
+    runs_dir: Annotated[
+        list[Path] | None,
+        typer.Option("--runs-dir", help="Runs directory, once or more; default: the settings, else the policy"),
+    ] = None,
+    policy: Annotated[Path | None, typer.Option("--policy", "-p", help="policy.yaml to read `paths.runs` from")] = None,
+    with_details: Details = None,
+    hide: Hide = None,
+    every: Annotated[
+        float, typer.Option("--every", metavar="<seconds>", min=1, help="How often to look for changes")
+    ] = following.POLL_S,
+) -> None:
+    """Send each running wave to your account as it changes, and its final state when it ends.
+
+    It reads the runs directories and writes nothing there. Stop it with Ctrl-C.
+    """
+    settings = _settings()
+    sources = [
+        following.Source(directory, settings.content(directory) if with_details is None else with_details)
+        for directory in _runs_dirs(runs_dir or [], policy, settings)
+    ]
+    names, scrub = _scrubbers(settings, hide, any(source.content for source in sources))
+    try:
+        account.whoami()
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
+    for source in sources:
+        content = "with prompts, outputs and sessions" if source.content else "metadata only"
+        typer.echo(f"following {source.runs_dir}, {content}")
+    follower = following.Follower(
+        sources, say=typer.echo, warn=lambda text: typer.echo(f"dop-yard: {text}", err=True), names=names, scrub=scrub
+    )
+    try:
+        following.follow(follower, every)
+    except KeyboardInterrupt:
+        pass
 
 
 @app.command()

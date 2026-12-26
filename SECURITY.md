@@ -31,7 +31,8 @@ Somebody who signs in keeps waves that only their account reads ([ADR-0003](docs
 
 - **Who reads:** Convex checks the WorkOS token of every call and takes the account from it. No argument names an account, and a wave of another one looks like one that does not exist.
 - **Who else can read:** Convex, which stores the waves, and everyone with access to the Convex project. Send with `--details` only what may lie there.
-- **What leaves the machine:** only what `dop-yard push` sends. The view and `--export` stay offline.
+- **What leaves the machine:** only what `dop-yard push` and `dop-yard follow` send, and the posts of `post add`. The view and `--export` stay offline.
+- **`follow`:** it runs until you stop it and sends every wave that runs in the runs directories it reads ([ADR-0005](docs/adr/0005-follow.md)). With `--details`, or for the directories that `~/.config/dop/yard.toml` names in `details`, prompts, outputs and sessions of each ended attempt go without anybody reading them first. Name toy repositories only, and give a repository whose content may not go a runs directory outside them. It reads the runs directory and writes nothing there.
 - **The session:** `dop-yard` keeps it in `~/.config/dop/yard-session.json` with mode `0600`, and the page keeps its own in the browser's storage until you sign out. Whoever reads either acts as you; `dop-yard logout` and `Sign out` end them.
 
 ### Posts

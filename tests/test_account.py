@@ -16,10 +16,12 @@ from urllib.parse import parse_qs
 
 import pytest
 from dopflow.cli import app as dop
+from follow_waves import WAVE as RUNNING
+from follow_waves import Playback, Yard, journals
 from hosted_waves import WAVE, WAVES
 from typer.testing import CliRunner
 
-from dop_yard import account
+from dop_yard import account, settings
 from dop_yard.cli import app
 
 run = CliRunner().invoke
@@ -42,6 +44,19 @@ class Hosted:
         self.client: Any = {"id": "client_1", "open": False}
         self.me: Any = {"user": "user_1", "admitted": True, "stored": 1_240_000, "quota": 10_000_000}
         self.dropped: list[str] = []
+        self.yard = Yard()  # what `follow` sends
+
+    def follows(self, path: str, args: dict[str, Any]) -> tuple[int, Any]:
+        try:
+            if path == "recordings:change":
+                value: Any = {"dropped": self.yard.change(args)}
+            elif path == "recordings:held":
+                value = self.yard.held(args["run_id"])
+            else:
+                value = self.yard.unfinished()
+        except account.Refused as exc:
+            return 560, {"status": "error", "errorMessage": "Uncaught", "errorData": str(exc)}
+        return 200, {"status": "success", "value": value}
 
     def tokens(self) -> dict[str, str]:
         self.issued += 1
@@ -64,6 +79,8 @@ class Hosted:
             if args["grant_type"] == "refresh_token" and args["refresh_token"] != f"refresh-{self.issued}":
                 return 400, {"error": "invalid_grant"}
             return (400, {"error": self.pending.pop(0)}) if self.pending else (200, self.tokens())
+        if path in ("recordings:change", "recordings:held", "recordings:unfinished"):
+            return self.follows(path, args)
         values = {
             "access:client": self.client,
             "access:me": self.me if bearer else None,
@@ -333,3 +350,185 @@ def test_a_wave_and_options_still_mean_the_view(runs: list[str], words: list[str
         assert ours.output == mounted.output
     assert run(app, ["none", "--export", *runs]).exit_code == 2
     assert "push" in run(dop, ["yard", "--help"]).output
+
+
+def _follow(
+    monkeypatch: pytest.MonkeyPatch, playback: Playback, args: list[str], at: dict[int, Any] | None = None
+) -> Any:
+    """Run `follow` while the wave plays on: one more event before each look, and `at[n]` before the
+    `n`th of them. It is stopped three looks after the last event."""
+    times = [*playback.times, *[playback.times[-1]] * 3]
+    looks = iter(range(1, len(times)))
+    playback.until(times[0])
+
+    def sleep(_: float) -> None:
+        look = next(looks, None)
+        if look is None:
+            raise KeyboardInterrupt
+        if at and look in at:
+            at[look]()
+        playback.until(times[look])
+
+    monkeypatch.setattr("dop_yard.follow.time.sleep", sleep)
+    return run(app, ["follow", *args])
+
+
+def test_follow_sends_a_running_wave_and_its_end(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    state.lasts = 30  # every call renews the session
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs)])
+    assert result.exit_code == 0, result.output
+    assert f"following {playback.runs}, metadata only" in result.output
+    assert f"wave {RUNNING}: following it, {url}/?wave={RUNNING}" in result.output
+    assert f"wave {RUNNING}: ended and sent, {url}/?wave={RUNNING}" in result.output
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed"
+    assert state.yard.sent("details") == []
+    assert state.issued > len(state.yard.calls)
+
+
+def test_follow_outlasts_an_ended_session(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    state.lasts = 30
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+
+    def end() -> None:
+        state.fail["authenticate"] = (400, {"error": "invalid_grant"})
+
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs)], {10: end, 30: state.fail.clear})
+    assert result.exit_code == 0, result.output
+    assert result.output.count("your session has ended") == 1
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed"
+    ended = [(a["lane"], a["step_id"], a["started_at"]) for a in state.yard.sent("attempts") if a["ended_at"]]
+    assert len(ended) == len(set(ended)) == len(state.yard.waves[RUNNING]["attempts"])
+
+
+def test_follow_needs_a_sign_in(hosted: tuple[Hosted, str], tmp_path: Path) -> None:
+    result = run(app, ["follow", "--runs-dir", str(tmp_path)])
+    assert result.exit_code == 1 and "not signed in" in result.output
+    assert hosted[0].calls == []
+
+
+def _settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    path = tmp_path / "yard.toml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(settings, "SETTINGS", path)
+
+
+@pytest.mark.parametrize(
+    ("details", "args", "content"),
+    [
+        ("false", [], False),
+        ("true", [], True),
+        ("true", ["--no-details"], False),
+        ("false", ["--details"], True),
+        ('["{repo}"]', [], True),
+        ('["{other}"]', [], False),
+        ('["{repo}/.dopflow/runs/{wave}"]', [], False),  # a directory inside names no directory around it
+        ('["{other}"]', ["--details"], True),
+    ],
+)
+def test_the_settings_give_the_defaults_and_the_command_line_wins(
+    hosted: tuple[Hosted, str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    details: str,
+    args: list[str],
+    content: bool,
+) -> None:
+    state, url = hosted
+    _login(url)
+    repo, other = tmp_path / "toy", tmp_path / "toy-private"
+    runs = repo / ".dopflow" / "runs"
+    WAVES["names"](runs)
+    named = details.format(repo=repo, other=other, wave=WAVE)
+    _settings(tmp_path, monkeypatch, f'runs = ["{runs}"]\ndetails = {named}\n')
+    result = run(app, ["push", *args])
+    assert result.exit_code == 0, result.output
+    (sent,) = state.asked("recordings:push")
+    assert bool(sent["details"]) == content
+    result = _follow(monkeypatch, Playback(tmp_path / "live", journals()), args)
+    assert result.exit_code == 0, result.output
+    assert f"following {runs}, {'with prompts' if content else 'metadata only'}" in result.output
+
+
+def test_follow_reads_every_runs_directory_of_the_settings_unless_one_is_given(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    one, two = Playback(tmp_path / "one", journals()), tmp_path / "two"
+    _settings(tmp_path, monkeypatch, f'runs = ["{one.runs}", "{two}"]\ndetails = ["{one.runs}"]\n')
+    result = _follow(monkeypatch, one, [])
+    assert f"following {one.runs}, with prompts" in result.output
+    assert f"following {two}, metadata only" in result.output
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed" and state.yard.sent("details")
+    result = _follow(monkeypatch, one, ["--runs-dir", str(two)])
+    assert str(one.runs) not in result.output
+
+
+def test_push_takes_the_latest_wave_of_the_runs_directories_of_the_settings(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    older, newer = tmp_path / "older", tmp_path / "newer"
+    WAVES["names"](older)
+    Playback(newer, journals(later=86_400, wave="20261202-1000-cccc")).all()
+    _settings(tmp_path, monkeypatch, f'runs = ["{older}", "{newer}"]\n')
+    assert run(app, ["push"]).exit_code == 0
+    assert run(app, ["push", WAVE]).exit_code == 0
+    assert [sent["wave"]["run_id"] for sent in state.asked("recordings:push")] == ["20261202-1000-cccc", WAVE]
+    assert run(app, ["push", "--runs-dir", str(older)]).exit_code == 0
+    assert state.asked("recordings:push")[-1]["wave"]["run_id"] == WAVE
+
+
+def test_the_names_of_the_settings_stay_on_the_machine(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    playback.all()
+    for journal in playback.runs.glob("*/logs/*"):
+        journal.write_text("acme and zephyr\n", encoding="utf-8")
+    _settings(tmp_path, monkeypatch, f'runs = ["{playback.runs}"]\nhide = ["acme"]\n')
+    assert run(app, ["push", "--details", "--hide", "zephyr"]).exit_code == 0
+    sent = json.dumps(state.asked("recordings:push") + state.asked("recordings:pushMore"))
+    assert "[name] and [name]" in sent and "acme" not in sent and "zephyr" not in sent
+    result = run(app, ["push", "--hide", "zephyr"])
+    assert result.exit_code == 2 and "--hide belongs to --details" in result.output
+    _settings(tmp_path, monkeypatch, f'runs = ["{playback.runs}"]\nhide = ["T-1"]\n')
+    result = run(app, ["push"])  # also without content a hidden name does not go out
+    assert result.exit_code == 2 and "'T-1' stands in a task id" in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'hid = ["acme"]',
+        'hide = "acme"',
+        "hide = [1]",
+        'details = "yes"',
+        'runs = ["relative/runs"]',
+        "details = [",
+    ],
+)
+def test_settings_that_do_not_read_send_nothing(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, text: str
+) -> None:
+    state, url = hosted
+    _login(url)
+    before = len(state.calls)
+    WAVES["names"](tmp_path / "runs")
+    _settings(tmp_path, monkeypatch, text)
+    for command in (["push"], ["follow"]):
+        result = run(app, [*command, "--runs-dir", str(tmp_path / "runs")])
+        assert result.exit_code == 2 and "yard.toml" in result.output
+    assert len(state.calls) == before

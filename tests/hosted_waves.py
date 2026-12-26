@@ -1,6 +1,7 @@
 """Waves whose exports the hosted store has to accept, and the fixtures its tests load.
 
-`tests/test_export.py` keeps the fixtures equal to what the export prints. Write them with
+`tests/test_export.py` keeps the fixtures equal to what the export prints, and `tests/test_follow.py`
+keeps `follow.json` equal to what `dop-yard follow` sends. Write them with
 
     uv run python tests/hosted_waves.py
 """
@@ -13,8 +14,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from follow_waves import SINCE, Playback, Yard, journals
+from follow_waves import WAVE as FOLLOWED
 from test_recording import _done, _start, _write
 
+from dop_yard.follow import Follower, Source
 from dop_yard.recording import recording
 
 FIXTURES = Path(__file__).parent.parent / "hosted" / "tests" / "fixtures"
@@ -160,7 +164,22 @@ def export(name: str) -> dict[str, Any]:
         return recording(Path(tmp), WAVE)
 
 
+def followed() -> dict[str, Any]:
+    """What `follow` sends of a wave of 214 attempts from its start to its end, looking after every
+    event, and what `push` sends of it once it ended."""
+    with tempfile.TemporaryDirectory() as tmp:
+        yard, warned = Yard(), list[str]()
+        watch = Follower([Source(Path(tmp))], say=lambda _: None, warn=warned.append, yard=yard, since=SINCE)
+        playback = Playback(Path(tmp), journals(units=26, wave_steps=6))
+        for at in playback.times:
+            playback.until(at)
+            watch.poll()
+        assert not warned and not watch.waves, warned
+        return {"calls": yard.calls, "pushed": recording(Path(tmp), FOLLOWED)}
+
+
 if __name__ == "__main__":
     FIXTURES.mkdir(exist_ok=True)
     for name in WAVES:
         (FIXTURES / f"{name}.json").write_text(json.dumps(export(name), indent=1) + "\n", encoding="utf-8")
+    (FIXTURES / "follow.json").write_text(json.dumps(followed(), separators=(",", ":")) + "\n", encoding="utf-8")

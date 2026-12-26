@@ -1,7 +1,7 @@
-"""The account at a hosted yard: sign in, send an ended wave, remove it again (ADR-0003).
+"""The account at a hosted yard: sign in, send a wave, remove it again (ADR-0003, ADR-0005).
 
-This module holds all of dop-yard's network access, and only `login`, `push`, `remove`, `logout` and
-`post add` use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of
+This module holds all of dop-yard's network access, and only `login`, `push`, `follow`, `remove`,
+`logout` and `post add` use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of
 WorkOS and calls the yard's public Convex functions over HTTP. The session lies in one file that only
 its user may read.
 """
@@ -37,6 +37,10 @@ _DEVICE = "urn:ietf:params:oauth:grant-type:device_code"
 
 class AccountError(Exception):
     """What went wrong, in words for the user."""
+
+
+class Refused(AccountError):
+    """The yard took the call and said no."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -104,7 +108,8 @@ def call(yard: str, kind: str, path: str, args: dict[str, Any], token: str | Non
     if status == 401:
         raise AccountError("the yard does not accept your session; run `dop-yard login`")
     reason = answer.get("errorData") or answer.get("errorMessage") or answer.get("message") or f"status {status}"
-    raise AccountError(f"the yard refused: {printable(str(reason))}")
+    refusal = Refused if answer.get("status") == "error" else AccountError
+    raise refusal(f"the yard refused: {printable(str(reason))}")
 
 
 def printable(text: str) -> str:
@@ -273,8 +278,44 @@ def push(recording: dict[str, Any]) -> tuple[str, list[str]]:
     for path, args in parts(recording):
         yard, token = signed_in()
         dropped = [str(run_id) for run_id in call(yard, "mutation", path, args, token)["dropped"]]
-    query = urllib.parse.urlencode({"wave": recording["wave"]["run_id"]})
-    return f"{yard}/?{query}", dropped
+    return _page(yard, recording["wave"]["run_id"]), dropped
+
+
+def _page(yard: str, run_id: str) -> str:
+    return f"{yard}/?{urllib.parse.urlencode({'wave': run_id})}"
+
+
+# ---------------------------------------------------------------- what `follow` asks (dop_yard.follow)
+
+
+def whoami() -> tuple[str, str]:
+    """The yard of the session and its account's id, read from the machine."""
+    session = _read()
+    return session["yard"], session["user"]
+
+
+def wave_url(run_id: str) -> str:
+    """Where the page shows the wave `run_id`."""
+    return _page(whoami()[0], run_id)
+
+
+def held(run_id: str) -> dict[str, Any] | None:
+    """What the account holds of the wave `run_id`, without its content; None when it holds none."""
+    yard, token = signed_in()
+    answer = call(yard, "query", "recordings:held", {"run_id": run_id}, token)
+    return answer if isinstance(answer, dict) else None
+
+
+def unfinished() -> list[str]:
+    """The run ids of the account's waves that have no end yet."""
+    yard, token = signed_in()
+    return [str(run_id) for run_id in call(yard, "query", "recordings:unfinished", {}, token)]
+
+
+def change(part: dict[str, Any]) -> list[str]:
+    """Send changes of a wave; returns the older waves the yard dropped to make room."""
+    yard, token = signed_in()
+    return [str(run_id) for run_id in call(yard, "mutation", "recordings:change", part, token)["dropped"]]
 
 
 def usage() -> dict[str, Any]:

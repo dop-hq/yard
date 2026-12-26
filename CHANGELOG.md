@@ -6,6 +6,12 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ## Unreleased
 
+### Running waves
+
+- `dop-yard follow` sends each running wave to your account as it changes, and its final state when it ends ([ADR-0005](docs/adr/0005-follow.md)). It sends new and changed lanes and attempts, and with `--details` the content of each attempt once it ended. The page shows the wave once it ended.
+- `~/.config/dop/yard.toml` gives `follow` and `push` their runs directories, details and names to hide; details can be on for named directories only, and the command line wins. `push` takes `--no-details`.
+- **For a deployment of the hosted yard:** it gets the functions `recordings:change`, `recordings:held` and `recordings:unfinished` and the table `tallies` with its next deployment; no variable and no data migration is needed.
+
 ### Posts to X
 
 - **Breaking for a deployment of the hosted yard:** it needs the Convex variable `WORKOS_API_KEY`; a yard that does not post sets it to `none` before its next deployment.

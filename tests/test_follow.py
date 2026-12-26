@@ -1,0 +1,374 @@
+"""`dop-yard follow`: what of a running wave goes to the account, and when."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import stat
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key
+from hosted_waves import FIXTURES, followed
+
+from dop_yard import account
+from dop_yard.details import Scrubber
+from dop_yard.follow import Follower, Held, Source, _calls, changes, follow
+from dop_yard.recording import recording
+
+
+def follower(runs: Path, yard: Yard, content: bool = False, **more: Any) -> tuple[Follower, list[str]]:
+    said: list[str] = []
+    scrub = Scrubber(["someone", "acme"]) if content else None
+    made = Follower(
+        [Source(runs, content)], say=said.append, warn=said.append, scrub=scrub, yard=yard, since=SINCE, **more
+    )
+    return made, said
+
+
+def play(playback: Playback, watch: Follower, start: int = 0, stop: int | None = None) -> None:
+    """Look once after every event time of the wave from `start` to `stop`."""
+    for at in playback.times[start:stop]:
+        playback.until(at)
+        watch.poll()
+
+
+def stored(yard: Yard, run_id: str = WAVE) -> dict[str, Any]:
+    """What the yard holds, as a recording with its rows in a fixed order."""
+    wave = yard.waves[run_id]
+    lanes = sorted(wave["lanes"].values(), key=lambda lane: (lane["order"], lane["key"]))
+    attempts = sorted(wave["attempts"].values(), key=key)
+    return {"wave": wave["wave"], "workflow": wave["workflow"], "lanes": lanes, "attempts": attempts}
+
+
+def exported(runs: Path, run_id: str = WAVE) -> dict[str, Any]:
+    data = recording(runs, run_id)
+    lanes = sorted(data["lanes"], key=lambda lane: (lane["order"], lane["key"]))
+    attempts = sorted(data["attempts"], key=key)
+    return {"wave": data["wave"], "workflow": data["workflow"], "lanes": lanes, "attempts": attempts}
+
+
+def test_a_running_wave_is_found_sent_and_ended_and_the_next_one_follows(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard)
+    watch.poll()  # nothing there yet
+    first = Playback(tmp_path, journals())
+    play(first, watch, stop=8)
+    assert yard.waves[WAVE]["wave"] == {**yard.waves[WAVE]["wave"], "status": "running", "finished_at": None}
+    assert [a["status"] for a in yard.waves[WAVE]["attempts"].values()].count("running") > 0
+    assert "following it, https://yard.example/?wave=" + WAVE in said[0]
+    play(first, watch, start=8)
+    assert stored(yard) == exported(tmp_path)
+    assert yard.waves[WAVE]["wave"]["status"] == "completed"
+    assert said[-1] == f"wave {WAVE}: ended and sent, https://yard.example/?wave={WAVE}"
+    calls = len(yard.calls)
+    watch.poll()
+    assert len(yard.calls) == calls and not watch.waves
+    play(Playback(tmp_path, journals(wave=NEXT, later=36_000)), watch)
+    assert stored(yard, NEXT) == exported(tmp_path, NEXT)
+
+
+def test_only_what_changed_is_sent(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals(units=1))
+    play(playback, watch, stop=4)
+    before = len(yard.calls)
+    watch.poll()
+    assert len(yard.calls) == before  # nothing happened
+    play(playback, watch, start=4, stop=5)  # the first attempt ends
+    (part,) = yard.calls[before:]
+    assert [(a["step_id"], a["status"]) for a in part["attempts"]] == [("plan", "completed")]
+    assert not part["lanes"] and not part["gone"] and "wave" not in part and "head" not in part
+    play(playback, watch, start=5)
+    sends = Counter(key(a) for a in yard.sent("attempts"))
+    assert set(sends.values()) == {2}  # once running, once ended
+    queued = "unit:wave/lanes:T-1"  # the unit before it started its run
+    assert Counter(lane["key"] for lane in yard.sent("lanes")) == {queued: 1, f"{WAVE[:13]}-u000": 2}
+    assert yard.sent("gone") == [queued]
+
+
+def test_a_wave_that_ran_and_ended_between_two_looks_is_sent_and_an_older_one_is_not(tmp_path: Path) -> None:
+    Playback(tmp_path, journals(wave="20261130-1000-0000", later=-90_000)).all()
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    watch.poll()
+    assert not yard.waves and "held" not in yard.asked
+    Playback(tmp_path, journals()).all()
+    watch.poll()
+    assert stored(yard) == exported(tmp_path)
+
+
+def test_a_wave_that_no_scheduler_runs_is_ended_at_the_second_look(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=10)
+    playback.scheduler(False)  # `dop` stopped
+    watch.poll()
+    assert yard.waves[WAVE]["wave"]["finished_at"] is None
+    watch.poll()
+    assert yard.waves[WAVE]["wave"]["status"] == "interrupted"
+    assert stored(yard) == exported(tmp_path)
+    playback.scheduler(True)  # and a resume takes it up again
+    watch.poll()
+    assert yard.waves[WAVE]["wave"]["status"] == "running"
+
+
+def test_a_follow_that_starts_again_sends_nothing_twice(tmp_path: Path) -> None:
+    yard = Yard()
+    playback = Playback(tmp_path, journals())
+    watch, _ = follower(tmp_path, yard, content=True)
+    play(playback, watch, stop=12)
+    again, _ = follower(tmp_path, yard, content=True)
+    before = len(yard.calls)
+    again.poll()
+    assert len(yard.calls) == before
+    playback.all()  # it ends while no `follow` runs
+    last, said = follower(tmp_path, yard, content=True)
+    last.poll()
+    assert stored(yard) == exported(tmp_path)
+    assert "ended and sent" in said[-1]
+    ended = Counter(key(a) for a in yard.sent("attempts") if a["ended_at"])
+    assert set(ended.values()) == {1}
+    assert set(Counter(key(d) for d in yard.sent("details")).values()) == {1}
+
+
+@pytest.mark.parametrize("trouble", ["down", "deaf"])
+def test_follow_goes_on_after_a_lost_network_without_sending_twice(tmp_path: Path, trouble: str) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard, content=True)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=6)
+    yard.down, yard.deaf = ("yard.example cannot be reached", False) if trouble == "down" else (None, True)
+    play(playback, watch, start=6, stop=7 if trouble == "deaf" else 14)
+    yard.down, yard.deaf = None, False
+    for _ in range(8):  # the looks between two tries
+        watch.poll()
+    play(playback, watch, start=7 if trouble == "deaf" else 14)
+    for _ in range(8):
+        watch.poll()
+    assert stored(yard) == exported(tmp_path)
+    assert len([line for line in said if "trying again" in line]) == 1
+    assert set(Counter(key(a) for a in yard.sent("attempts") if a["ended_at"]).values()) == {1}
+    assert set(Counter(key(d) for d in yard.sent("details")).values()) == {1}
+
+
+def test_a_failing_wave_is_tried_less_often(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    playback.until(playback.times[5])
+    watch.poll()
+    yard.down = "no network"
+    playback.until(playback.times[9])
+    tries = []
+    for look in range(40):
+        before = watch.waves[tmp_path, WAVE].failures
+        watch.poll()
+        if watch.waves[tmp_path, WAVE].failures != before:
+            tries.append(look)
+    assert tries == [0, 1, 3, 7, 15, 23, 31, 39]
+
+
+def test_without_details_no_content_is_sent(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    play(Playback(tmp_path, journals()), watch)
+    assert yard.sent("details") == []
+    assert "someone" not in json.dumps(yard.calls) and "acme" not in json.dumps(yard.calls)
+
+
+def test_with_details_each_ended_attempt_sends_its_content_once_as_push_would(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, journals()), watch)
+    for call in yard.calls:  # the content of an attempt comes with its end
+        ended = {key(a) for a in call["attempts"] if a["ended_at"]}
+        assert {key(d) for d in call["details"]} == ended
+    sent = sorted(yard.sent("details"), key=key)
+    assert sent == sorted(recording(tmp_path, WAVE, Scrubber(["someone", "acme"]))["details"], key=key)
+    assert "/home/" not in json.dumps(sent) and "someone@" not in json.dumps(sent)
+    assert "[name]: ok" in json.dumps(sent)
+
+
+def test_a_refused_content_leaves_the_wave_followed(tmp_path: Path) -> None:
+    yard = Yard()
+    yard.refuses = "the yard refused: this wave is larger than the 10 MB one may take here"
+    watch, said = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, journals()), watch)
+    for _ in range(3):
+        watch.poll()
+    assert stored(yard) == exported(tmp_path) and yard.sent("details") == []
+    assert len([line for line in said if "without further content" in line]) == 1
+
+
+def test_a_wave_removed_from_the_account_is_not_sent_again(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=6)
+    del yard.waves[WAVE]
+    play(playback, watch, start=6)
+    assert WAVE not in yard.waves
+    assert len([line for line in said if "no longer in your account" in line]) == 1
+
+
+def test_another_account_gets_the_whole_wave(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=12)
+    yard.user, yard.waves = "user_2", {}  # `login` as somebody else
+    play(playback, watch, start=12)
+    assert stored(yard) == exported(tmp_path)
+
+
+def test_a_hidden_name_in_a_task_keeps_the_wave_and_follow_runs_on(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard, names=Scrubber(["T-1"]))
+    play(Playback(tmp_path, journals()), watch, stop=8)
+    assert "T-1" not in json.dumps(yard.calls) and any("'T-1'" in line for line in said)
+
+
+def test_a_broken_journal_does_not_end_follow(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=6)
+    journal = tmp_path / WAVE / "events.jsonl"
+    good = journal.read_text(encoding="utf-8")
+    journal.write_text("{ broken\n" + good, encoding="utf-8")
+    watch.poll()
+    assert said[-1]
+    journal.write_text(good, encoding="utf-8")
+    play(playback, watch, start=6)
+    for _ in range(8):
+        watch.poll()
+    assert stored(yard) == exported(tmp_path)
+
+
+@contextmanager
+def read_only(root: Path) -> Iterator[None]:
+    paths = [root, *root.rglob("*")]
+    modes = [path.stat().st_mode for path in paths]
+    for path, mode in zip(paths, modes, strict=True):
+        path.chmod(mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        yield
+    finally:
+        for path, mode in zip(paths, modes, strict=True):
+            path.chmod(mode)
+
+
+def fingerprint(root: Path) -> dict[str, tuple[str, int]]:
+    return {
+        str(path.relative_to(root)): (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_mtime_ns)
+        if path.is_file()
+        else ("", path.stat().st_mtime_ns)
+        for path in [root, *root.rglob("*")]
+    }
+
+
+def test_follow_reads_the_runs_directory_and_writes_nothing_there(tmp_path: Path) -> None:
+    yard = Yard()
+    runs = tmp_path / "runs"
+    playback = Playback(runs, journals())
+    watch, _ = follower(runs, yard, content=True)
+    for count, at in enumerate(playback.times):
+        playback.until(at)
+        if count % 9:
+            continue
+        before = fingerprint(runs)
+        with read_only(runs):
+            watch.poll()
+        assert fingerprint(runs) == before
+    watch.poll()
+    assert stored(yard) == exported(runs)
+
+
+def test_follow_looks_until_it_is_stopped(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 3:
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        follow(watch, 7, sleep)
+    assert waits == [7, 7, 7]
+
+
+def test_large_changes_go_in_parts_and_an_attempt_keeps_its_content() -> None:
+    groups: list[list[tuple[str, Any]]] = [
+        [("attempts", {"n": n}), ("details", {"n": n, "text": "x" * 90_000})] for n in range(30)
+    ]
+    calls = _calls("w", [[("lanes", {"key": "a"})], *groups])
+    assert len(calls) > 2
+    assert all(len(json.dumps(call)) <= account.PART_BYTES + 1_000 for call in calls)
+    assert [[a["n"] for a in c["attempts"]] for c in calls] == [[d["n"] for d in c["details"]] for c in calls]
+    assert [a["n"] for c in calls for a in c["attempts"]] == list(range(30))
+    assert all(len(c["attempts"]) <= 100 for c in _calls("w", [[("attempts", {})] for _ in range(250)]))
+
+
+def test_the_fixture_of_the_stores_test_is_what_follow_sends_of_214_attempts() -> None:
+    """`hosted/tests/follow.test.ts` counts these calls against one push of the ended wave."""
+    sent = followed()
+    assert len(sent["pushed"]["attempts"]) == 214
+    assert json.loads((FIXTURES / "follow.json").read_text(encoding="utf-8")) == sent
+
+
+def test_a_park_reason_is_replaced_as_push_replaces_it(tmp_path: Path) -> None:
+    events = journals()
+    run = next(run_id for run_id in events if run_id != WAVE)
+    end = next(event for event in events[run] if event["event"] == "node_completed")
+    end["outputs"] = {"task.park": {"kind": "question", "reason": "Does someone want acme?"}}
+    unit = next(e for e in events[WAVE] if e["event"] == "unit_run_ended" and e["run_id"] == run)
+    unit |= {"status": "parked", "landed": False}
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, events), watch)
+    assert yard.waves[WAVE]["lanes"][run]["park"]["reason"] == "Does [name] want [name]?"
+    pushed = recording(tmp_path, WAVE, Scrubber(["someone", "acme"]))
+    assert stored(yard)["lanes"] == sorted(pushed["lanes"], key=lambda lane: (lane["order"], lane["key"]))
+
+
+def test_content_that_does_not_read_holds_no_metadata_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object) -> None:
+        raise ValueError("no log of this shape")
+
+    monkeypatch.setattr("dop_yard.follow.detail_of", broken)
+    yard = Yard()
+    watch, said = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, journals()), watch)
+    assert stored(yard) == exported(tmp_path) and not watch.waves
+    assert any("no log of this shape" in line for line in said)
+
+
+def test_many_lanes_that_get_their_runs_at_once_stay_within_the_yards_lanes() -> None:
+    """As after a long loss of the network: the queued lanes go before those of their runs come."""
+    tasks = [f"T-{n}" for n in range(150)]
+
+    def lane(name: str) -> dict[str, Any]:
+        return {"key": name, "finished_at": None}
+
+    wave = {"run_id": WAVE, "finished_at": None}
+    head = {"source": "recorded", "workflow": {}}
+    queued = {f"unit:wave/lanes:{task}": lane(f"unit:wave/lanes:{task}") for task in tasks}
+    held = Held(wave=wave, head=head, lanes=dict(queued))
+    data = {**head, "wave": wave, "lanes": [lane(f"run-{task}") for task in tasks], "attempts": []}
+    yard = Yard()
+    yard.waves[WAVE] = {"lanes": queued, "attempts": {}, "details": {}}
+    calls = changes(data, held, None)
+    assert len(calls) > 1
+    for call in calls:
+        yard.change(call)
+    assert list(yard.waves[WAVE]["lanes"]) == [f"run-{task}" for task in tasks]
+    assert len(tasks) <= MAX_LANES < 2 * len(tasks)

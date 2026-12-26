@@ -4,9 +4,15 @@ import { reader } from "./access";
 import { detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, shownValidator } from "./recording";
 
 // A signed-in account reads its own waves here, everybody else the public ones; `demo` asks for the
-// public ones in either case. A wave of another account is as absent as one that never was.
+// public ones in either case. A wave of another account is as absent as one that never was. The page
+// draws ended waves only, so one that still runs is left out until it ended (ADR-0005).
 
 const demo = v.optional(v.boolean());
+
+/** Whether all of a wave is here and it has an end. */
+const shows = <W extends { loading?: boolean; finished_at: string | null }>(
+  wave: W,
+): wave is W & { finished_at: string } => !wave.loading && wave.finished_at !== null;
 
 /**
  * The wave `run_id` names, or the latest one, as the page draws it: the wave's totals for the
@@ -26,7 +32,7 @@ export const show = query({
             .order("desc")
             .take(10)
         : await waves.withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id)).collect();
-    const wave = found.find((one) => one && !one.loading);
+    const wave = found.find(shows);
     if (!wave) return null;
     const lanes = await ctx.db
       .query("lanes")
@@ -44,7 +50,7 @@ export const show = query({
       wave: totals,
       workflow,
       lanes: lanes.map(({ _id, _creationTime, wave, ...lane }) => lane),
-      attempts: attempts.map(({ _id, _creationTime, wave, ...attempt }) => attempt),
+      attempts: attempts.map(({ _id, _creationTime, wave, content, ...attempt }) => attempt),
       details,
     };
   },
@@ -62,7 +68,7 @@ export const list = query({
       .order("desc")
       .take(MAX_LISTED);
     return waves
-      .filter((wave) => !wave.loading)
+      .filter(shows)
       .map(({ run_id, status, started_at, workflow }) => ({ run_id, status, started_at, workflow: workflow.name }));
   },
 });
@@ -84,7 +90,7 @@ export const detail = query({
       .query("waves")
       .withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id))
       .collect();
-    const wave = versions.find((one) => !one.loading);
+    const wave = versions.find(shows);
     if (!wave) return null;
     const found = await ctx.db
       .query("details")

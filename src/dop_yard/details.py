@@ -194,7 +194,15 @@ def _size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False).encode())
 
 
-def _detail(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -> dict[str, Any]:
+def share(before: int) -> int:
+    """The bytes an attempt's content may take in a wave that still grows, when `before` of them came
+    ahead of it: less the more there are, so all of them together stay within `WAVE_BYTES`."""
+    return WAVE_BYTES * 100 // (100 + before) ** 2
+
+
+def detail_of(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -> dict[str, Any]:
+    """The input, outputs and session of `attempt`, passed through `scrub`; the session keeps its first
+    steps until the whole takes `limit` bytes."""
     prompt = read_attempt_prompt(runs_dir, attempt.run_id, attempt.node_id, attempt.attempt, attempt.task_id)
     text = prompt if prompt is not None else attempt.cmd
     outputs = list(attempt.outputs.items())
@@ -230,4 +238,4 @@ def details(runs_dir: Path, wave: WaveRead, scrub: Scrubber) -> list[dict[str, A
     """
     attempts = [attempt for run in (wave.wave, *wave.runs) for attempt in run.attempts]
     limit = min(ATTEMPT_BYTES, WAVE_BYTES // max(1, len(attempts)))
-    return [_detail(runs_dir, attempt, scrub, limit) for attempt in attempts]
+    return [detail_of(runs_dir, attempt, scrub, limit) for attempt in attempts]

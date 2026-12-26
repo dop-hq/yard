@@ -1,0 +1,351 @@
+"""`dop-yard follow`: send a running wave to the account as it changes (ADR-0005).
+
+It reads the runs directories through `dopflow.plugin` as the view does, writes nothing there and
+takes no lock, so no run waits for it or fails by it. Each look sends the lanes and attempts that the
+yard does not hold as they are, and the content of an attempt once it ended. What the yard holds is
+asked of the yard: after a lost call, and by a `follow` that starts again, so what arrived is not sent
+twice. `dop_yard.account` does all of the network.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+from dopflow.plugin import AttemptRead, WaveRead, read_wave
+
+from dop_yard import account
+from dop_yard.details import Scrubber, detail_of, share
+from dop_yard.recording import snapshot
+from dop_yard.stopped import settle
+
+POLL_S = 15.0
+PART_ITEMS = 100  # rows of one call, so one transaction of the yard takes it
+RETRY_POLLS = 8  # the most looks between two tries of a wave that failed
+_TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
+_LISTS = ("lanes", "gone", "attempts", "details")
+
+Key = tuple[str, str, str, str]  # lane, flow, step, start: what names an attempt and its content
+
+
+class Yard(Protocol):
+    """What `follow` asks of the account at the yard; `dop_yard.account` is one."""
+
+    def whoami(self) -> tuple[str, str]: ...
+    def held(self, run_id: str) -> dict[str, Any] | None: ...
+    def unfinished(self) -> list[str]: ...
+    def change(self, part: dict[str, Any]) -> list[str]: ...
+    def wave_url(self, run_id: str) -> str: ...
+
+
+@dataclass(frozen=True)
+class Source:
+    """A runs directory and whether its waves go with the content of their attempts."""
+
+    runs_dir: Path
+    content: bool = False
+
+
+def _key(row: dict[str, Any]) -> Key:
+    return (row["lane"], row["flow"], row["step_id"], row["started_at"])
+
+
+def _news(row: dict[str, Any], held: dict[str, Any] | None, end: str) -> bool:
+    """Whether a yard that holds `held` does not know `row`. The tokens and cost of what still runs
+    change with every look, so they alone are no news; they go once it ended, which `end` says."""
+    if held is None or row[end] is not None:
+        return row != held
+    return any(value != held.get(name) for name, value in row.items() if name not in _TOTALS)
+
+
+@dataclass
+class Held:
+    """What the yard holds of a wave."""
+
+    wave: dict[str, Any]
+    head: dict[str, Any]  # its source and workflow
+    lanes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    attempts: dict[Key, dict[str, Any]] = field(default_factory=dict)
+    content: set[Key] = field(default_factory=set)
+
+    @classmethod
+    def of(cls, answer: dict[str, Any]) -> Held:
+        return cls(
+            wave=answer["wave"],
+            head={"source": answer["source"], "workflow": answer["workflow"]},
+            lanes={lane["key"]: lane for lane in answer["lanes"]},
+            attempts={_key(attempt): attempt for attempt in answer["attempts"]},
+            content={_key(attempt) for attempt in answer["content"]},
+        )
+
+    def took(self, call: dict[str, Any]) -> None:
+        """Note that `call` arrived."""
+        self.wave = call.get("wave", self.wave)
+        self.head = call.get("head", self.head)
+        for key in call["gone"]:
+            self.lanes.pop(key, None)
+        self.lanes |= {lane["key"]: lane for lane in call["lanes"]}
+        for attempt in call["attempts"]:
+            self.attempts[_key(attempt)] = attempt
+            if attempt["ended_at"] is None:
+                self.content.discard(_key(attempt))
+        self.content |= {_key(detail) for detail in call["details"]}
+
+
+def _call(run_id: str) -> dict[str, Any]:
+    return {"run_id": run_id, **{name: [] for name in _LISTS}}
+
+
+def _calls(run_id: str, groups: list[list[tuple[str, Any]]]) -> list[dict[str, Any]]:
+    """The calls of `recordings:change` that carry `groups`, each about `account.PART_BYTES`; what one
+    group holds, such as an attempt and its content, goes in one call."""
+    calls: list[dict[str, Any]] = []
+    room = items = 0
+    for group in groups:
+        size = sum(len(json.dumps(item, ensure_ascii=False).encode()) for _, item in group)
+        if not calls or size > room or items + len(group) > PART_ITEMS:
+            calls.append(_call(run_id))
+            room, items = account.PART_BYTES, 0
+        for name, item in group:
+            calls[-1][name].append(item)
+        room -= size
+        items += len(group)
+    return calls
+
+
+def changes(
+    data: dict[str, Any], held: Held, content: Callable[[Key, int], dict[str, Any] | None] | None
+) -> list[dict[str, Any]]:
+    """The calls that bring a yard that holds `held` to the recording `data`; none when it is there.
+
+    `content` returns what the attempt of a key read and wrote, given how many contents came before it.
+    """
+    run_id = data["wave"]["run_id"]
+    keys = {lane["key"] for lane in data["lanes"]}
+    # the lanes that went come first, so no call takes the wave over the yard's number of lanes
+    groups: list[list[tuple[str, Any]]] = [[("gone", key)] for key in held.lanes if key not in keys]
+    groups += [[("lanes", lane)] for lane in data["lanes"] if _news(lane, held.lanes.get(lane["key"]), "finished_at")]
+    contents = len(held.content)
+    for attempt in data["attempts"]:
+        key = _key(attempt)
+        group: list[tuple[str, Any]] = []
+        if _news(attempt, held.attempts.get(key), "ended_at"):
+            group.append(("attempts", attempt))
+        if content is not None and attempt["ended_at"] is not None and key not in held.content:
+            if (detail := content(key, contents)) is not None:
+                group.append(("details", detail))
+                contents += 1
+        if group:
+            groups.append(group)
+    calls = _calls(run_id, groups)
+    head = {"source": data["source"], "workflow": data["workflow"]}
+    if head != held.head:
+        calls = calls or [_call(run_id)]
+        calls[0]["head"] = head
+    if _news(data["wave"], held.wave, "finished_at"):
+        calls = calls or [_call(run_id)]
+        calls[-1]["wave"] = data["wave"]  # last, so the wave ends once all of it is there
+    return calls
+
+
+@dataclass
+class _Followed:
+    source: Source
+    run_id: str
+    held: Held | None = None  # None until the yard said, and again after a call that failed
+    on_yard: bool = False  # the yard held it once
+    dead: bool = False  # no scheduler ran it at the last look
+    content: bool = True  # False once the yard took no more of its content
+    unread: set[Key] = field(default_factory=set)  # attempts whose content does not read
+    failures: int = 0
+    skip: int = 0
+
+
+class Follower:
+    """The waves of `sources` on their way to the account; `poll` looks once."""
+
+    def __init__(
+        self,
+        sources: list[Source],
+        *,
+        say: Callable[[str], None],
+        warn: Callable[[str], None],
+        names: Scrubber | None = None,
+        scrub: Scrubber | None = None,
+        yard: Yard = account,
+        since: datetime | None = None,
+    ) -> None:
+        """`scrub` passes over the content and, for a source with content, over the hidden names in its
+        metadata; `names` does that for a source without."""
+        self.sources, self.names, self.scrub, self.yard = sources, names, scrub, yard
+        self.say, self.warn = say, warn
+        self.since = since or datetime.now(UTC)
+        self.waves: dict[tuple[Path, str], _Followed] = {}
+        self.done: set[tuple[Path, str]] = set()  # ended waves the yard has whole
+        self.left_out: set[tuple[Path, str]] = set()  # waves the account removed
+        self.who: tuple[str, str] | None = None
+        self.asked = False  # whether this account told its unfinished waves
+        self.told: set[str] = set()
+
+    def _trouble(self, text: str) -> None:
+        if text not in self.told:  # once, not at every look
+            self.told.add(text)
+            self.warn(text)
+
+    def _follow(self, source: Source, run_id: str) -> None:
+        key = (source.runs_dir, run_id)
+        if key not in self.left_out:
+            self.waves.setdefault(key, _Followed(source, run_id))
+
+    def _new(self, wave: WaveRead) -> bool:
+        """Whether `wave` started after `follow` did, so it was not there to be followed."""
+        started = wave.wave.started_at
+        return started is not None and datetime.fromisoformat(started) >= self.since
+
+    def _discover(self) -> dict[tuple[Path, str], WaveRead]:
+        """Follow the running wave of each runs directory, and one that started and ended between two looks."""
+        read: dict[tuple[Path, str], WaveRead] = {}
+        for source in self.sources:
+            try:
+                wave = read_wave(source.runs_dir)
+            except Exception as exc:  # a journal of any shape must not end `follow`
+                self._trouble(f"{source.runs_dir}: {exc}")
+                continue
+            if wave is None:
+                continue
+            key = (source.runs_dir, wave.wave.run_id)
+            read[key] = wave
+            if wave.live or (key not in self.done and self._new(wave)):
+                self._follow(source, wave.wave.run_id)
+        return read
+
+    def _unfinished(self) -> None:
+        """Follow the waves the yard holds as running: they may have ended while no `follow` ran."""
+        for run_id in self.yard.unfinished():
+            for source in self.sources:
+                try:
+                    wave = read_wave(source.runs_dir, run_id)
+                except Exception:  # not in this directory
+                    continue
+                if wave is not None and wave.wave.run_id == run_id:
+                    self._follow(source, run_id)
+                    break
+        self.asked = True
+
+    def poll(self) -> None:
+        """Look at the runs directories once and send what changed."""
+        read = self._discover()
+        try:
+            who = self.yard.whoami()
+            if who != self.who:  # another account holds other things
+                self.who, self.asked = who, False
+                self.left_out.clear()
+                for wave in self.waves.values():
+                    wave.held, wave.on_yard, wave.skip = None, False, 0
+            if not self.asked:
+                self._unfinished()
+        except Exception as exc:  # no session or no yard; the next look tries again
+            self._trouble(f"{exc}; trying again")
+            return
+        for key, followed in list(self.waves.items()):
+            if followed.skip:
+                followed.skip -= 1
+                continue
+            try:
+                self._send(key, followed, read.get(key))
+                followed.failures = 0
+            except Exception as exc:  # the next look tries again
+                if isinstance(exc, account.AccountError):
+                    followed.held = None  # what of the call arrived, the yard says
+                followed.failures += 1
+                followed.skip = min(2 ** (followed.failures - 1), RETRY_POLLS) - 1
+                self._trouble(f"wave {followed.run_id}: {exc}; trying again")
+
+    def _drop(self, key: tuple[Path, str]) -> None:
+        del self.waves[key]
+        self.done.add(key)
+
+    def _content(self, followed: _Followed, wave: WaveRead) -> Callable[[Key, int], dict[str, Any] | None] | None:
+        scrub = self.scrub
+        if scrub is None or not followed.source.content or not followed.content:
+            return None
+        attempts: dict[Key, AttemptRead] = {
+            (a.run_id, a.flow, a.step_id, a.started_at): a for run in (wave.wave, *wave.runs) for a in run.attempts
+        }
+
+        def read(key: Key, before: int) -> dict[str, Any] | None:
+            attempt = attempts.get(key)
+            if attempt is None or key in followed.unread:
+                return None
+            try:
+                return detail_of(followed.source.runs_dir, attempt, scrub, share(before))
+            except Exception as exc:  # the wave goes on without this content
+                followed.unread.add(key)
+                self._trouble(f"wave {followed.run_id}: no content of {attempt.ref}: {exc}")
+                return None
+
+        return read
+
+    def _send(self, key: tuple[Path, str], followed: _Followed, wave: WaveRead | None) -> None:
+        if wave is None:
+            try:
+                wave = read_wave(followed.source.runs_dir, followed.run_id)
+            except LookupError:
+                wave = None
+        if wave is None:
+            self._drop(key)
+            return
+        ended = not wave.live
+        # a wave without an end that no scheduler runs may be between two: look once more
+        if ended and wave.wave.finished_at is None and not followed.dead:
+            followed.dead = True
+            return
+        followed.dead = ended
+        # as `push` does: with content, also the user's name is replaced in the metadata
+        data = snapshot(wave, self.scrub if followed.source.content else self.names)
+        held = followed.held
+        if held is None:
+            answer = self.yard.held(followed.run_id)
+            if answer is None:
+                if followed.on_yard:
+                    self.warn(f"wave {followed.run_id} is no longer in your account; follow leaves it out")
+                    self.left_out.add(key)
+                    self._drop(key)
+                    return
+                head = {"source": data["source"], "workflow": data["workflow"]}
+                running = {**data["wave"], "status": "running", "finished_at": None}
+                self.yard.change({**_call(followed.run_id), "head": head, "wave": running})
+                held = Held(wave=running, head=head)
+                self.say(f"wave {followed.run_id}: following it, {self.yard.wave_url(followed.run_id)}")
+            else:
+                held = Held.of(answer)
+            followed.held, followed.on_yard = held, True
+        for call in changes(data, held, self._content(followed, settle(wave))):
+            try:
+                dropped = self.yard.change(call)
+            except account.Refused as exc:
+                if call["details"] and "larger than" in str(exc):
+                    followed.content = False
+                    self.warn(f"wave {followed.run_id}: {exc}; sending it without further content")
+                    followed.held = None
+                    return
+                raise
+            held.took(call)
+            self.told.clear()
+            if dropped:
+                self.say(f"removed from the yard to make room: {', '.join(map(account.printable, dropped))}")
+        if ended:
+            self.say(f"wave {followed.run_id}: ended and sent, {self.yard.wave_url(followed.run_id)}")
+            self._drop(key)
+
+
+def follow(follower: Follower, every: float = POLL_S, sleep: Callable[[float], None] | None = None) -> None:
+    """Look every `every` seconds until the process is stopped."""
+    while True:
+        follower.poll()
+        (sleep or time.sleep)(every)

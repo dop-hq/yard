@@ -25,8 +25,8 @@ export async function reader(ctx: Ctx): Promise<string | undefined> {
   return user !== null && admitted(user) ? user : undefined;
 }
 
-/** The account that sends a wave. */
-export async function writer(ctx: MutationCtx): Promise<string> {
+/** The account that sends a wave, or asks what of one arrived. */
+export async function writer(ctx: Ctx): Promise<string> {
   const user = await signedIn(ctx);
   if (user === null) throw new ConvexError("sign in first");
   if (!admitted(user)) throw new ConvexError(`this yard does not take waves of your account yet; its id is ${user}`);
