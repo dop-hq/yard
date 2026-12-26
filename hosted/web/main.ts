@@ -99,6 +99,15 @@ function play(from: number): void {
   render();
 }
 
+/** Play from `from`, or let the replay wait there while the page is hidden or shows another view. */
+function begin(from: number): void {
+  hiddenWhilePlaying = document.hidden;
+  leftWhilePlaying = !document.hidden && $("flow").hidden;
+  if (!hiddenWhilePlaying && !leftWhilePlaying) return play(from);
+  clock = { moment: from, since: null };
+  render();
+}
+
 function pause(): void {
   clock = { moment: now(), since: null };
   render();
@@ -244,7 +253,8 @@ function show(data: Shown): void {
   document.body.classList.add("ready");
   renderChoice();
   const live = present(data);
-  if (first) toLatest = false;
+  // nothing of the replay before goes on: not its way back to the present, not its waiting to resume
+  if (first) toLatest = hiddenWhilePlaying = leftWhilePlaying = false;
   if (live) toLatest = true;
   // a running wave that is new on the page, or runs again, opens at the present
   if (live ? ran : !first) return render();
@@ -252,7 +262,7 @@ function show(data: Shown): void {
   const at = new URLSearchParams(location.search).get("at") ?? (demo ? null : "end");
   const asked = momentFromQuery(at, start, end);
   if (live) clock = { moment: asked === null || asked >= end ? Number.POSITIVE_INFINITY : asked, since: null };
-  else if (asked === null) return play(start);
+  else if (asked === null) return begin(start);
   else clock = { moment: asked, since: null };
   render();
 }
@@ -321,8 +331,7 @@ document.addEventListener("visibilitychange", () => {
     hiddenWhilePlaying = clock.since !== null;
     if (hiddenWhilePlaying) pause();
   } else if (hiddenWhilePlaying) {
-    hiddenWhilePlaying = false;
-    play(clock.moment);
+    begin(clock.moment);
   }
 });
 new ResizeObserver(() => render()).observe($("graph"));

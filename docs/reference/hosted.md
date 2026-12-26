@@ -44,7 +44,9 @@ While the attempt still runs in the replay, only its input shows.
 A recording without content shows the attempt's metadata and says that the rest is missing.
 
 A replay takes two minutes; a wave shorter than that plays at its own pace.
-It starts when the page opens, except in an account, where the ended wave shows first, and stands still while the page is hidden.
+It starts when the page opens, except in an account, where the ended wave shows first.
+When another wave takes the place of the one on the page, that wave starts the same way.
+The replay stands still while the page is hidden or shows another view, and one that would start then waits until the flow view is visible.
 Under `900` px the lanes stand above the graph and the page scrolls; from there on the graph fills the left side.
 
 | Parameter | Shows |
