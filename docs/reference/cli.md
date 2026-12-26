@@ -65,7 +65,11 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 `follow` runs until `Ctrl-C` stops it, and needs a sign-in.
 
 - It finds the wave that a scheduler runs in each runs directory, without being told its id, sends what changed at every look, and sends its final state when it ends; then it goes on with the next wave.
-  A wave that started and ended between two looks is sent as well; one that ended before `follow` started is not, unless your account still holds it as running.
+  A wave that started and ended between two looks is sent as well; one that ended before `follow` started is not, unless your account still holds it as running, or as `interrupted` or `failed` and it changed since.
+- A wave that was sent as ended and that `dop resume` takes further goes again, also when the resume started and ended between two looks: at every look `follow` sees whether the journals of the waves it sent as ended were written, without reading them.
+- When it starts, `follow` compares with its journals each wave that your account holds as `interrupted` or `failed` among its `20` latest, so a resume that ran while no `follow` did arrives as well.
+  A wave whose lanes, attempts and totals are as your account holds them is not sent, also not for content that your account lacks.
+- An attempt that the resume continued sends its content again.
 - `--runs-dir <dir>`: a runs directory, once or more (default: the [settings](#settings), else `paths.runs` of the policy).
 - `--policy <path>` / `-p`: the `policy.yaml` to read `paths.runs` from; it wins over the settings' `runs`.
 - `--details` / `--no-details`: add [the content of attempts](#the-content-of-attempts), each attempt's once after it ended (default: the settings, else not).

@@ -4,9 +4,11 @@ It reads the runs directories through `dopflow.plugin` as the view does, writes 
 takes no lock, so no run waits for it or fails by it. Each look sends the lanes and attempts that the
 yard does not hold as they are, and the content of an attempt once it ended. What the yard holds is
 asked of the yard: after a lost call, and by a `follow` that starts again, so what arrived is not sent
-twice. A running wave that sent nothing for a while, and whose scheduler is alive, sends a sign of
-life, so a long step does not read as a `follow` that stopped. `dop_yard.account` does all of the
-network.
+twice. A `dop resume` can finish an ended wave between two looks or while no `follow` runs, so an ended
+wave is looked at again once its journals were written, and by a `follow` that starts, when the yard
+holds it as interrupted or failed. A running wave that sent nothing for a while, and whose scheduler
+is alive, sends a sign of life, so a long step does not read as a `follow` that stopped.
+`dop_yard.account` does all of the network.
 """
 
 from __future__ import annotations
@@ -30,10 +32,12 @@ POLL_S = 15.0
 SIGN_S = 60.0  # how long nothing went for a running wave before it gets a sign of life
 PART_ITEMS = 100  # rows of one call, so one transaction of the yard takes it
 RETRY_POLLS = 8  # the most looks between two tries of a wave that failed
+RESUMABLE = ("interrupted", "failed")  # the ends of a wave that `dop resume` continues
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
 _LISTS = ("lanes", "gone", "attempts", "details")
 
 Key = tuple[str, str, str, str]  # lane, flow, step, start: what names an attempt and its content
+Mark = tuple[int, int] | None  # when a journal was last written and its size; None without one
 
 
 class Yard(Protocol):
@@ -42,6 +46,7 @@ class Yard(Protocol):
     def whoami(self) -> tuple[str, str]: ...
     def held(self, run_id: str) -> dict[str, Any] | None: ...
     def unfinished(self) -> list[str]: ...
+    def listed(self) -> list[dict[str, Any]]: ...
     def change(self, part: dict[str, Any]) -> list[str]: ...
     def alive(self, run_id: str) -> None: ...
     def wave_url(self, run_id: str) -> str: ...
@@ -57,6 +62,15 @@ class Source:
 
 def _key(row: dict[str, Any]) -> Key:
     return (row["lane"], row["flow"], row["step_id"], row["started_at"])
+
+
+def _mark(runs_dir: Path, run_id: str) -> Mark:
+    """What tells that the journal of a run was written, without reading it."""
+    try:
+        found = (runs_dir / run_id / "events.jsonl").stat()
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size
 
 
 def _news(row: dict[str, Any], held: dict[str, Any] | None, end: str) -> bool:
@@ -138,12 +152,16 @@ def changes(
     for attempt in data["attempts"]:
         key = _key(attempt)
         group: list[tuple[str, Any]] = []
-        if _news(attempt, held.attempts.get(key), "ended_at"):
+        row = held.attempts.get(key)
+        news = _news(attempt, row, "ended_at")
+        if news:
             group.append(("attempts", attempt))
-        if content is not None and attempt["ended_at"] is not None and key not in held.content:
+        # one held as ended that differs ran again between two looks, so its content is another
+        again = news and row is not None and row["ended_at"] is not None
+        if content is not None and attempt["ended_at"] is not None and (again or key not in held.content):
             if (detail := content(key, contents)) is not None:
                 group.append(("details", detail))
-                contents += 1
+                contents += key not in held.content
         if group:
             groups.append(group)
     calls = _calls(run_id, groups)
@@ -163,6 +181,7 @@ class _Followed:
     run_id: str
     held: Held | None = None  # None until the yard said, and again after a call that failed
     on_yard: bool = False  # the yard held it once
+    revisit: bool = False  # sent as ended before; it goes only when it differs from what the yard holds
     dead: bool = False  # no scheduler ran it at the last look
     content: bool = True  # False once the yard took no more of its content
     unread: set[Key] = field(default_factory=set)  # attempts whose content does not read
@@ -195,9 +214,11 @@ class Follower:
         self.clock = clock
         self.waves: dict[tuple[Path, str], _Followed] = {}
         self.done: set[tuple[Path, str]] = set()  # ended waves the yard has whole
+        # of those this process saw: their source and the marks of their journals when they were sent
+        self.watched: dict[tuple[Path, str], tuple[Source, dict[str, Mark]]] = {}
         self.left_out: set[tuple[Path, str]] = set()  # waves the account removed
         self.who: tuple[str, str] | None = None
-        self.asked = False  # whether this account told its unfinished waves
+        self.asked = False  # whether this account told the waves it holds that may have changed
         self.told: set[str] = set()
 
     def _trouble(self, text: str) -> None:
@@ -205,10 +226,12 @@ class Follower:
             self.told.add(text)
             self.warn(text)
 
-    def _follow(self, source: Source, run_id: str) -> None:
+    def _follow(self, source: Source, run_id: str, revisit: bool = False) -> None:
+        """Follow the wave `run_id`, unless it is followed already; `revisit` says that the yard holds it."""
         key = (source.runs_dir, run_id)
         if key not in self.left_out:
-            self.waves.setdefault(key, _Followed(source, run_id, sent=self.clock()))
+            followed = _Followed(source, run_id, on_yard=revisit, revisit=revisit, sent=self.clock())
+            self.waves.setdefault(key, followed)
 
     def _new(self, wave: WaveRead) -> bool:
         """Whether `wave` started after `follow` did, so it was not there to be followed."""
@@ -232,18 +255,29 @@ class Follower:
                 self._follow(source, wave.wave.run_id)
         return read
 
-    def _unfinished(self) -> None:
-        """Follow the waves the yard holds as running: they may have ended while no `follow` ran."""
-        for run_id in self.yard.unfinished():
+    def _ask(self) -> None:
+        """Follow the waves the yard holds as running, which may have ended while no `follow` ran, and
+        those it holds as ended without completing, which a resume may have taken further."""
+        running = [(run_id, False) for run_id in self.yard.unfinished()]
+        stopped = [(str(row["run_id"]), True) for row in self.yard.listed() if row["status"] in RESUMABLE]
+        for run_id, revisit in running + stopped:
             for source in self.sources:
                 try:
                     wave = read_wave(source.runs_dir, run_id)
                 except Exception:  # not in this directory
                     continue
                 if wave is not None and wave.wave.run_id == run_id:
-                    self._follow(source, run_id)
+                    self._follow(source, run_id, revisit)
                     break
         self.asked = True
+
+    def _written(self) -> None:
+        """Follow again the ended waves whose journals were written since they were sent: a resume can
+        start and end between two looks. It reads no journal, so a look stays cheap."""
+        for key, (source, marks) in list(self.watched.items()):
+            if any(_mark(source.runs_dir, run_id) != mark for run_id, mark in marks.items()):
+                del self.watched[key]
+                self._follow(source, key[1], revisit=True)
 
     def poll(self) -> None:
         """Look at the runs directories once and send what changed."""
@@ -253,10 +287,13 @@ class Follower:
             if who != self.who:  # another account holds other things
                 self.who, self.asked = who, False
                 self.left_out.clear()
+                self.watched.clear()  # they are the other account's
+                self.waves = {key: wave for key, wave in self.waves.items() if not wave.revisit}
                 for wave in self.waves.values():
                     wave.held, wave.on_yard, wave.skip = None, False, 0
             if not self.asked:
-                self._unfinished()
+                self._ask()
+            self._written()
         except Exception as exc:  # no session or no yard; the next look tries again
             self._trouble(f"{exc}; trying again")
             return
@@ -313,9 +350,11 @@ class Follower:
             followed.unsigned = False
 
     def _send(self, key: tuple[Path, str], followed: _Followed, wave: WaveRead | None) -> None:
-        if wave is None:
+        runs_dir = followed.source.runs_dir
+        mark = _mark(runs_dir, followed.run_id)  # before an ended wave is read, so a later write shows
+        if wave is None or not wave.live:
             try:
-                wave = read_wave(followed.source.runs_dir, followed.run_id)
+                wave = read_wave(runs_dir, followed.run_id)
             except LookupError:
                 wave = None
         if wave is None:
@@ -347,6 +386,13 @@ class Follower:
             else:
                 held = Held.of(answer)
             followed.held, followed.on_yard = held, True
+        marks = {run.run_id: _mark(runs_dir, run.run_id) for run in wave.runs} | {followed.run_id: mark}
+        if followed.revisit:
+            if ended and not changes(data, held, None):  # as the yard has it; content alone does not go
+                self._drop(key)
+                self.watched[key] = (followed.source, marks)
+                return
+            followed.revisit = False
         for call in changes(data, held, self._content(followed, settle(wave))):
             try:
                 dropped = self.yard.change(call)
@@ -365,6 +411,7 @@ class Follower:
         if ended:
             self.say(f"wave {followed.run_id}: ended and sent, {self.yard.wave_url(followed.run_id)}")
             self._drop(key)
+            self.watched[key] = (followed.source, marks)
         elif self.clock() - followed.sent >= SIGN_S:  # not ended: this look saw its scheduler alive
             self._sign(followed)
 

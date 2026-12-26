@@ -57,6 +57,16 @@ def _attempt(node: str, task: str | None, number: int, at: float, took: float) -
     return events
 
 
+def resumed_after_failing(events: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """`events` of a wave with two steps of its own, whose wave run fails before the second one and is
+    resumed, as `dop resume` continues it: the same run, with its first start."""
+    run_id, walk = next(iter(events.items()))
+    at = next(n for n, event in enumerate(walk) if str(event.get("node_id")) == "wave/check-2")
+    ended = {"ts": walk[at - 1]["ts"], "event": "run_completed", "run_id": run_id, "ok": False}
+    again = {**next(event for event in walk if event["event"] == "run_started"), "ts": walk[at]["ts"]}
+    return {**events, run_id: [*walk[:at], ended, again, *walk[at:]]}
+
+
 def journals(
     units: int = 2, steps: tuple[str, ...] = STEPS, wave_steps: int = 1, wave: str = WAVE, later: float = 0
 ) -> dict[str, list[dict[str, Any]]]:
@@ -208,6 +218,12 @@ class Yard:
     def unfinished(self) -> list[str]:
         self._reach("unfinished")
         return [run_id for run_id, wave in self.waves.items() if wave["wave"]["finished_at"] is None]
+
+    def listed(self) -> list[dict[str, Any]]:
+        """As `waves:list`: the latest `20` waves, the latest first."""
+        self._reach("listed")
+        rows = sorted((wave["wave"] for wave in self.waves.values()), key=lambda row: row["started_at"], reverse=True)
+        return [{name: row[name] for name in ("run_id", "status", "started_at")} for row in rows[:20]]
 
     def change(self, part: dict[str, Any]) -> list[str]:
         self._reach("change")

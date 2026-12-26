@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import stat
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
-from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key
+from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key, resumed_after_failing
 from hosted_waves import FIXTURES, followed
 
 from dop_yard import account
@@ -117,6 +119,129 @@ def test_a_wave_that_no_scheduler_runs_is_ended_at_the_second_look(tmp_path: Pat
     playback.scheduler(True)  # and a resume takes it up again
     watch.poll()
     assert yard.waves[WAVE]["wave"]["status"] == "running"
+
+
+LATER = datetime(2027, 1, 1, tzinfo=UTC)  # a `follow` that starts after every wave here
+
+
+def ended(runs: Path, yard: Yard, status: str = "interrupted", content: bool = False) -> tuple[Playback, Follower]:
+    """A wave that a running `follow` sent as ended with `status`, and that a resume can finish."""
+    watch, _ = follower(runs, yard, content)
+    failing = status == "failed"
+    events = resumed_after_failing(journals(wave_steps=2)) if failing else journals()
+    wave = Playback(runs, events)
+    stop = len(wave.times) - 2
+    if failing:
+        failed = next(e["ts"] for e in events[WAVE] if e["event"] == "run_completed" and not e["ok"])
+        stop = wave.times.index(failed) + 1
+    play(wave, watch, stop=stop)
+    wave.scheduler(False)
+    watch.poll()
+    watch.poll()
+    assert yard.waves[WAVE]["wave"]["status"] == status and yard.waves[WAVE]["wave"]["finished_at"]
+    return wave, watch
+
+
+def later(runs: Path, yard: Yard, content: bool = False) -> tuple[Follower, list[str]]:
+    watch, said = follower(runs, yard, content)
+    watch.since = LATER
+    return watch, said
+
+
+def sent_once(yard: Yard) -> None:
+    """Each attempt went once as it ended, and its content with it; one that the stop interrupted and
+    the resume finished ended twice."""
+    ends = Counter((key(a), a["status"]) for a in yard.sent("attempts") if a["ended_at"])
+    assert set(ends.values()) == {1}
+    assert Counter(key(d) for d in yard.sent("details")) == Counter(row for row, _ in ends)
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_a_resume_that_finishes_between_two_looks_is_sent(tmp_path: Path, status: str) -> None:
+    yard = Yard()
+    wave, watch = ended(tmp_path, yard, status, content=True)
+    wave.all()  # resumed and finished: no look sees it run
+    watch.poll()
+    watch.poll()
+    assert stored(yard) == exported(tmp_path)
+    assert yard.waves[WAVE]["wave"]["status"] == "completed"
+    pushed = recording(tmp_path, WAVE, Scrubber(["someone", "acme"]))["details"]
+    assert sorted(yard.waves[WAVE]["details"].values(), key=key) == sorted(pushed, key=key)
+    sent_once(yard)
+    calls, asked = len(yard.calls), len(yard.asked)
+    for _ in range(4):
+        watch.poll()
+    assert len(yard.calls) == calls and yard.asked[asked:] == []  # nothing is asked while nothing is written
+    os.utime(tmp_path / WAVE / "events.jsonl", ns=(1, 1))  # written again, and no news in it
+    watch.poll()
+    watch.poll()
+    assert len(yard.calls) == calls and yard.asked[asked:] == ["held"]
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_a_resume_that_finished_while_no_follow_ran_is_sent_by_the_next_one(tmp_path: Path, status: str) -> None:
+    yard = Yard()
+    wave, _ = ended(tmp_path, yard, status, content=True)
+    wave.all()
+    again, said = later(tmp_path, yard, content=True)
+    again.poll()
+    again.poll()
+    assert stored(yard) == exported(tmp_path)
+    assert yard.waves[WAVE]["wave"]["status"] == "completed"
+    assert said == [f"wave {WAVE}: ended and sent, https://yard.example/?wave={WAVE}"]
+    sent_once(yard)
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_an_ended_wave_that_did_not_change_is_compared_once_and_not_written(tmp_path: Path, status: str) -> None:
+    yard = Yard()
+    wave, _ = ended(tmp_path, yard, status)
+    calls, asked = len(yard.calls), len(yard.asked)
+    again, said = later(tmp_path, yard, content=True)  # with details now, which alone writes nothing
+    for _ in range(6):
+        again.poll()
+    assert len(yard.calls) == calls and said == []
+    assert yard.asked[asked:] == ["unfinished", "listed", "held"]
+    wave.all()  # and a resume finishes it between two looks of this `follow`
+    again.poll()
+    assert stored(yard) == exported(tmp_path)
+
+
+def test_an_interrupted_wave_that_runs_again_when_follow_starts_is_followed(tmp_path: Path) -> None:
+    yard = Yard()
+    wave, _ = ended(tmp_path, yard)
+    wave.scheduler(True)
+    again, _ = later(tmp_path, yard)
+    again.poll()
+    assert yard.waves[WAVE]["wave"]["status"] == "running"
+    wave.all()
+    again.poll()
+    assert stored(yard) == exported(tmp_path)
+
+
+def test_a_resumed_wave_that_was_removed_is_not_sent_again(tmp_path: Path) -> None:
+    yard = Yard()
+    wave, watch = ended(tmp_path, yard)
+    del yard.waves[WAVE]
+    wave.all()
+    watch.poll()
+    watch.poll()
+    assert WAVE not in yard.waves
+
+
+def test_another_account_gets_no_wave_that_ended_under_the_last_one(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, said = follower(tmp_path, yard)
+    wave = Playback(tmp_path, journals())
+    play(wave, watch, stop=len(wave.times) - 2)
+    wave.scheduler(False)
+    watch.poll()
+    watch.poll()
+    yard.user, yard.waves = "user_2", {}  # `login` as somebody else
+    watch.poll()
+    wave.all()
+    watch.poll()
+    assert not yard.waves and not any("no longer" in line for line in said)
 
 
 class Time:

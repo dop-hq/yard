@@ -55,6 +55,8 @@ class Hosted:
             elif path == "recordings:alive":
                 self.yard.alive(args["run_id"])
                 value = None
+            elif path == "waves:list":
+                value = self.yard.listed()
             else:
                 value = self.yard.unfinished()
         except account.Refused as exc:
@@ -82,7 +84,7 @@ class Hosted:
             if args["grant_type"] == "refresh_token" and args["refresh_token"] != f"refresh-{self.issued}":
                 return 400, {"error": "invalid_grant"}
             return (400, {"error": self.pending.pop(0)}) if self.pending else (200, self.tokens())
-        if path in ("recordings:alive", "recordings:change", "recordings:held", "recordings:unfinished"):
+        if path in ("recordings:alive", "recordings:change", "recordings:held", "recordings:unfinished", "waves:list"):
             return self.follows(path, args)
         values = {
             "access:client": self.client,

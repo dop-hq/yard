@@ -312,6 +312,12 @@ def unfinished() -> list[str]:
     return [str(run_id) for run_id in call(yard, "query", "recordings:unfinished", {}, token)]
 
 
+def listed() -> list[dict[str, Any]]:
+    """The account's latest waves as the page offers them, each with its `run_id` and `status`."""
+    yard, token = signed_in()
+    return list(call(yard, "query", "waves:list", {}, token))
+
+
 def change(part: dict[str, Any]) -> list[str]:
     """Send changes of a wave; returns the older waves the yard dropped to make room."""
     yard, token = signed_in()

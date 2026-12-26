@@ -169,6 +169,7 @@ sequenceDiagram
     participant D as dop-yard follow
     participant C as Convex
     D->>C: recordings:unfinished
+    D->>C: waves:list
     D->>C: recordings:held, the wave's run id
     C-->>D: what the account holds of it
     D->>C: recordings:change, the workflow and the running wave
@@ -183,8 +184,10 @@ sequenceDiagram
 | `recordings:alive` | `run_id` | notes on the wave's tally that a sign of life arrived; does nothing for a wave that the account does not hold |
 | `recordings:held` | `run_id` | the wave, its workflow, lanes and attempts, and which attempts' content arrived; `null` when the account holds none |
 | `recordings:unfinished` | nothing | the run ids of the account's waves without an end, among the `20` latest |
+| `waves:list` | nothing | the account's `20` latest waves with their status, as the page offers them |
 
 - Each takes the account from the token, one that the yard admits, as `push` does; `change` refuses a wave that the account does not hold, unless it brings `head` and `wave`, which make one.
+- `follow` asks `recordings:unfinished` and `waves:list` when it starts and when the account changes: it looks again at the waves without an end, and at the `interrupted` and `failed` ones, which `dop resume` takes further.
 - A change that brings nothing is refused.
 - A sign of life reads and writes the wave's tally alone, takes the account from the token as `change` does, counts the tally it writes anew as sent and keeps nothing more.
 - A wave of `8` hours sends at most `480` signs, about `0.34 MB` of the account's month; `convex/limits.ts` states it.

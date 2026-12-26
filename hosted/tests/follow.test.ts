@@ -133,6 +133,25 @@ test("a running wave takes its changes, and the page shows it while it runs and 
   expect((await usage(t)).lanes).toHaveLength(1);
 });
 
+// what `follow` relies on for a resume that no look saw run: `waves:list` names the ended wave that
+// `recordings:unfinished` leaves out, and a change takes it from one end to the next
+test("a wave that was sent as interrupted is listed as that, and takes the end a resume gave it", async () => {
+  const ann = as(yard(), "user_ann");
+  await ann.mutation(api.recordings.change, begin());
+  const stopped = { ...ended(), status: "interrupted" };
+  const attempts = [{ ...done, status: "interrupted" as const }];
+  await ann.mutation(api.recordings.change, { ...part(), lanes: [lane], attempts, details: [content()], wave: stopped });
+  expect(await ann.query(api.recordings.unfinished, {})).toEqual([]);
+  expect(await ann.query(api.waves.list, {})).toMatchObject([{ run_id: RUN, status: "interrupted" }]);
+
+  const resumed = { ...part(), attempts: [done], details: [content("what the resume read")], wave: ended() };
+  await ann.mutation(api.recordings.change, resumed);
+  expect(await ann.query(api.recordings.held, { run_id: RUN })).toMatchObject({ wave: ended(), attempts: [done] });
+  const { lane: key, flow, step_id, started_at } = done;
+  const opened = await ann.query(api.waves.detail, { run_id: RUN, lane: key, flow, step_id, started_at });
+  expect(opened?.input).toBe("what the resume read");
+});
+
 test("a lane that went leaves, and an attempt that runs again loses its content", async () => {
   const t = yard();
   const ann = as(t, "user_ann");
