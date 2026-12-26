@@ -1,6 +1,6 @@
 # The hosted yard
 
-The hosted yard is a web page that replays the recording of a wave on a phone or a desktop, without the machine the wave ran on.
+The hosted yard is a web page that replays the recording of a wave on a phone or a desktop, without the machine the wave ran on, and shows a wave of an account while it runs.
 It lies in `hosted/`, runs on [Convex](https://docs.convex.dev), and is no part of the `dop-yard` package.
 [ADR-0002](../adr/0002-hosted-yard.md) says what it may store and show.
 It shows a public demo to everyone, and to somebody who signs in the waves of their own [account](#accounts).
@@ -19,10 +19,10 @@ flowchart LR
 
 - `dop-yard --export` prints the [recording](cli.md#the-recording) of an ended wave.
 - `npm run store` sends it in parts to `recordings:store` and `recordings:append`, which check it and write it to the tables; a recording of the same wave replaces the earlier one once its last part arrived, so a store that fails on the way leaves the earlier one visible; storing it again drops the unfinished version.
-- `waves:show` returns one recording: the wave that `run_id` names, else the one that started last.
+- `waves:show` returns one recording: the wave that `run_id` names, else the one that started last; a [running wave](#running-waves) comes without its attempts.
 - `waves:list` returns the stored waves, the latest first and at most `20`, without their content.
-- Both leave out a wave that has no end yet, as [`follow`](#running-waves) sends it, and so does `waves:detail`.
-- All three read the waves of the signed-in account, and the public ones for everybody else.
+- `waves:attempts` returns the attempts of one lane of a wave, and `waves:pulse` when the last change of a followed one arrived.
+- All of them read the waves of the signed-in account, and the public ones for everybody else.
 - `waves:detail` returns what one attempt read and wrote, when the page opens it.
 - `waveAt` in `web/replay.ts` works out what the wave looked like at a moment, without anything that happened later.
 
@@ -30,12 +30,12 @@ flowchart LR
 
 - **Account:** `Sign in` or `Sign out`; signed in, the page shows the account's waves and how much of its quota they take, or the demo and a hint while it has none.
 - **Choice:** with more than one stored wave, or in an account, a list of them with start, workflow and status; choosing one puts it into the address.
-- **Source line:** `Demo data` for a simulated wave or `Recording` for one that ran, and how much faster than the wave the page plays it.
+- **Source line:** `Demo data` for a simulated wave or `Recording` for one that ran, and how much faster than the wave the page plays it; `Running` or `Quiet` for a wave without an end.
 - **Summary:** what the wave does or how it ended, the lanes that landed, the elapsed time or the duration, and the cost.
 - **Lanes:** one row per lane with its state, time, cost and last loop; a stopped lane stands first, and a parked one shows its reason; the last row holds the wave's own steps.
 - **Attempt:** its start, duration, tokens, cost and findings, and three tabs: Input (the prompt or command), Output (error, exit code, declared outputs) and Session.
 - **Train graph:** each lane as a line through the workflow's steps over time, as in the [live view](view.md).
-- **Replay bar:** pause, play, replay, and a slider over the wave's time.
+- **Replay bar:** pause, play, replay, and a slider over the wave's time; for a running wave `Now` and the slider.
 
 Pressing a lane follows it: the graph dims the others and the row lists the lane's attempts.
 Pressing an attempt opens it, over the whole page on a phone and under the graph on a desktop.
@@ -50,8 +50,8 @@ Under `900` px the lanes stand above the graph and the page scrolls; from there 
 | Parameter | Shows |
 |---|---|
 | `?wave=<run id>` | that wave instead of the latest |
-| `?at=<share>` | the wave paused at a share of its time between `0` and `1` |
-| `?at=end` | the ended wave |
+| `?at=<share>` | the wave paused at a share of its time between `0` and `1`; of a running wave, of its time up to now |
+| `?at=end` | the ended wave, or the present of a running one |
 
 ## Set up
 
@@ -158,7 +158,7 @@ Until then turn sign-up off in the authentication section of the WorkOS dashboar
 
 ## Running waves
 
-[`dop-yard follow`](cli.md#following-running-waves) sends a wave while it runs ([ADR-0005](../adr/0005-follow.md)).
+[`dop-yard follow`](cli.md#following-running-waves) sends a wave while it runs ([ADR-0005](../adr/0005-follow.md)), and the page shows it as it stands ([ADR-0006](../adr/0006-running-waves.md)).
 
 ```mermaid
 sequenceDiagram
@@ -186,7 +186,30 @@ sequenceDiagram
 - An attempt that runs again, as after a resume, loses its content.
 - The table `tallies` holds what a followed wave counts, so a change of rows alone leaves the wave with its workflow as it is.
 - The same limits hold as for `push`, and a full account drops its oldest waves.
-- The page shows the wave once it ended.
+
+### On the page
+
+- A running wave of the account opens at the present moment, and new steps, landings and parked lanes show without a reload.
+- The source line says `Running`; the headline names what runs and what stopped.
+- The elapsed time of the wave, its lanes and its open attempts moves with the clock of the visitor's device.
+- When nothing arrived for `5` minutes, the source line says `Quiet`, the headline says since when, and the times stand at that moment; a long step that changes nothing reads so too, because `follow` sends no sign of life.
+- A lane that runs counts the tokens and cost of its ended attempts.
+- The slider goes back to any moment up to now, which shows nothing that happened later, and `Now` returns to the present with one press.
+- When the wave ends, the open page shows its end summary; a visitor who looks back stays there, and `Now` leads to the end.
+- The page stays on a running wave it opened, also when a later one starts; the list of waves leads to that one.
+- No control answers a parked lane or changes a run.
+
+```mermaid
+flowchart LR
+    C["a change arrives"] --> A["waves:attempts<br/>of the lane it touched"]
+    C --> P["waves:pulse"]
+    C -->|"a lane or the wave differs"| S["waves:show<br/>wave and lanes"]
+    A --> W["waveAt<br/>up to the present"]
+    P --> W
+    S --> W
+```
+
+The page reads a running wave in parts, so a change of one attempt does not read the whole wave again; `convex/limits.ts` states what it reads.
 
 ## Retros and posts
 

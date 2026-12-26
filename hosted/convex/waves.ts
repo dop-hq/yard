@@ -1,47 +1,63 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { type QueryCtx, query } from "./_generated/server";
 import { reader } from "./access";
-import { detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, shownValidator } from "./recording";
+import { attemptFields, detailValidator, listedValidator, MAX_ATTEMPTS, MAX_LANES, MAX_LISTED, shownValidator } from "./recording";
 
 // A signed-in account reads its own waves here, everybody else the public ones; `demo` asks for the
-// public ones in either case. A wave of another account is as absent as one that never was. The page
-// draws ended waves only, so one that still runs is left out until it ended (ADR-0005).
+// public ones in either case. A wave of another account is as absent as one that never was. A wave
+// that still runs is read in parts, so a change reads what it touched (ADR-0006): `show` for the wave
+// and its lanes, `attempts` for one lane and `pulse` for when the last change came.
 
 const demo = v.optional(v.boolean());
 
-/** Whether all of a wave is here and it has an end. */
-const shows = <W extends { loading?: boolean; finished_at: string | null }>(
-  wave: W,
-): wave is W & { finished_at: string } => !wave.loading && wave.finished_at !== null;
+/** Whether all of a wave is here. */
+const shows = (wave: { loading?: boolean }): boolean => !wave.loading;
+
+/** The wave of `run_id` as the visitor may read it. */
+async function waveOf(ctx: QueryCtx, run_id: string, demo: boolean | undefined) {
+  const owner = demo ? undefined : await reader(ctx);
+  const versions = await ctx.db
+    .query("waves")
+    .withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id))
+    .collect();
+  return versions.find(shows);
+}
+
+/** The latest wave of the visitor that is whole, read no further than that. */
+async function latest(ctx: QueryCtx, demo: boolean | undefined) {
+  const owner = demo ? undefined : await reader(ctx);
+  const waves = ctx.db
+    .query("waves")
+    .withIndex("by_owner_and_started_at", (q) => q.eq("owner", owner))
+    .order("desc");
+  for await (const wave of waves) if (shows(wave)) return wave;
+  return undefined;
+}
 
 /**
  * The wave `run_id` names, or the latest one, as the page draws it: the wave's totals for the
  * summary, its lanes in order for the departure board, and the workflow's steps with every attempt
- * in start order for the train graph. Null when there is no such wave, or not all of it yet.
+ * in start order for the train graph. A wave that still runs has no attempts here. Null when there is
+ * no such wave, or not all of it yet.
  */
 export const show = query({
   args: { run_id: v.optional(v.string()), demo },
   returns: v.union(shownValidator, v.null()),
   handler: async (ctx, { run_id, demo }) => {
-    const owner = demo ? undefined : await reader(ctx);
-    const waves = ctx.db.query("waves");
-    const found =
-      run_id === undefined
-        ? await waves
-            .withIndex("by_owner_and_started_at", (q) => q.eq("owner", owner))
-            .order("desc")
-            .take(10)
-        : await waves.withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id)).collect();
-    const wave = found.find(shows);
+    const wave = run_id === undefined ? await latest(ctx, demo) : await waveOf(ctx, run_id, demo);
     if (!wave) return null;
     const lanes = await ctx.db
       .query("lanes")
       .withIndex("by_wave_and_order", (q) => q.eq("wave", wave._id))
       .take(MAX_LANES);
-    const attempts = await ctx.db
-      .query("attempts")
-      .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave._id))
-      .take(MAX_ATTEMPTS);
+    const attempts =
+      wave.finished_at === null
+        ? []
+        : await ctx.db
+            .query("attempts")
+            .withIndex("by_wave_and_lane_and_started_at", (q) => q.eq("wave", wave._id))
+            .take(MAX_ATTEMPTS);
+    attempts.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at) || a._creationTime - b._creationTime);
     const { _id, _creationTime, source, workflow, details = false, ...rest } = wave;
     const { loading, owner: _owner, bytes, held, retired, ...totals } = rest;
     return {
@@ -53,6 +69,36 @@ export const show = query({
       attempts: attempts.map(({ _id, _creationTime, wave, content, ...attempt }) => attempt),
       details,
     };
+  },
+});
+
+/** The attempts of one lane of a wave, or of the wave's own steps under its run id, in start order. */
+export const attempts = query({
+  args: { run_id: v.string(), lane: v.string(), demo },
+  returns: v.array(v.object(attemptFields)),
+  handler: async (ctx, { run_id, lane, demo }) => {
+    const wave = await waveOf(ctx, run_id, demo);
+    if (!wave) return [];
+    const found = await ctx.db
+      .query("attempts")
+      .withIndex("by_wave_and_lane_and_started_at", (q) => q.eq("wave", wave._id).eq("lane", lane))
+      .take(MAX_ATTEMPTS);
+    return found.map(({ _id, _creationTime, wave, content, ...attempt }) => attempt);
+  },
+});
+
+/** When the last change of a followed wave came, in ms since the epoch; null when the yard does not know. */
+export const pulse = query({
+  args: { run_id: v.string(), demo },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, { run_id, demo }) => {
+    const wave = await waveOf(ctx, run_id, demo);
+    if (!wave) return null;
+    const tally = await ctx.db
+      .query("tallies")
+      .withIndex("by_wave", (q) => q.eq("wave", wave._id))
+      .unique();
+    return tally?.arrived ?? null;
   },
 });
 
@@ -85,12 +131,7 @@ export const detail = query({
   },
   returns: v.union(detailValidator, v.null()),
   handler: async (ctx, { run_id, lane, flow, step_id, started_at, demo }) => {
-    const owner = demo ? undefined : await reader(ctx);
-    const versions = await ctx.db
-      .query("waves")
-      .withIndex("by_owner_and_run_id", (q) => q.eq("owner", owner).eq("run_id", run_id))
-      .collect();
-    const wave = versions.find(shows);
+    const wave = await waveOf(ctx, run_id, demo);
     if (!wave) return null;
     const found = await ctx.db
       .query("details")

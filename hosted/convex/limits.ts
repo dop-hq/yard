@@ -1,6 +1,12 @@
 // What an account may keep and send (ADR-0003). The sums stay inside Convex's Free plan, which holds
 // 0.5 GB and moves 1 GB a month in all. A byte that is sent moves up to three times: when it is
 // written, and when its wave is read and deleted. What is left is for the pages people open.
+//
+// A page on a running wave reads again with each change, so it reads the wave in parts (ADR-0006). For
+// a change of one attempt that is its lane's attempts and the wave document twice: about 15 kB of a
+// wave of 214 attempts in 8 lanes, where the whole wave is about 78 kB (tests/live.test.ts). A lane
+// that changes, or a new one, reads the wave and its lanes, without the attempts. With a change every
+// 15 s, an hour on one page reads about 4 MB, 19 MB if each change read the whole wave.
 
 const MB = 1_000_000;
 

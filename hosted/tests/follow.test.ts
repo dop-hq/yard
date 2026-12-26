@@ -100,14 +100,15 @@ async function kept(t: Yard) {
   return waves.reduce((sum, one) => sum + size(strip(one), WAVE_COPIES), 0) + rows.reduce((sum, one) => sum + size(strip(one)), 0);
 }
 
-test("a running wave takes its changes, and the page shows it once it ended", async () => {
+test("a running wave takes its changes, and the page shows it while it runs and ended", async () => {
   const t = yard();
   const ann = as(t, "user_ann");
   await ann.mutation(api.recordings.change, begin());
   await ann.mutation(api.recordings.change, { ...part(), lanes: [lane], attempts: [attempt] });
   const key = { run_id: RUN, lane: "lane-1", flow: "unit", step_id: "implement", started_at: START };
-  expect(await ann.query(api.waves.show, { run_id: RUN })).toBeNull();
-  expect(await ann.query(api.waves.list, {})).toEqual([]);
+  expect(await ann.query(api.waves.show, { run_id: RUN })).toMatchObject({ wave: running(), lanes: [lane], attempts: [] });
+  expect(await ann.query(api.waves.attempts, { run_id: RUN, lane: "lane-1" })).toEqual([attempt]);
+  expect(await ann.query(api.waves.list, {})).toMatchObject([{ run_id: RUN, status: "running" }]);
   expect(await ann.query(api.recordings.unfinished, {})).toEqual([RUN]);
   expect(await ann.query(api.recordings.held, { run_id: RUN })).toEqual({
     ...head,
@@ -119,7 +120,7 @@ test("a running wave takes its changes, and the page shows it once it ended", as
 
   const finished = { ...lane, status: "ok", finished_at: END, tokens: 5 };
   await ann.mutation(api.recordings.change, { ...part(), attempts: [done], details: [content()] });
-  expect(await ann.query(api.waves.detail, key)).toBeNull();
+  expect((await ann.query(api.waves.detail, key))?.input).toBe("what it read");
   expect((await ann.query(api.recordings.held, { run_id: RUN }))?.content).toEqual([
     { lane: "lane-1", flow: "unit", step_id: "implement", started_at: START },
   ]);
@@ -343,7 +344,7 @@ test("a push of the ended wave takes the place of the followed one, and a change
   expect((await usage(t)).tallies).toEqual([]);
   // a resume of that wave
   await ann.mutation(api.recordings.change, { ...part(), wave: running(), attempts: [attempt] });
-  expect(await ann.query(api.waves.show, {})).toBeNull();
+  expect(await ann.query(api.waves.show, {})).toMatchObject({ wave: running() });
   await ann.mutation(api.recordings.change, { ...part(), wave: ended(), attempts: [done], details: [content("again")] });
   const now = await usage(t);
   expect(now.details).toHaveLength(1);

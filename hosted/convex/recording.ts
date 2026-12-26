@@ -40,8 +40,8 @@ export const waveFields = {
   ...totals,
 };
 
-/** A wave as the yard keeps it: one that `dop-yard follow` sends while it runs has no end yet
- * (ADR-0005). The page reads ended waves only, as `shownValidator` says. */
+/** A wave as the yard keeps and shows it: one that `dop-yard follow` sends while it runs has no end
+ * yet (ADR-0005, ADR-0006). */
 export const storedWaveFields = { ...waveFields, finished_at: nullable.text };
 
 export const laneFields = {
@@ -142,8 +142,13 @@ export const heldValidator = v.object({
   content: v.array(v.object(attemptKey)),
 });
 
-/** A recording as the page gets it: `details` says whether its attempts have content to open. */
-export const shownValidator = v.object({ ...recordingValidator.fields, details: v.boolean() });
+/** A wave as the page gets it: `details` says whether its attempts have content to open. One that
+ * still runs has no end, and comes without its attempts, which the page reads lane by lane. */
+export const shownValidator = v.object({
+  ...recordingValidator.fields,
+  wave: v.object(storedWaveFields),
+  details: v.boolean(),
+});
 export const detailValidator = v.object(detailFields);
 /** What the page needs of a wave to offer it. */
 export const listedValidator = v.object({

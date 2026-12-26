@@ -29,7 +29,8 @@ export default defineSchema({
     wave: v.id("waves"),
     ...attemptFields,
     content: v.optional(v.boolean()), // its content came
-  }).index("by_wave_and_started_at", ["wave", "started_at"]),
+    // one index, as `limits.ts` counts: a lane's attempts for the page that follows it, and all of a wave's
+  }).index("by_wave_and_lane_and_started_at", ["wave", "lane", "started_at"]),
   details: defineTable({ wave: v.id("waves"), ...detailFields }).index("by_attempt", [
     "wave",
     "lane",
@@ -44,6 +45,7 @@ export default defineSchema({
     bytes: v.number(), // what the wave counts against its account, in place of the wave's own `bytes`
     attempts: v.number(),
     details: v.number(),
+    arrived: v.optional(v.number()), // when the last change came, for the page that draws it
   }).index("by_wave", ["wave"]),
   accounts: defineTable({
     user: v.string(),

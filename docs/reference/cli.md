@@ -79,7 +79,7 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again.
 - A wave without an end that no scheduler runs, as after a stop or a crash, is sent as `interrupted` at the second look.
 - A content session keeps at most `60000` bytes for the first attempt and less for each later one, so a wave's contents stay within what `push` keeps; when the yard refuses more, the wave goes on without content.
-- The page shows a wave once it ended.
+- The [page](hosted.md#running-waves) shows a wave while it runs.
 
 It prints the runs directories it reads, a line with the wave's address when it starts to follow one, and one when it has sent it whole.
 

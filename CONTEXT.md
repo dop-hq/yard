@@ -90,6 +90,12 @@ The metadata of one wave that may leave the machine, as `dop-yard --export` prin
 **Change**:
 The part of a recording that the yard does not hold yet: new and changed lanes and attempts, and the content of attempts that ended.
 
+**Running wave**:
+A wave without an end, which the hosted page shows at the **present**, the latest moment it can stand at.
+
+**Quiet**:
+A running wave that sent nothing for `5` minutes; the hosted page says since when and stops counting.
+
 **Replay**:
 A recording played on the hosted page with a compressed clock, so a wave of an hour or more passes in about two minutes.
 

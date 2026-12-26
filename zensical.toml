@@ -24,6 +24,7 @@ nav = [
     "adr/0003-accounts.md",
     "adr/0004-posts.md",
     "adr/0005-follow.md",
+    "adr/0006-running-waves.md",
   ] },
   { "Contributing" = [
     "contributing/index.md",

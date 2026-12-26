@@ -46,9 +46,11 @@ const attemptAt = async (ctx: QueryCtx, wave: Id<"waves">, key: AttemptKey) =>
   (
     await ctx.db
       .query("attempts")
-      .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave).eq("started_at", key.started_at))
+      .withIndex("by_wave_and_lane_and_started_at", (q) =>
+        q.eq("wave", wave).eq("lane", key.lane).eq("started_at", key.started_at),
+      )
       .collect()
-  ).find((one) => one.lane === key.lane && one.flow === key.flow && one.step_id === key.step_id);
+  ).find((one) => one.flow === key.flow && one.step_id === key.step_id);
 
 /** Store attempts and contents of a wave, and refuse one that belongs to none of its lanes. An attempt
  * says whether its content came, in this part or a later one, so `follow` does not send it again. */
@@ -93,7 +95,7 @@ async function erase(ctx: MutationCtx, wave: Id<"waves">): Promise<boolean> {
   const lanes = await lanesOf(ctx, wave);
   const attempts = await ctx.db
     .query("attempts")
-    .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave))
+    .withIndex("by_wave_and_lane_and_started_at", (q) => q.eq("wave", wave))
     .take(PASS);
   const details = await ctx.db
     .query("details")
@@ -339,7 +341,7 @@ async function tally(ctx: MutationCtx, wave: Doc<"waves">) {
   if (found) return found;
   const attempts = await ctx.db
     .query("attempts")
-    .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave._id))
+    .withIndex("by_wave_and_lane_and_started_at", (q) => q.eq("wave", wave._id))
     .take(MAX_ATTEMPTS);
   const counts = { attempts: attempts.length, details: wave.details ? attempts.length : 0 };
   await ctx.db.insert("tallies", { wave: wave._id, bytes: wave.bytes ?? 0, ...counts });
@@ -456,7 +458,7 @@ async function apply(ctx: MutationCtx, user: string, part: Infer<typeof changes>
   const bytes = held.bytes + cost.stored;
   if (bytes > most) throw new ConvexError(`this wave is larger than the ${megabytes(most)} one may take here`);
   await charge(ctx, user, cost.sent, cost.stored);
-  await ctx.db.patch("tallies", held._id, { bytes, ...count });
+  await ctx.db.patch("tallies", held._id, { bytes, ...count, arrived: Date.now() });
   return cost.stored > 0 ? makeRoom(ctx, user, id) : [];
 }
 
@@ -484,7 +486,7 @@ export const held = query({
       .take(MAX_LANES);
     const attempts = await ctx.db
       .query("attempts")
-      .withIndex("by_wave_and_started_at", (q) => q.eq("wave", wave._id))
+      .withIndex("by_wave_and_lane_and_started_at", (q) => q.eq("wave", wave._id))
       .take(MAX_ATTEMPTS);
     const { source, workflow, details, loading, ...row } = counting(wave);
     return {
