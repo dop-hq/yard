@@ -1,7 +1,8 @@
 """`dop-yard follow`: send a running wave to the account as it changes (ADR-0005, ADR-0007).
 
-It reads the runs directories through `dopflow.plugin` as the view does, writes nothing there and
-takes no lock, so no run waits for it or fails by it. Each look sends the lanes and attempts that the
+It reads the runs directories through `dopflow.plugin` as the view does and writes and locks nothing
+there, so no run waits for it or fails by it; `dop_yard.follow_lock` lets only one `follow` of the
+user read each. Each look sends the lanes and attempts that the
 yard does not hold as they are, and the content of an attempt once it ended. What the yard holds is
 asked of the yard: after a lost call, and by a `follow` that starts again, so what arrived is not sent
 twice. A `dop resume` can finish an ended wave between two looks or while no `follow` runs, so an ended

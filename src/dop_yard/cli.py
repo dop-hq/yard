@@ -14,7 +14,7 @@ import typer
 from dopflow.plugin import read_wave, resolve_runs_dir
 from typer.core import TyperGroup
 
-from dop_yard import __version__, account, posts
+from dop_yard import __version__, account, follow_lock, posts
 from dop_yard import follow as following
 from dop_yard import settings as local
 from dop_yard.details import Scrubber
@@ -287,14 +287,28 @@ def follow(
 ) -> None:
     """Send each running wave to your account as it changes, and its final state when it ends.
 
-    It reads the runs directories and writes nothing there. Stop it with Ctrl-C.
+    It reads the runs directories and writes nothing there. Only one `follow` reads a runs directory:
+    a second one names the running one and ends with exit code 1. Stop it with Ctrl-C.
     """
     settings = _settings()
+    # resolved once, so follow reads what it locks though a symlink moves; each directory once
+    found = [directory.resolve() for directory in _runs_dirs(runs_dir or [], policy, settings)]
     sources = [
         following.Source(directory, settings.content(directory) if with_details is None else with_details)
-        for directory in _runs_dirs(runs_dir or [], policy, settings)
+        for directory in {follow_lock.identity(directory): directory for directory in found}.values()
     ]
     names, scrub = _scrubbers(settings, hide, any(source.content for source in sources))
+    try:
+        with follow_lock.held([source.runs_dir for source in sources]):  # before anything of the yard
+            _follow_sources(sources, names, scrub, every)
+    except follow_lock.LockError as exc:
+        typer.echo(f"dop-yard: {exc}", err=True)
+        raise typer.Exit(1) from exc
+
+
+def _follow_sources(
+    sources: list[following.Source], names: Scrubber | None, scrub: Scrubber | None, every: float
+) -> None:
     try:
         account.whoami()
     except account.AccountError as exc:

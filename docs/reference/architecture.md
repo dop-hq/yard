@@ -37,6 +37,7 @@ flowchart TB
 - `src/dop_yard/model.py`: `wave_payload`, `attempt_payload` and `workflow_payload`, with `ERROR_CHARS` (`400`) and `LOG_LINES` (`4000`, the raw log lines an attempt sends, from its end).
 - `src/dop_yard/stopped.py`: `settle`, which the view's payloads and the recording pass a wave through.
 - `src/dop_yard/follow.py`: `Follower`, which looks for running waves and sends what the yard does not hold of them ([CLI](cli.md#following-running-waves)).
+- `src/dop_yard/follow_lock.py`: `held`, the locks that let only one `follow` of the user read a runs directory ([CLI](cli.md#one-follow-per-runs-directory)).
 - `src/dop_yard/account.py`: all of the network: the sign-in, the session and the calls of the yard.
 - `src/dop_yard/settings.py`: the defaults of `follow` and `push` in `~/.config/dop/yard.toml` ([CLI](cli.md#settings)).
 - `src/dop_yard/recording.py`: `snapshot`, the fields of a wave as it stands, and `recording`, the allowlist of fields that `--export` prints ([CLI](cli.md#the-recording)), and `public_reason`, which lets a park reason through or leaves it out.
@@ -56,6 +57,7 @@ The workflow view asks `/api/workflow` once, when it loads; a reload reads the w
 ## Following
 
 `follow` looks every `15` s: it reads the running wave of each runs directory with `read_wave`, takes its `snapshot`, and sends the rows that differ from what the yard holds, with `read_attempt_prompt` and `read_attempt_log` for the content of an attempt that ended.
+Before it asks the yard anything, it takes the lock of each runs directory, which it holds until it ends.
 It asks the yard what it holds at its start and after a failed call, and keeps that in memory only.
 At its start it follows the waves of `recordings:unfinished`, and those that `waves:list` gives as `interrupted` or `failed`, and sends one of the latter only when its `snapshot` differs from what the yard holds.
 A park reason that differs from the held one only by `[name]` replacements (`details.united`) is no such difference.

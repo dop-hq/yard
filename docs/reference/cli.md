@@ -82,7 +82,8 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - While a scheduler runs the wave and nothing of it went for `60` s, it sends a sign of life with the run id alone, so the page reads a long step as `Running` ([ADR-0007](../adr/0007-sign-of-life.md)).
   A sign that does not arrive is named once on standard error, and the next one goes a minute later.
   With `--every` above `240`, the page reads `Quiet` between two looks.
-- It writes nothing in a runs directory and takes no lock, so it never holds up or fails a run.
+- It writes and locks nothing in a runs directory, so it never holds up or fails a run.
+- Only one `follow` of a user reads a runs directory ([ADR-0008](../adr/0008-one-follow.md)); see [One follow per runs directory](#one-follow-per-runs-directory).
 - When the network or the yard fails, it says so once on standard error and tries again, less often the longer it fails; then it asks the yard what arrived, and sends the rest.
   The same holds after a restart, so nothing that arrived goes twice.
 - A session that ended is named; after `dop-yard login` in another terminal, `follow` goes on.
@@ -93,6 +94,28 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - The [page](hosted.md#running-waves) shows a wave while it runs.
 
 It prints the runs directories it reads, a line with the wave's address when it starts to follow one, and one when it has sent it whole.
+
+### One follow per runs directory
+
+A `follow` holds a lock on each of its runs directories for as long as it lives.
+A second one that names one of them, also under another spelling such as a relative path, a symlink, a trailing slash or a second path to the same directory, ends with exit code `1` before it asks or sends anything of the yard.
+It writes to standard error which directory is taken and by which PID, and the line that ends that process:
+
+```text
+dop-yard: another follow reads /home/me/projects/toy/.dopflow/runs already, PID 4242; end it with:
+kill 4242
+```
+
+- With several runs directories, one that is taken ends the whole command; `follow`s on different directories run side by side.
+- The lock ends with the process however it ends, also with `Ctrl-C`, `SIGTERM`, `SIGKILL` or a crash, so there is no file to remove.
+- A supervisor that restarts a `follow` after exit code `1` takes over once the other one ends.
+  A supervisor that runs the named process may start it again after the `kill`.
+- `follow` reads the directory that a symlink names when it starts; after the link moves, a restarted `follow` reads the new one.
+- On a case-insensitive file system, such as `/mnt/c` under WSL, another case of a name is the same directory, unless that directory did not exist when the running `follow` started.
+- The locks lie in `~/.local/state/dop-yard/follow`, a folder with mode `0700` in the home of your user database entry; `HOME` and `XDG_*` do not move it, so a service and a shell find the same one.
+- `follow` ends with exit code `1` and the reason when the folder or a file in it is a symlink or belongs to somebody else, when the user database has no home for the user, or when no lock can be taken there.
+- When the PID of the running `follow` cannot be read, the message says so and prints no `kill` line.
+- The lock does not reach another user or machine, and a `follow` of a version without it is not seen.
 
 ## Settings
 
