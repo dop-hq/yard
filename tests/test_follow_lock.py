@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from follow_waves import Playback, journals
+from dopflow.plugin import read_wave
+from follow_waves import WAVE, Playback, journals
 from typer.testing import CliRunner
 
 from dop_yard import account, follow_lock
@@ -235,6 +236,16 @@ def case_insensitive(monkeypatch: pytest.MonkeyPatch, spelled: Path, real: Path)
     monkeypatch.setattr(Path, "stat", other)
 
 
+def reuses(monkeypatch: pytest.MonkeyPatch, path: Path, freed: os.stat_result) -> None:
+    """`path` has the device and inode of a removed directory, as ext4 gives them to the next one."""
+    stat_of = Path.stat
+
+    def reused(looked: Path, **how: Any) -> os.stat_result:
+        return freed if looked == path else stat_of(looked, **how)
+
+    monkeypatch.setattr(Path, "stat", reused)
+
+
 def test_two_paths_of_one_directory_are_one_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runs = runs_dir(tmp_path)
     case_insensitive(monkeypatch, tmp_path / "RUNS", runs)
@@ -260,6 +271,135 @@ def test_a_directory_made_anew_under_a_running_follow_stays_taken(tmp_path: Path
             runs.rename(tmp_path / "old")
         runs.mkdir()
         assert follow(runs).exit_code == 1
+
+
+def waves_read(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str]]:
+    """Each runs directory that a `follow` of this process reads, with the wave it finds there."""
+    read: list[tuple[Path, str]] = []
+
+    def look(follower: Any, *_: Any) -> None:
+        for source in follower.sources:
+            wave = read_wave(source.runs_dir)
+            assert wave is not None
+            read.append((source.runs_dir, wave.wave.run_id))
+
+    monkeypatch.setattr("dop_yard.follow.follow", look)
+    return read
+
+
+@pytest.mark.parametrize("made_anew", [False, True])
+def test_a_moved_runs_directory_is_followed_at_its_new_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, made_anew: bool
+) -> None:
+    old, new = runs_dir(tmp_path, "old"), tmp_path / "new"
+    stays = runs_dir(tmp_path, "stays")
+    playback = Playback(old, journals())
+    playback.until(playback.times[10])
+    with running(stays, old) as first:
+        old.rename(new)
+        if made_anew:
+            old.mkdir()
+        before = fingerprint(new)
+        read = waves_read(monkeypatch)
+        second = follow(new)
+        assert second.exit_code == 0, second.output
+        assert read == [(new, WAVE)]
+        assert fingerprint(new) == before
+        with running(new) as next_one:
+            third = follow(new)
+            assert third.exit_code == 1 and f"kill {next_one.pid}" in third.stderr.splitlines()
+        assert first.poll() is None
+        assert f"kill {first.pid}" in follow(stays).stderr.splitlines()
+
+
+def test_a_new_directory_with_the_inode_of_a_removed_one_is_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, new = runs_dir(tmp_path, "old"), runs_dir(tmp_path, "new")
+    freed = old.stat()
+    with running(old) as first:
+        old.rmdir()
+        reuses(monkeypatch, new, freed)
+        second = follow(new)
+        assert second.exit_code == 0, second.output
+        assert first.poll() is None
+
+
+def test_a_directory_moved_and_linked_back_stays_taken(tmp_path: Path) -> None:
+    old, new = runs_dir(tmp_path, "old"), tmp_path / "new"
+    with running(old) as first:
+        old.rename(new)
+        old.symlink_to(new)
+        second = follow(new)
+    assert second.exit_code == 1 and f"kill {first.pid}" in second.stderr.splitlines()
+
+
+@pytest.mark.parametrize("record", ["123", "123\n", "123\n/gone", "123\n\0", "123\ngone\0", "", "123\nkill 1\n"])
+def test_a_directory_stays_taken_when_no_path_can_be_read_from_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, looks: list[str], record: str
+) -> None:
+    """As a `follow` of an earlier version writes it, or one whose write was cut short."""
+    runs = runs_dir(tmp_path)
+    case_insensitive(monkeypatch, tmp_path / "RUNS", runs)
+    with follow_lock.held([runs]):
+        for found in follow_lock.folder().iterdir():
+            found.write_text(record)
+        second = follow(tmp_path / "RUNS")
+    assert second.exit_code == 1 and looks == []
+    kills = [line for line in second.stderr.splitlines() if line.startswith("kill")]
+    assert kills == (["kill 123"] if record in ("123", "123\n") else [])
+
+
+def test_a_directory_stays_taken_when_the_recorded_path_cannot_be_looked_at(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, looks: list[str]
+) -> None:
+    runs = runs_dir(tmp_path)
+    case_insensitive(monkeypatch, tmp_path / "RUNS", runs)
+    stat_of = Path.stat
+
+    def denied(path: Path, **how: Any) -> os.stat_result:
+        if path == runs:
+            raise PermissionError(13, "Permission denied")
+        return stat_of(path, **how)
+
+    with follow_lock.held([runs]):
+        monkeypatch.setattr(Path, "stat", denied)
+        second = follow(tmp_path / "RUNS")
+    assert second.exit_code == 1 and looks == []
+
+
+def test_the_recorded_path_adds_nothing_to_the_message(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runs = runs_dir(tmp_path, "runs\nkill 1")
+    case_insensitive(monkeypatch, tmp_path / "RUNS", runs)
+    with follow_lock.held([runs]):
+        second = follow(tmp_path / "RUNS")
+    assert second.exit_code == 1
+    assert second.stderr.splitlines() == [
+        f"dop-yard: another follow reads {tmp_path / 'RUNS'} already, PID {os.getpid()}; end it with:",
+        f"kill {os.getpid()}",
+    ]
+
+
+def test_no_follow_reads_a_lock_file_while_another_writes_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Between its lock and its write, a file still holds the path of the last holder."""
+    runs = runs_dir(tmp_path)
+    write = os.pwrite
+    guarded: list[bool] = []
+
+    def pwrite(fd: int, data: bytes, offset: int) -> int:
+        with (follow_lock.folder() / "gate").open("rb") as gate:
+            try:
+                fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                guarded.append(False)
+            except BlockingIOError:
+                guarded.append(True)
+        return write(fd, data, offset)
+
+    monkeypatch.setattr(os, "pwrite", pwrite)
+    with follow_lock.held([runs]):
+        assert guarded == [True, True]
+        with (follow_lock.folder() / "gate").open("rb") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)  # free again while the follow runs
 
 
 def test_follow_reads_the_directory_it_locked_when_a_symlink_moves(

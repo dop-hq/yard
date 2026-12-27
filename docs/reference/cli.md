@@ -107,11 +107,15 @@ kill 4242
 ```
 
 - With several runs directories, one that is taken ends the whole command; `follow`s on different directories run side by side.
+- A directory that a running `follow` no longer reads is free, although it has that `follow`'s device and inode: after a move, `follow` starts on the new path, and so it does on a new directory that the file system gave the device and inode of a removed one.
+  The running `follow` keeps its other directories.
+- To tell, `follow` looks at the path that the running one reads, which lies beside its PID.
+  When that path still is the same directory, also through a link, or cannot be read or looked at, the directory stays taken.
 - The lock ends with the process however it ends, also with `Ctrl-C`, `SIGTERM`, `SIGKILL` or a crash, so there is no file to remove.
 - A supervisor that restarts a `follow` after exit code `1` takes over once the other one ends.
   A supervisor that runs the named process may start it again after the `kill`.
 - `follow` reads the directory that a symlink names when it starts; after the link moves, a restarted `follow` reads the new one.
-- On a case-insensitive file system, such as `/mnt/c` under WSL, another case of a name is the same directory, unless that directory did not exist when the running `follow` started.
+- On a case-insensitive file system, such as `/mnt/c` under WSL, another case of a name is the same directory, unless that directory did not exist when the running `follow` started, or that `follow` started on a moved or new directory while another one still held its device and inode.
 - The locks lie in `~/.local/state/dop-yard/follow`, a folder with mode `0700` in the home of your user database entry; `HOME` and `XDG_*` do not move it, so a service and a shell find the same one.
 - `follow` ends with exit code `1` and the reason when the folder or a file in it is a symlink or belongs to somebody else, when the user database has no home for the user, or when no lock can be taken there.
 - When the PID of the running `follow` cannot be read, the message says so and prints no `kill` line.

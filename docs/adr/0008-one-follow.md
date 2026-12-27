@@ -20,12 +20,17 @@ It names the directory and the PID of the running `follow`, and prints the `kill
 
 - The lock is an `flock`, so the kernel releases it however the process ends.
 - A runs directory is locked by two files: one named by a hash of its resolved path, which holds when the directory is made anew or does not exist yet, and, once it exists, one named by a hash of its device and inode, which holds under every other path of it, such as another case on a case-insensitive file system.
+- The file for a device and inode holds the resolved path of the running `follow` beside its PID, because the lock can outlive the directory at that path: a moved directory keeps its device and inode, and a file system such as ext4 gives those of a removed one to the next directory.
+- When only the file for the device and inode is taken, the second `follow` looks at the recorded path.
+  If that path is no longer the same device and inode, the running `follow` does not read this directory, and the second one goes on with the path lock alone.
+  It is refused otherwise, also when the file holds no whole path or the path cannot be looked at.
+- A `follow` takes its locks while it holds a further lock on the file `gate` in the folder, so none reads the path of an earlier holder from a file that another one writes.
 - `follow` resolves each runs directory once and reads what it locked, so a symlink that moves does not take it to another directory.
 - The home is looked up when the lock is taken, so only `follow` needs an entry in the user database.
 - The folder is `~/.local/state/dop-yard/follow`, mode `0700`, in the home of the user database entry.
   `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and `HOME` do not choose it: they can differ between a service and a shell, and two folders would let both run.
 - A folder or file that is a symlink or belongs to somebody else is refused, and no lock is ever placed in a shared `/tmp`.
-- The PID in the file is a hint: the lock alone says whether a `follow` runs, and the `kill` line is printed only for a plain number.
+- The PID and the path in a file are hints: the lock alone says whether a `follow` runs, the `kill` line is printed only for a plain number, and the recorded path is never printed.
 
 ## Amended premises
 
@@ -42,3 +47,5 @@ The view, the workflow view and `--export` stay offline and read-only, and take 
 - A `follow` of a version without the lock is not seen.
 - A `follow` needs a home folder it can write to.
 - A directory that does not exist when a `follow` starts is locked by its path alone, so another path of it, made later, is not seen by that `follow`'s lock.
+- The same holds for a `follow` that went on with the path lock alone, as long as the one that holds the device and inode runs.
+- The recorded path is looked at when a `follow` starts: a link made later from that path to the moved directory lets both read it.

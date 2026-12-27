@@ -4,6 +4,9 @@ Each runs directory has a file for its resolved path and, once it exists, one fo
 inode in `folder()`, a folder of the user's own. A `follow` holds an exclusive `flock` on them as long
 as it lives, so the lock ends with the process however it ends.
 The file holds the PID of the last holder, a hint to name it: the lock alone says whether one runs.
+The file for a device and inode also holds the path that the holder reads: when that path is not the
+directory any more, moved or removed with its inode used again, the holder does not read it.
+The file `gate` is locked while a `follow` takes its locks, so none reads a file that another writes.
 Nothing is opened or written in a runs directory, so no run sees the lock.
 """
 
@@ -20,7 +23,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 LOCKS: Path | None = None  # in the place of the folder in the user's home
-_PID = re.compile(rb"([1-9][0-9]{0,9})\n?")
+# the PID, then in the file of a device and inode the path its holder reads, whole only with its NUL
+_RECORD = re.compile(rb"([1-9][0-9]{0,9})(?:\n(?:(/[^\0]*)\0)?)?")
+_READ = 8192  # bytes of a file: the PID and the longest path
 
 
 class LockError(Exception):
@@ -55,13 +60,8 @@ def identity(runs_dir: Path) -> tuple[int, int] | Path:
     return found.st_dev, found.st_ino
 
 
-def _names(runs_dir: Path) -> list[str]:
-    """The files that lock `runs_dir`: one for its path, which holds when it is made anew or does not
-    exist yet, and one for the directory that is there, which holds under another path of it."""
-    keys = [os.fsencode(runs_dir.resolve())]
-    if isinstance(found := identity(runs_dir), tuple):
-        keys.append(f"inode {found[0]} {found[1]}".encode())
-    return [hashlib.sha256(key).hexdigest() for key in keys]
+def _name(key: bytes) -> str:
+    return hashlib.sha256(key).hexdigest()
 
 
 def _own(fd: int, path: Path) -> None:
@@ -82,16 +82,8 @@ def _open(locks: Path) -> int:
     return fd
 
 
-def _taken(runs_dir: Path, fd: int) -> LockError:
-    found = _PID.fullmatch(os.pread(fd, 32, 0))
-    if found is None:
-        return LockError(f"another follow reads {_shown(runs_dir)} already; its PID is not known")
-    pid = found[1].decode()
-    return LockError(f"another follow reads {_shown(runs_dir)} already, PID {pid}; end it with:\nkill {pid}")
-
-
-def _lock(locks: Path, parent: int, name: str, runs_dir: Path) -> int:
-    """The file `name` of the folder, open and locked, with the PID of this process in it."""
+def _file(locks: Path, parent: int, name: str) -> int:
+    """The file `name` of the folder, open: a regular file of the user's own, and no symlink."""
     # O_NONBLOCK: a FIFO in the place of the file is refused below, not waited for
     flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
     fd = os.open(name, flags, 0o600, dir_fd=parent)
@@ -99,12 +91,53 @@ def _lock(locks: Path, parent: int, name: str, runs_dir: Path) -> int:
         _own(fd, locks / name)
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise LockError(f"{_shown(locks / name)} is no file; follow takes no lock there")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _taken(runs_dir: Path, pid: bytes | None) -> LockError:
+    if pid is None:
+        return LockError(f"another follow reads {_shown(runs_dir)} already; its PID is not known")
+    number = pid.decode()
+    return LockError(f"another follow reads {_shown(runs_dir)} already, PID {number}; end it with:\nkill {number}")
+
+
+def _left(recorded: bytes | None, there: tuple[int, int]) -> bool:
+    """Whether the path that a holder reads is known not to be the directory `there`."""
+    if recorded is None:
+        return False
+    try:
+        found = Path(os.fsdecode(recorded)).stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:  # it may still be the directory
+        return False
+    return (found.st_dev, found.st_ino) != there
+
+
+def _lock(locks: Path, parent: int, name: str, runs_dir: Path, there: tuple[int, int] | None = None) -> int | None:
+    """The file `name` of the folder, open and locked, with the PID of this process in it.
+
+    `there` is the device and inode that the file stands for, if it does; the file then holds the path
+    of `runs_dir` too. None when the holder of such a lock reads another directory, so not this one.
+    """
+    fd = _file(locks, parent, name)
+    try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise _taken(runs_dir, fd) from None
+            found = _RECORD.fullmatch(os.pread(fd, _READ, 0))
+            if there is not None and found is not None and _left(found[2], there):
+                os.close(fd)
+                return None
+            raise _taken(runs_dir, found and found[1]) from None
+        record = f"{os.getpid()}\n".encode()
+        if there is not None:
+            record += os.fsencode(runs_dir.resolve()) + b"\0"
         os.ftruncate(fd, 0)
-        os.pwrite(fd, f"{os.getpid()}\n".encode(), 0)
+        os.pwrite(fd, record, 0)
     except BaseException:
         os.close(fd)
         raise
@@ -115,6 +148,10 @@ def _lock(locks: Path, parent: int, name: str, runs_dir: Path) -> int:
 def held(runs_dirs: list[Path]) -> Iterator[None]:
     """Hold the locks of all of `runs_dirs`, or of none.
 
+    Each directory has a lock for its path, which holds when it is made anew or does not exist yet, and
+    one for the directory that is there, which holds under another path of it. The second is left out
+    when its holder reads another directory.
+
     Raises:
         LockError: another process holds one of them, or a lock cannot be taken safely.
     """
@@ -122,12 +159,24 @@ def held(runs_dirs: list[Path]) -> Iterator[None]:
     locked: list[int] = []
     try:
         try:
-            # one order for all, so of two that start at once on the same directories one gets them
-            names = sorted({name: d for d in runs_dirs for name in _names(d)}.items())
+            paths = {_name(os.fsencode(d.resolve())): d for d in runs_dirs}
+            inodes = {
+                _name(f"inode {there[0]} {there[1]}".encode()): (d, there)
+                for d in runs_dirs
+                if isinstance(there := identity(d), tuple)
+            }
             parent = _open(locks)
             try:
-                for name, runs_dir in names:
-                    locked.append(_lock(locks, parent, name, runs_dir))
+                gate = _file(locks, parent, "gate")
+                try:
+                    fcntl.flock(gate, fcntl.LOCK_EX)  # one follow at a time takes its locks
+                    wanted: list[tuple[str, Path, tuple[int, int] | None]] = [(n, d, None) for n, d in paths.items()]
+                    wanted += [(n, d, found) for n, (d, found) in inodes.items()]
+                    for name, runs_dir, inode in wanted:
+                        if (fd := _lock(locks, parent, name, runs_dir, inode)) is not None:
+                            locked.append(fd)
+                finally:
+                    os.close(gate)
             finally:
                 os.close(parent)
         except OSError as exc:
