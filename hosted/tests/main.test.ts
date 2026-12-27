@@ -189,6 +189,9 @@ test("an open attempt that still runs is not asked for", () => {
     return page.asked.filter((query) => query.name === "waves:detail").map((query) => query.args);
   };
   expect(askedFor(open)).toEqual([]);
+  page.asked = [];
+  page.wave({ ...data, wave: { ...data.wave, status: "running", finished_at: null }, attempts: [over, open], details: true });
+  expect(page.asked.filter((query) => query.name === "waves:detail")).toEqual([]); // nor at the next change
   expect(askedFor(over)).toMatchObject([{ step_id: "plan" }]); // an ended one is
 });
 

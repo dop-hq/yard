@@ -176,6 +176,10 @@ def test_a_resume_that_finishes_between_two_looks_is_sent(tmp_path: Path, status
     watch.poll()
     watch.poll()
     assert len(yard.calls) == calls and yard.asked[asked:] == ["held"]
+    os.utime(tmp_path / f"{WAVE[:13]}-u000" / "events.jsonl", ns=(1, 1))  # so is the journal of a unit run
+    watch.poll()
+    watch.poll()
+    assert len(yard.calls) == calls and yard.asked[asked:] == ["held", "held"]
 
 
 @pytest.mark.parametrize("status", ["interrupted", "failed"])
@@ -242,6 +246,19 @@ def test_another_account_gets_no_wave_that_ended_under_the_last_one(tmp_path: Pa
     wave.all()
     watch.poll()
     assert not yard.waves and not any("no longer" in line for line in said)
+
+
+def test_another_account_gets_no_wave_that_was_to_be_looked_at_again_for_the_last_one(tmp_path: Path) -> None:
+    yard = Yard()
+    wave, watch = ended(tmp_path, yard)
+    wave.all()  # resumed and finished between two looks
+    yard.down = "yard.example cannot be reached"
+    watch.poll()  # the look at it again fails
+    yard.down = None
+    yard.user, yard.waves = "user_2", {}  # `login` as somebody else
+    for _ in range(3):
+        watch.poll()
+    assert not yard.waves
 
 
 class Time:

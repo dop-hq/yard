@@ -11,6 +11,7 @@ from simulated_wave import demo_recording
 from typer.testing import CliRunner
 
 from dop_yard.cli import app
+from dop_yard.details import Scrubber
 from dop_yard.recording import REASON_CHARS, public_reason, recording
 
 WAVE = "20261201-1000-aaaa"
@@ -288,6 +289,22 @@ def test_a_name_that_is_a_path_an_address_or_a_key_refuses_the_export(runs: Path
     journal.write_text(journal.read_text(encoding="utf-8").replace('"ask"', f'"{name}"'), encoding="utf-8")
     with pytest.raises(ValueError, match="step"):
         recording(runs, WAVE)
+
+
+def test_a_user_named_like_the_prefix_of_a_queued_lanes_key_can_export(runs: Path) -> None:
+    journal = runs / WAVE / "events.jsonl"
+    journal.write_text(journal.read_text(encoding="utf-8").replace('"T-2"]', '"T-2", "T-3"]'), encoding="utf-8")
+    keys = [lane["key"] for lane in recording(runs, WAVE, Scrubber([], "unit"))["lanes"]]
+    assert "unit:wave/lanes:T-3" in keys
+
+
+def test_a_user_named_like_the_loop_target_that_ends_can_export(runs: Path) -> None:
+    workflow = runs / WAVE / "artifacts" / "workflow-x.yaml"
+    text = workflow.read_text(encoding="utf-8").replace("goto: implement, max: 2", "goto: end, max: 2")
+    workflow.write_text(text, encoding="utf-8")
+    data = recording(runs, WAVE, Scrubber([], "end"))
+    build = next(flow for flow in data["workflow"]["flows"] if flow["name"] == "build")
+    assert build["steps"][1]["on_findings"] == {"target": "end", "max": 2}
 
 
 def test_the_cli_prints_the_recording_and_writes_nothing(runs: Path) -> None:
