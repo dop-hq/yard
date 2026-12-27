@@ -133,20 +133,35 @@ def _attempt(attempt: AttemptRead) -> dict[str, Any]:
     }
 
 
+def _delivered(attempts: list[AttemptRead]) -> tuple[AttemptRead, dict[str, Any]] | None:
+    """The last of `attempts` that delivered `task.park`, with what it delivered."""
+    for attempt in reversed(attempts):
+        park = attempt.outputs.get(PARK_OUTPUT)
+        if isinstance(park, dict):
+            return attempt, park
+    return None
+
+
+def park_reason(attempts: list[AttemptRead]) -> str | None:
+    """The reason the last parking among `attempts` gave, as `public_reason` lets it through, with
+    no name replaced; None without one."""
+    found = _delivered(attempts)
+    return None if found is None else public_reason(str(found[1].get("reason") or ""))
+
+
 def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
     """Why the lane is parked: the kind and reason its last step delivered as `task.park`, or, for a
     lane held on a step or an account limit, the step alone."""
     if run is None or status not in ("parked", "interrupted"):
         return None
-    for attempt in reversed(run.attempts):
-        park = attempt.outputs.get(PARK_OUTPUT)
-        if isinstance(park, dict):
-            kind = str(park.get("kind") or "")
-            return {
-                "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
-                "step": _name("step", attempt.step_id),
-                "reason": public_reason(str(park.get("reason") or "")),
-            }
+    if found := _delivered(run.attempts):
+        attempt, park = found
+        kind = str(park.get("kind") or "")
+        return {
+            "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
+            "step": _name("step", attempt.step_id),
+            "reason": park_reason(run.attempts),
+        }
     step = _name("step", run.attempts[-1].step_id) if run.attempts else None
     return {"kind": "waiting", "step": step, "reason": None}
 

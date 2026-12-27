@@ -69,6 +69,9 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - A wave that was sent as ended and that `dop resume` takes further goes again, also when the resume started and ended between two looks: at every look `follow` sees whether the journals of the waves it sent as ended were written, without reading them.
 - When it starts, `follow` compares with its journals each wave that your account holds as `interrupted` or `failed` among its `20` latest, so a resume that ran while no `follow` did arrives as well.
   A wave whose lanes, attempts and totals are as your account holds them is not sent, also not for content that your account lacks.
+  A park reason that differs from the held one only by `[name]` replacements is no such change, whether this `follow` hides more names or fewer, as with another `--details` or `--hide` than the wave was sent with.
+- While a task is parked with the same reason, that reason never shows a name again that your account holds as `[name]`: where only names differ, `follow` sends it with the replacements of both.
+  A task that parks again with another reason sends the new one, with the names this `follow` hides.
 - An attempt that the resume continued sends its content again.
 - `--runs-dir <dir>`: a runs directory, once or more (default: the [settings](#settings), else `paths.runs` of the policy).
 - `--policy <path>` / `-p`: the `policy.yaml` to read `paths.runs` from; it wins over the settings' `runs`.

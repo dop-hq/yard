@@ -11,6 +11,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
+from functools import cache
 from ipaddress import ip_address
 from itertools import accumulate
 from pathlib import Path
@@ -25,6 +26,7 @@ TEXT_CHARS = 4_000
 OUTPUTS = 12
 ATTEMPT_BYTES = 90_000
 WAVE_BYTES = 6_000_000
+NAME = "[name]"  # what stands for a hidden name
 
 _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)")
 _PART = r"[^/\s\"'`<>|;,()\[\]{}:\\]+"
@@ -101,7 +103,7 @@ class Scrubber:
 
     def names(self, text: str) -> str:
         """`text` with the names replaced and nothing else."""
-        return self._sub("names", self._names, "[name]", text) if self._names is not None else text
+        return self._sub("names", self._names, NAME, text) if self._names is not None else text
 
     def _keys(self, text: str) -> str:
         out, done = [], 0
@@ -145,6 +147,31 @@ class Scrubber:
         if isinstance(value, dict):
             return {self(str(key)): self._entry(str(key), item) for key, item in value.items()}
         return [self.value(item) for item in value] if isinstance(value, list | tuple) else value
+
+
+def united(one: str, other: str) -> str | None:
+    """The text of `one` and `other`, two replacements of one text, with every name replaced that
+    either replaces; None when they differ by more than names replaced by `NAME`."""
+    a, b = (re.findall(rf"{re.escape(NAME)}|.", text, re.DOTALL) for text in (one, other))
+
+    @cache
+    def rest(i: int, j: int) -> tuple[str, ...] | None:
+        if i == len(a) or j == len(b):
+            return () if (i, j) == (len(a), len(b)) else None
+        if a[i] == b[j] and (found := rest(i + 1, j + 1)) is not None:
+            return (a[i], *found)
+        if a[i] == NAME:  # it stands for some of `b` from `j` on
+            for end in range(j + 1, len(b) + 1):
+                if (found := rest(i + 1, end)) is not None:
+                    return (NAME, *found)
+        if b[j] == NAME:
+            for end in range(i + 1, len(a) + 1):
+                if (found := rest(end, j + 1)) is not None:
+                    return (NAME, *found)
+        return None
+
+    found = rest(0, 0)
+    return None if found is None else "".join(found)
 
 
 def _printable(char: str) -> str:

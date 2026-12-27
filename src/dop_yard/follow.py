@@ -21,11 +21,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from dopflow.plugin import AttemptRead, WaveRead, read_wave
+from dopflow.plugin import AttemptRead, RunRead, WaveRead, read_wave
 
 from dop_yard import account
-from dop_yard.details import Scrubber, detail_of, share
-from dop_yard.recording import snapshot
+from dop_yard.details import Scrubber, detail_of, share, united
+from dop_yard.recording import park_reason, snapshot
 from dop_yard.stopped import settle
 
 POLL_S = 15.0
@@ -173,6 +173,35 @@ def changes(
         calls = calls or [_call(run_id)]
         calls[-1]["wave"] = data["wave"]  # last, so the wave ends once all of it is there
     return calls
+
+
+def _same_reason(run: RunRead, row: dict[str, Any], held: Held) -> bool:
+    """Whether `run` is parked with the text it was parked with when the yard got its lane `row`: by
+    then it had the attempts that ended no later than the lane did, or than the last attempt the yard
+    holds of a lane without an end."""
+    ends = (a["ended_at"] for a in held.attempts.values() if a["lane"] == row["key"] and a["ended_at"])
+    until = row["finished_at"] or max(ends, default=None)
+    if until is None:
+        return False
+    then = [attempt for attempt in run.attempts if attempt.ended_at and attempt.ended_at <= until]
+    return park_reason(then) == park_reason(run.attempts)
+
+
+def _keep_hidden(data: dict[str, Any], held: Held, wave: WaveRead, revisit: bool) -> None:
+    """Keep in the park reasons of `data` what the yard holds replaced, which this `follow` may not
+    hide: a lane of `wave` that is parked with the same text as the yard got takes the replacements of
+    both. With `revisit`, a lane that has no other news keeps the held reason, so it does not go."""
+    runs = {run.run_id: run for run in wave.runs}
+    for lane in data["lanes"]:
+        row = held.lanes.get(lane["key"])
+        park = lane["park"]
+        if row is None or not park or not park["reason"] or not (row["park"] or {}).get("reason"):
+            continue
+        old = row["park"]["reason"]
+        if not _same_reason(runs[lane["key"]], row, held) or (both := united(old, park["reason"])) is None:
+            continue
+        alone = revisit and not _news({**lane, "park": {**park, "reason": old}}, row, "finished_at")
+        lane["park"] = {**park, "reason": old if alone else both}
 
 
 @dataclass
@@ -387,13 +416,15 @@ class Follower:
                 held = Held.of(answer)
             followed.held, followed.on_yard = held, True
         marks = {run.run_id: _mark(runs_dir, run.run_id) for run in wave.runs} | {followed.run_id: mark}
+        settled = settle(wave)
+        _keep_hidden(data, held, settled, followed.revisit)
         if followed.revisit:
             if ended and not changes(data, held, None):  # as the yard has it; content alone does not go
                 self._drop(key)
                 self.watched[key] = (followed.source, marks)
                 return
             followed.revisit = False
-        for call in changes(data, held, self._content(followed, settle(wave))):
+        for call in changes(data, held, self._content(followed, settled)):
             try:
                 dropped = self.yard.change(call)
             except account.Refused as exc:

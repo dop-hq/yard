@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key, resumed_after_failing
+from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key, resumed_after_failing, ts
 from hosted_waves import FIXTURES, followed
 
 from dop_yard import account
-from dop_yard.details import Scrubber
+from dop_yard.details import Scrubber, united
 from dop_yard.follow import Follower, Held, Source, _calls, changes, follow
 from dop_yard.recording import recording
 
@@ -570,6 +570,183 @@ def test_a_park_reason_is_replaced_as_push_replaces_it(tmp_path: Path) -> None:
     assert yard.waves[WAVE]["lanes"][run]["park"]["reason"] == "Does [name] want [name]?"
     pushed = recording(tmp_path, WAVE, Scrubber(["someone", "acme"]))
     assert stored(yard)["lanes"] == sorted(pushed["lanes"], key=lambda lane: (lane["order"], lane["key"]))
+
+
+PARKED = f"{WAVE[:13]}-u000"  # the unit run of `parked` that is held with a question
+REASON = "Waiting for alice on zephyr?"
+
+
+def parked(runs: Path, status: str, reason: str = REASON, again: str | None = None) -> None:
+    """A wave that ended with `status` and a lane parked with `reason`; with `again`, a resume ran
+    that lane once more, and it parked with `again`."""
+    events = journals(units=2)
+    walk, own = events[PARKED], events[WAVE]
+    end = next(e for e in reversed(walk) if e["event"] == "node_completed")
+    end["outputs"] = {"task.park": {"kind": "question", "reason": reason}}
+    unit = next(e for e in own if e["event"] == "unit_run_ended" and e["run_id"] == PARKED)
+    unit |= {"status": "parked", "landed": False}
+    last = next(e for e in own if e["event"] == "run_completed")
+    if status == "failed":
+        last["ok"] = False
+    else:
+        own.remove(last)
+    if again is not None:
+        node = [e for e in walk if str(e.get("node_id")) == "unit/merge"]
+        start, done = ({**e, "attempt": 2} for e in node)
+        done["outputs"] = {"task.park": {"kind": "question", "reason": again}}
+        over = next(e for e in walk if e["event"] == "run_completed")
+        walk += [
+            {**walk[0], "ts": ts(5002)},
+            {**start, "ts": ts(5003)},
+            {**done, "ts": ts(5063)},
+            {**over, "ts": ts(5064)},
+        ]
+        began = next(e for e in own if e["event"] == "unit_run_started" and e["run_id"] == PARKED)
+        own += [{**own[0], "ts": ts(5000)}, {**began, "ts": ts(5001)}, {**unit, "ts": ts(5065)}]
+        own += [{**last, "ts": ts(5070)}] if status == "failed" else []
+    wave = Playback(runs, events)
+    wave.all()
+    wave.scheduler(False)
+
+
+# how a `follow` runs: with content, the words it hides, and the reason it makes of `REASON`
+RUNS = {
+    "plain": (False, [], REASON),
+    "word": (False, ["zephyr"], "Waiting for alice on [name]?"),
+    "user": (True, [], "Waiting for [name] on zephyr?"),
+    "both": (True, ["zephyr"], "Waiting for [name] on [name]?"),
+}
+
+
+def sent(runs: Path, scrub: Scrubber | None = None, names: Scrubber | None = None) -> Yard:
+    """A yard that holds the wave in `runs` as `push` sends it with `scrub` or `names`."""
+    data = recording(runs, WAVE, scrub, names)
+    yard = Yard()
+    yard.waves[WAVE] = {
+        **{name: data[name] for name in ("wave", "source", "workflow")},
+        "lanes": {lane["key"]: lane for lane in data["lanes"]},
+        "attempts": {key(a): a for a in data["attempts"]},
+        "details": {key(a): a for a in data.get("details", [])},
+    }
+    return yard
+
+
+def pushed(runs: Path, how: str) -> Yard:
+    """`sent` the way `how` says, of the parked wave."""
+    content, hidden, reason = RUNS[how]
+    scrub = Scrubber(hidden, user="alice") if content else None
+    yard = sent(runs, scrub, Scrubber(hidden) if hidden and not content else None)
+    assert yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"] == reason
+    return yard
+
+
+def starting(runs: Path, yard: Yard, how: str) -> Follower:
+    content, hidden, _ = RUNS[how]
+    return Follower(
+        [Source(runs, content)],
+        say=print,
+        warn=print,
+        names=Scrubber(hidden) if hidden else None,
+        scrub=Scrubber(hidden, user="alice") if content else None,
+        yard=yard,
+        since=LATER,
+    )
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+@pytest.mark.parametrize("then", RUNS)
+@pytest.mark.parametrize("before", RUNS)
+def test_a_park_reason_replaced_another_way_is_no_news_when_follow_starts(
+    tmp_path: Path, status: str, before: str, then: str
+) -> None:
+    parked(tmp_path, status)
+    yard = pushed(tmp_path, before)
+    assert yard.waves[WAVE]["wave"]["status"] == status
+    watch = starting(tmp_path, yard, then)
+    for _ in range(3):
+        watch.poll()
+    assert yard.calls == [] and not watch.waves and "held" in yard.asked
+
+
+@pytest.mark.parametrize(
+    ("before", "then", "goes"),
+    [
+        ("both", "plain", RUNS["both"][2]),  # the yard's hides more, and stays
+        ("plain", "both", RUNS["both"][2]),  # the running follow's hides more, and goes
+        ("word", "user", RUNS["both"][2]),  # each hides another name, and neither shows again
+    ],
+)
+def test_a_park_reason_that_goes_with_other_news_shows_no_name_the_yard_hides(
+    tmp_path: Path, before: str, then: str, goes: str
+) -> None:
+    parked(tmp_path, "failed")
+    yard = pushed(tmp_path, before)
+    yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1  # the lane is news besides its reason
+    starting(tmp_path, yard, then).poll()
+    assert [lane["park"]["reason"] for lane in yard.sent("lanes")] == [goes]
+
+
+def test_news_elsewhere_sends_no_lane_for_its_park_reason_alone(tmp_path: Path) -> None:
+    parked(tmp_path, "failed")
+    yard = pushed(tmp_path, "plain")
+    yard.waves[WAVE]["wave"]["tokens"] += 1
+    starting(tmp_path, yard, "both").poll()
+    assert yard.calls and yard.sent("lanes") == []
+    assert yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"] == REASON
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+@pytest.mark.parametrize(
+    ("first", "again"),
+    [
+        ("Deploy to zephyr?", "Deploy to production without a backup?"),
+        ("May I ask zephyr?", "May I ask to drop the table?"),
+    ],
+)
+def test_another_question_of_a_lane_that_parked_again_goes(tmp_path: Path, status: str, first: str, again: str) -> None:
+    parked(tmp_path, status, first)
+    yard = sent(tmp_path, names=Scrubber(["zephyr"]))
+    parked(tmp_path, status, first, again)
+    watch = starting(tmp_path, yard, "word")
+    for _ in range(3):
+        watch.poll()
+    assert yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"] == again
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_a_lane_that_parked_again_with_the_same_question_keeps_the_name_hidden(tmp_path: Path, status: str) -> None:
+    parked(tmp_path, status)
+    yard = pushed(tmp_path, "both")
+    parked(tmp_path, status, again=REASON)
+    watch = starting(tmp_path, yard, "plain")
+    for _ in range(3):
+        watch.poll()
+    assert [lane["park"]["reason"] for lane in yard.sent("lanes") if lane["key"] == PARKED] == [RUNS["both"][2]]
+
+
+def test_a_hidden_name_of_many_words_stays_hidden(tmp_path: Path) -> None:
+    name = "Project Zephyr Phase Two Rollout"
+    parked(tmp_path, "failed", f"Is {name} approved?")
+    yard = sent(tmp_path, names=Scrubber([name]))
+    starting(tmp_path, yard, "plain").poll()
+    assert yard.calls == []
+    assert yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"] == "Is [name] approved?"
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "both"),
+    [
+        ("Ask [name] now", "Ask alice now", "Ask [name] now"),
+        ("[name][name] left", "alice[name] left", "[name][name] left"),
+        ("Ask [name] now", "Ask Alice van Zephyr now", "Ask [name] now"),
+        ("Ask [name] on zephyr", "Ask alice on [name]", "Ask [name] on [name]"),
+        ("Ask [name] now", "Ask alice later", None),
+        ("Is [name] ok?", "Is Project Zephyr Phase Two Rollout ok?", "Is [name] ok?"),
+        ("Ship it?", "Drop it?", None),
+    ],
+)
+def test_two_replacements_of_one_text_are_united(one: str, other: str, both: str | None) -> None:
+    assert united(one, other) == both and united(other, one) == both
 
 
 def test_content_that_does_not_read_holds_no_metadata_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
