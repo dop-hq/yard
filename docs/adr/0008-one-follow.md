@@ -47,5 +47,6 @@ The view, the workflow view and `--export` stay offline and read-only, and take 
 - A `follow` of a version without the lock is not seen.
 - A `follow` needs a home folder it can write to.
 - A directory that does not exist when a `follow` starts is locked by its path alone, so another path of it, made later, is not seen by that `follow`'s lock.
+- A runs directory that is moved aside and made anew under a running `follow` is held by its path alone: the `follow` reads the new directory and takes no lock on its device and inode, so a second `follow` through a path that resolves to another name, such as a bind mount or another case on a case-insensitive file system, starts beside it.
 - The same holds for a `follow` that went on with the path lock alone, as long as the one that holds the device and inode runs.
 - The recorded path is looked at when a `follow` starts: a link made later from that path to the moved directory lets both read it.

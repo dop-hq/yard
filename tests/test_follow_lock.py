@@ -73,6 +73,34 @@ def running(*directories: Path) -> Iterator[subprocess.Popen[str]]:
             process.kill()
 
 
+PAUSED = """
+import os, sys
+
+real = os.ftruncate
+
+def ftruncate(*args):
+    print("locked", flush=True)
+    sys.stdin.readline()
+    os.ftruncate = real
+    real(*args)
+
+os.ftruncate = ftruncate
+"""
+
+WAITING = """
+import fcntl
+
+real = fcntl.flock
+
+def flock(fd, how):
+    if how == fcntl.LOCK_EX:
+        print("waiting", flush=True)
+    real(fd, how)
+
+fcntl.flock = flock
+"""
+
+
 def runs_dir(tmp_path: Path, name: str = "runs") -> Path:
     path = tmp_path / name
     path.mkdir()
@@ -163,6 +191,35 @@ def test_the_kill_line_is_printed_for_a_plain_number_only(tmp_path: Path, text: 
         second = follow(runs)
     assert second.exit_code == 1 and "its PID is not known" in second.stderr
     assert not any(line.startswith("kill") for line in second.stderr.splitlines())
+
+
+def test_a_follow_that_starts_while_another_takes_the_lock_does_not_name_an_ended_one(tmp_path: Path) -> None:
+    """The first one has its lock and has not written its PID yet; the file holds that of an ended one."""
+    runs = runs_dir(tmp_path)
+    ended = subprocess.Popen([sys.executable, "-c", ""])
+    ended.wait(timeout=30)
+    for found in lock_files(runs):
+        if found.name != "gate":
+            found.write_text(f"{ended.pid}\n")
+    args = [str(follow_lock.folder()), "--runs-dir", str(runs)]
+    pipes: dict[str, Any] = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    with subprocess.Popen([sys.executable, "-c", PAUSED + OTHER, *args], text=True, **pipes) as first:
+        try:
+            assert first.stdin is not None and first.stdout is not None
+            assert first.stdout.readline() == "locked\n"
+            with subprocess.Popen([sys.executable, "-c", WAITING + OTHER, *args], text=True, **pipes) as second:
+                try:
+                    assert second.stdout is not None
+                    second.stdout.readline()  # it waits for the first one, or it has ended
+                    first.stdin.write("\n")
+                    first.stdin.flush()
+                    _, errors = second.communicate(timeout=30)
+                finally:
+                    second.kill()
+        finally:
+            first.kill()
+    assert second.returncode == 1
+    assert [line for line in errors.splitlines() if line.startswith("kill")] == [f"kill {first.pid}"]
 
 
 def test_the_folder_and_its_files_are_the_users_own(tmp_path: Path) -> None:

@@ -116,6 +116,7 @@ kill 4242
   A supervisor that runs the named process may start it again after the `kill`.
 - `follow` reads the directory that a symlink names when it starts; after the link moves, a restarted `follow` reads the new one.
 - On a case-insensitive file system, such as `/mnt/c` under WSL, another case of a name is the same directory, unless that directory did not exist when the running `follow` started, or that `follow` started on a moved or new directory while another one still held its device and inode.
+- When the runs directory of a running `follow` is moved aside and made anew, that `follow` reads the new one and holds it by its path alone, so a second `follow` through a bind mount or another case of the name starts beside it; restart the running `follow` to hold the new directory under every path.
 - The locks lie in `~/.local/state/dop-yard/follow`, a folder with mode `0700` in the home of your user database entry; `HOME` and `XDG_*` do not move it, so a service and a shell find the same one.
 - `follow` ends with exit code `1` and the reason when the folder or a file in it is a symlink or belongs to somebody else, when the user database has no home for the user, or when no lock can be taken there.
 - When the PID of the running `follow` cannot be read, the message says so and prints no `kill` line.

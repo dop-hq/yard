@@ -576,7 +576,7 @@ PARKED = f"{WAVE[:13]}-u000"  # the unit run of `parked` that is held with a que
 REASON = "Waiting for alice on zephyr?"
 
 
-def parked(runs: Path, status: str, reason: str = REASON, again: str | None = None) -> None:
+def parked(runs: Path, status: str, reason: str = REASON, again: str | None = None) -> Playback:
     """A wave that ended with `status` and a lane parked with `reason`; with `again`, a resume ran
     that lane once more, and it parked with `again`."""
     events = journals(units=2)
@@ -607,6 +607,7 @@ def parked(runs: Path, status: str, reason: str = REASON, again: str | None = No
     wave = Playback(runs, events)
     wave.all()
     wave.scheduler(False)
+    return wave
 
 
 # how a `follow` runs: with content, the words it hides, and the reason it makes of `REASON`
@@ -722,6 +723,15 @@ def test_a_lane_that_parked_again_with_the_same_question_keeps_the_name_hidden(t
     for _ in range(3):
         watch.poll()
     assert [lane["park"]["reason"] for lane in yard.sent("lanes") if lane["key"] == PARKED] == [RUNS["both"][2]]
+
+
+def test_a_running_wave_gets_the_park_reason_that_hides_more_when_follow_starts(tmp_path: Path) -> None:
+    wave = parked(tmp_path, "interrupted")
+    yard = pushed(tmp_path, "plain")
+    wave.scheduler(True)  # it runs again
+    starting(tmp_path, yard, "both").poll()
+    assert yard.waves[WAVE]["wave"]["status"] == "running"
+    assert yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"] == RUNS["both"][2]
 
 
 def test_a_hidden_name_of_many_words_stays_hidden(tmp_path: Path) -> None:
