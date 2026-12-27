@@ -5,11 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import stat
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from itertools import combinations, product
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,7 @@ from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals,
 from hosted_waves import FIXTURES, followed
 
 from dop_yard import account
-from dop_yard.details import Scrubber, united
+from dop_yard.details import Scrubber, united, united_in
 from dop_yard.follow import Follower, Held, Source, _calls, changes, follow
 from dop_yard.recording import recording
 
@@ -757,6 +759,122 @@ def test_a_hidden_name_of_many_words_stays_hidden(tmp_path: Path) -> None:
 )
 def test_two_replacements_of_one_text_are_united(one: str, other: str, both: str | None) -> None:
     assert united(one, other) == both and united(other, one) == both
+
+
+QUESTION = "May anna smith drop and recreate the zephyr table?"
+HIDDEN = "May [name] drop and recreate the [name] table?"
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+def test_the_words_between_two_hidden_names_stay(tmp_path: Path, status: str) -> None:
+    parked(tmp_path, status, QUESTION)
+    yard = sent(tmp_path, names=Scrubber(["anna"]))
+    names = Scrubber(["anna smith", "zephyr"])
+    untouched = Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER)
+    for _ in range(3):
+        untouched.poll()
+    assert yard.calls == []
+    yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1  # the lane is news besides its reason
+    watch = Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER)
+    for _ in range(3):
+        watch.poll()
+    assert [lane["park"]["reason"] for lane in yard.sent("lanes")] == [HIDDEN]
+
+
+SENTENCES = [
+    (QUESTION, ["anna", "smith", "anna smith", "smith drop", "zephyr", "the zephyr table", "a", "drop", "May"]),
+    (
+        "Should Research and Development and Sales approve the drop?",
+        ["Research and Development", "Research", "Development and Sales", "Sales", "and Sales", "drop", "Should"],
+    ),
+]
+
+
+def _replaced(question: str, names: tuple[str, str]) -> set[tuple[int, int]]:
+    """Where `question` holds what a side that hides `names` replaces: the longer one first."""
+    longest = sorted(names, key=len, reverse=True)
+    pattern = "|".join(rf"(?<![^\W_]){name}(?![^\W_])" if len(name) <= 3 else name for name in longest)
+    return {found.span() for found in re.finditer(pattern, question, re.IGNORECASE)}
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.replace("[name]", " "))
+
+
+def _within(words: list[str], of: list[str]) -> bool:
+    """Whether `words` stand in `of` in this order."""
+    left = iter(of)
+    return all(word in left for word in words)
+
+
+@pytest.mark.parametrize(("question", "names"), SENTENCES)
+def test_every_word_that_neither_side_hides_stays(question: str, names: list[str]) -> None:
+    for one, other in product(combinations(names, 2), repeat=2):
+        held, ours = Scrubber(one).names(question), Scrubber(other)
+        both = united_in(question, held, ours.found(question))
+        assert both is not None
+        hidden = _replaced(question, one) | _replaced(question, other)
+        rest = "".join(" " if any(a <= at < b for a, b in hidden) else char for at, char in enumerate(question))
+        neither = _words(rest)
+        assert _within(neither, _words(both)), (one, other, both)
+        assert _within(_words(both), _words(held)), (one, other, both)  # nothing the held one hides
+        assert ours.given(both.replace("[name]", " ")) is None, (one, other, both)
+        assert united_in(question, both, ours.found(question)) == both, (one, other)  # a second look
+
+
+@pytest.mark.parametrize(
+    ("plain", "held", "names", "both"),
+    [
+        ("ask anna smith jones now", "ask [name] jones now", ["smith jones"], "ask [name] now"),
+        ("annasmith left", "[name]smith left", ["smith"], "[name][name] left"),
+        ("annasmith left", "[name][name] left", ["smith"], "[name][name] left"),
+        ("annasmith left", "[name][name] left", ["annasmith"], "[name] left"),
+        # the held text fits in more than one way and nothing tells which: it stays as it is
+        ("to a x b x c y", "to [name] x [name] y", [], "to [name] x [name] y"),
+        ("ask anna now", "ask [name] later", [], None),
+    ],
+)
+def test_a_held_park_reason_takes_the_names_of_the_running_follow(
+    plain: str, held: str, names: list[str], both: str | None
+) -> None:
+    assert united_in(plain, held, Scrubber(names).found(plain)) == both
+
+
+# hidden names that hold what stands between two of them, so their replacement fits in several ways
+BETWEEN = [
+    ("Should Research and Development and Sales approve the drop?", "Research and Development", "Sales"),
+    ("Ask Jean or Marie or Paul?", "Jean or Marie", "Paul"),
+    ("May anna smith zephyr drop the table?", "anna smith", "zephyr"),
+    ("May annasmith drop the table?", "anna", "smith"),
+]
+
+
+@pytest.mark.parametrize(("question", "first", "second"), BETWEEN)
+def test_a_running_wave_gets_a_park_reason_once(tmp_path: Path, question: str, first: str, second: str) -> None:
+    parked(tmp_path, "interrupted", question)
+    Playback(tmp_path, {WAVE: []}).scheduler(True)  # the wave runs on, the lane is parked
+    yard = Yard()
+    names = Scrubber([first, second])
+    watch = Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=SINCE)
+    for _ in range(4):
+        watch.poll()
+    reasons = [lane["park"]["reason"] for lane in yard.sent("lanes") if lane["key"] == PARKED]
+    assert reasons == [names.names(question)]
+
+
+@pytest.mark.parametrize(("question", "first", "second"), BETWEEN)
+@pytest.mark.parametrize("held", [0, 1, 2])
+def test_the_words_between_names_that_hold_them_stay(
+    tmp_path: Path, question: str, first: str, second: str, held: int
+) -> None:
+    parked(tmp_path, "failed", question)
+    yard = sent(tmp_path, names=Scrubber([[first], [second], [first, second]][held]))
+    yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1  # the lane is news besides its reason
+    names = Scrubber([first, second])
+    watch = Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER)
+    for _ in range(3):
+        watch.poll()
+    assert [lane["park"]["reason"] for lane in yard.sent("lanes")] == [names.names(question)]
 
 
 def test_content_that_does_not_read_holds_no_metadata_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

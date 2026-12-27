@@ -25,7 +25,7 @@ from typing import Any, Protocol
 from dopflow.plugin import AttemptRead, RunRead, WaveRead, read_wave
 
 from dop_yard import account
-from dop_yard.details import Scrubber, detail_of, share, united
+from dop_yard.details import Scrubber, detail_of, share, united, united_in
 from dop_yard.recording import park_reason, snapshot
 from dop_yard.stopped import settle
 
@@ -188,10 +188,11 @@ def _same_reason(run: RunRead, row: dict[str, Any], held: Held) -> bool:
     return park_reason(then) == park_reason(run.attempts)
 
 
-def _keep_hidden(data: dict[str, Any], held: Held, wave: WaveRead, revisit: bool) -> None:
+def _keep_hidden(data: dict[str, Any], held: Held, wave: WaveRead, revisit: bool, names: Scrubber | None) -> None:
     """Keep in the park reasons of `data` what the yard holds replaced, which this `follow` may not
     hide: a lane of `wave` that is parked with the same text as the yard got takes the replacements of
-    both. With `revisit`, a lane that has no other news keeps the held reason, so it does not go."""
+    both, those of this `follow` where `names`, which made those of `data`, finds them. With
+    `revisit`, a lane that has no other news keeps the held reason, so it does not go."""
     runs = {run.run_id: run for run in wave.runs}
     for lane in data["lanes"]:
         row = held.lanes.get(lane["key"])
@@ -199,7 +200,14 @@ def _keep_hidden(data: dict[str, Any], held: Held, wave: WaveRead, revisit: bool
         if row is None or not park or not park["reason"] or not (row["park"] or {}).get("reason"):
             continue
         old = row["park"]["reason"]
-        if not _same_reason(runs[lane["key"]], row, held) or (both := united(old, park["reason"])) is None:
+        run = runs[lane["key"]]
+        if not _same_reason(run, row, held):
+            continue
+        # the held one is laid over the plain text, so the words between two hidden names stay; the
+        # yard may hold what is no replacement of that text, and then the two are compared as they are
+        plain = park_reason(run.attempts) or ""
+        both = united_in(plain, old, names.found(plain) if names else [])
+        if (both := both or united(old, park["reason"])) is None:
             continue
         alone = revisit and not _news({**lane, "park": {**park, "reason": old}}, row, "finished_at")
         lane["park"] = {**park, "reason": old if alone else both}
@@ -397,7 +405,8 @@ class Follower:
             return
         followed.dead = ended
         # as `push` does: with content, also the user's name is replaced in the metadata
-        data = snapshot(wave, self.scrub if followed.source.content else self.names)
+        names = self.scrub if followed.source.content else self.names
+        data = snapshot(wave, names)
         held = followed.held
         if held is None:
             answer = self.yard.held(followed.run_id)
@@ -418,7 +427,7 @@ class Follower:
             followed.held, followed.on_yard = held, True
         marks = {run.run_id: _mark(runs_dir, run.run_id) for run in wave.runs} | {followed.run_id: mark}
         settled = settle(wave)
-        _keep_hidden(data, held, settled, followed.revisit)
+        _keep_hidden(data, held, settled, followed.revisit, names)
         if followed.revisit:
             if ended and not changes(data, held, None):  # as the yard has it; content alone does not go
                 self._drop(key)

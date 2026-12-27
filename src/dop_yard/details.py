@@ -101,6 +101,10 @@ class Scrubber:
         found = self._given.search(text) if self._given is not None else None
         return found.group() if found else None
 
+    def found(self, text: str) -> list[tuple[int, int]]:
+        """The spans of `text` that `names` replaces."""
+        return [match.span() for match in self._names.finditer(text)] if self._names is not None else []
+
     def names(self, text: str) -> str:
         """`text` with the names replaced and nothing else."""
         return self._sub("names", self._names, NAME, text) if self._names is not None else text
@@ -172,6 +176,54 @@ def united(one: str, other: str) -> str | None:
 
     found = rest(0, 0)
     return None if found is None else "".join(found)
+
+
+def _fit(held: str, plain: str, known: list[tuple[int, int]]) -> list[tuple[int, int]] | None:
+    """The span of `plain` that each `NAME` of `held` stands for; None when `held` is no replacement
+    of `plain`. Where it fits in more than one way, the fit whose spans take in the most of `known`,
+    and of those the one that splits the fewest of them."""
+    # up to each place in `plain`: the characters `known` spans, and the spans that began and ended
+    spanned = {at for start, end in known for at in range(start, end)}
+    chars = list(accumulate((at in spanned for at in range(len(plain))), initial=0))
+    began = [sum(start < at for start, _ in known) for at in range(len(plain) + 1)]
+    ended = [sum(end <= at for _, end in known) for at in range(len(plain) + 1)]
+    # by how far into `plain` the tokens so far reach: the best score and the spans that gave it
+    reached: dict[int, tuple[tuple[int, int], list[tuple[int, int]]]] = {0: ((0, 0), [])}
+    for token in re.findall(rf"{re.escape(NAME)}|.", held, re.DOTALL):
+        if token != NAME:
+            reached = {at + 1: found for at, found in reached.items() if plain[at : at + 1] == token}
+            continue
+        further: dict[int, tuple[tuple[int, int], list[tuple[int, int]]]] = {}
+        for start, ((inside, whole), taken) in reached.items():
+            for end in range(start + 1, len(plain) + 1):
+                # below zero is one span that begins before and ends behind, and none lies between
+                score = (inside + chars[end] - chars[start], whole + max(0, ended[end] - began[start]))
+                if end not in further or score > further[end][0]:
+                    further[end] = (score, [*taken, (start, end)])
+        reached = further
+    return reached[len(plain)][1] if len(plain) in reached else None
+
+
+def united_in(plain: str, held: str, known: list[tuple[int, int]]) -> str | None:
+    """`plain` with every part replaced by `NAME` that `held`, a replacement of it, replaces or that
+    `known` spans, one `NAME` for parts that overlap; None when `held` is no replacement of `plain`.
+
+    However `held` fits `plain`, the result shows nothing that `held` does not show. So where it fits
+    in more than one way, one fit is enough: one that leaves `held` as it is, if there is such a one."""
+    fit = _fit(held, plain, known)
+    if fit is None:
+        return None
+    parts: list[tuple[int, int]] = []
+    for start, end in sorted(fit + known):
+        if parts and start < parts[-1][1]:
+            parts[-1] = (parts[-1][0], max(parts[-1][1], end))
+        else:
+            parts.append((start, end))
+    out, done = [], 0
+    for start, end in parts:
+        out += [plain[done:start], NAME]
+        done = end
+    return "".join([*out, plain[done:]])
 
 
 def _printable(char: str) -> str:

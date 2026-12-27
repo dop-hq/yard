@@ -71,6 +71,8 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
   A wave whose lanes, attempts and totals are as your account holds them is not sent, also not for content that your account lacks.
   A park reason that differs from the held one only by `[name]` replacements is no such change, whether this `follow` hides more names or fewer, as with another `--details` or `--hide` than the wave was sent with.
 - While a task is parked with the same reason, that reason never shows a name again that your account holds as `[name]`: where only names differ, `follow` sends it with the replacements of both.
+  Every word that neither hides stays, one `[name]` stands for two replaced parts that overlap.
+  Where the held `[name]`s fit the reason in more than one way, `follow` takes the fit that agrees most with the names it hides, so it shows nothing that your account does not show already.
   A task that parks again with another reason sends the new one, with the names this `follow` hides.
 - An attempt that the resume continued sends its content again.
 - `--runs-dir <dir>`: a runs directory, once or more (default: the [settings](#settings), else `paths.runs` of the policy).

@@ -63,6 +63,7 @@ At its start it follows the waves of `recordings:unfinished`, and those that `wa
 A park reason that differs from the held one only by `[name]` replacements (`details.united`) is no such difference.
 It counts as that only while the lane is parked with the same text as when the yard got it, which `follow` reads from the attempts the lane had ended by then.
 In every look, such a reason that goes takes the replacements of both, so a name the yard holds as `[name]` stays hidden.
+It lays the held one over that text and replaces what it covers and what the running `follow` finds there (`details.united_in`), so the words between two hidden names stay.
 Of each ended wave that it sent or compared, it keeps the size and time of the `events.jsonl` of the wave run and its unit runs, and follows the wave again once one differs, as after a `dop resume` that started and ended between two looks.
 A look takes these with `stat` alone, so it reads no journal of an ended wave that was not written.
 A running wave of which nothing went for `60` s gets a sign of life, `recordings:alive`, after a look that saw its scheduler alive.
