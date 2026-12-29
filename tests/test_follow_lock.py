@@ -330,6 +330,60 @@ def test_a_directory_made_anew_under_a_running_follow_stays_taken(tmp_path: Path
         assert follow(runs).exit_code == 1
 
 
+@pytest.mark.parametrize("spelling", ["runs", "RUNS"])
+def test_a_follow_that_ends_while_its_pid_is_read_leaves_the_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, looks: list[str], spelling: str
+) -> None:
+    """`RUNS` is taken by the lock of the device and inode alone, `runs` by that of the path first."""
+    runs = runs_dir(tmp_path)
+    case_insensitive(monkeypatch, tmp_path / "RUNS", runs)
+    read = os.pread
+    with running(runs) as first:
+
+        def pread(fd: int, size: int, offset: int) -> bytes:
+            first.kill()
+            first.wait(timeout=30)
+            return read(fd, size, offset)
+
+        monkeypatch.setattr(os, "pread", pread)
+        second = follow(tmp_path / spelling)
+    assert first.returncode is not None
+    assert second.exit_code == 0, second.stderr
+    assert "kill" not in second.stderr and looks == ["whoami", "looked"]
+
+
+def test_a_refused_follow_keeps_no_lock_once_another_may_take_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    free, taken = runs_dir(tmp_path, "free"), runs_dir(tmp_path, "taken")
+    close = os.close
+    others: list[Any] = []
+
+    def closing(fd: int) -> None:
+        gate = os.readlink(f"/proc/self/fd/{fd}") == str(follow_lock.folder() / "gate")
+        close(fd)
+        if gate:  # the next follow takes its locks from here on
+            monkeypatch.setattr(os, "close", close)
+            others.append(follow(free))
+
+    with running(taken):
+        monkeypatch.setattr(os, "close", closing)
+        refused = follow(free, taken)
+    assert refused.exit_code == 1 and str(taken) in refused.stderr
+    assert [other.exit_code for other in others] == [0], others[0].stderr
+
+
+def test_each_of_several_directories_is_taken_under_its_other_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    one, two = runs_dir(tmp_path, "one"), runs_dir(tmp_path, "two")
+    case_insensitive(monkeypatch, tmp_path / "ONE", one)
+    case_insensitive(monkeypatch, tmp_path / "TWO", two)
+    with follow_lock.held([one, two]):
+        assert follow(tmp_path / "ONE").exit_code == 1
+        assert follow(tmp_path / "TWO").exit_code == 1
+
+
 def waves_read(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Path, str]]:
     """Each runs directory that a `follow` of this process reads, with the wave it finds there."""
     read: list[tuple[Path, str]] = []

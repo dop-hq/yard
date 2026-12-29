@@ -1,0 +1,16 @@
+# The pytest plugin of this repository's development environment; no part of `dop-yard`.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dop-yard-lock-guard"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pytest"]
+
+[project.entry-points.pytest11]
+dop_yard_lock_guard = "dop_yard_lock_guard"
+
+[tool.hatch.build.targets.wheel]
+include = ["dop_yard_lock_guard.py"]

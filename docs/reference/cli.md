@@ -109,11 +109,13 @@ kill 4242
 ```
 
 - With several runs directories, one that is taken ends the whole command; `follow`s on different directories run side by side.
+  A refused `follow` keeps no lock, so another one can start on its free directories.
 - A directory that a running `follow` no longer reads is free, although it has that `follow`'s device and inode: after a move, `follow` starts on the new path, and so it does on a new directory that the file system gave the device and inode of a removed one.
   The running `follow` keeps its other directories.
 - To tell, `follow` looks at the path that the running one reads, which lies beside its PID.
   When that path still is the same directory, also through a link, or cannot be read or looked at, the directory stays taken.
 - The lock ends with the process however it ends, also with `Ctrl-C`, `SIGTERM`, `SIGKILL` or a crash, so there is no file to remove.
+  When the running `follow` ends while a second one reads its PID, the second one starts.
 - A supervisor that restarts a `follow` after exit code `1` takes over once the other one ends.
   A supervisor that runs the named process may start it again after the `kill`.
 - `follow` reads the directory that a symlink names when it starts; after the link moves, a restarted `follow` reads the new one.

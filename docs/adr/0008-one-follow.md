@@ -17,6 +17,8 @@ An operator who runs `follow` as a service easily starts a second one by hand.
 A `follow` holds a lock on each of its runs directories for as long as it lives, and takes all of them before its first request to the yard.
 When another process of the user holds one of them, it ends with exit code `1`, so a supervisor tries again and takes over once the other one ends.
 It names the directory and the PID of the running `follow`, and prints the `kill` line to copy.
+A refused `follow` lets go of the locks it took before another one takes its own.
+When the running `follow` ends while the second one reads its PID, the second one takes the lock and starts.
 
 - The lock is an `flock`, so the kernel releases it however the process ends.
 - A runs directory is locked by two files: one named by a hash of its resolved path, which holds when the directory is made anew or does not exist yet, and, once it exists, one named by a hash of its device and inode, which holds under every other path of it, such as another case on a case-insensitive file system.
@@ -48,5 +50,5 @@ The view, the workflow view and `--export` stay offline and read-only, and take 
 - A `follow` needs a home folder it can write to.
 - A directory that does not exist when a `follow` starts is locked by its path alone, so another path of it, made later, is not seen by that `follow`'s lock.
 - A runs directory that is moved aside and made anew under a running `follow` is held by its path alone: the `follow` reads the new directory and takes no lock on its device and inode, so a second `follow` through a path that resolves to another name, such as a bind mount or another case on a case-insensitive file system, starts beside it.
-- The same holds for a `follow` that went on with the path lock alone, as long as the one that holds the device and inode runs.
+- The same holds for a `follow` that went on with the path lock alone: it never takes the lock for the device and inode later, so the limit lasts as long as it runs itself.
 - The recorded path is looked at when a `follow` starts: a link made later from that path to the moved directory lets both read it.

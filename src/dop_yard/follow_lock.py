@@ -117,6 +117,15 @@ def _left(recorded: bytes | None, there: tuple[int, int]) -> bool:
     return (found.st_dev, found.st_ino) != there
 
 
+def _free(fd: int) -> bool:
+    """Lock the file `fd` unless another process holds it."""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
 def _lock(locks: Path, parent: int, name: str, runs_dir: Path, there: tuple[int, int] | None = None) -> int | None:
     """The file `name` of the folder, open and locked, with the PID of this process in it.
 
@@ -125,14 +134,14 @@ def _lock(locks: Path, parent: int, name: str, runs_dir: Path, there: tuple[int,
     """
     fd = _file(locks, parent, name)
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if not _free(fd):
             found = _RECORD.fullmatch(os.pread(fd, _READ, 0))
-            if there is not None and found is not None and _left(found[2], there):
-                os.close(fd)
-                return None
-            raise _taken(runs_dir, found and found[1]) from None
+            left = there is not None and found is not None and _left(found[2], there)
+            if not _free(fd):  # else its holder ended meanwhile, and no `kill` line is left to print
+                if left:
+                    os.close(fd)
+                    return None
+                raise _taken(runs_dir, found and found[1])
         record = f"{os.getpid()}\n".encode()
         if there is not None:
             record += os.fsencode(runs_dir.resolve()) + b"\0"
@@ -175,6 +184,10 @@ def held(runs_dirs: list[Path]) -> Iterator[None]:
                     for name, runs_dir, inode in wanted:
                         if (fd := _lock(locks, parent, name, runs_dir, inode)) is not None:
                             locked.append(fd)
+                except BaseException:
+                    while locked:  # before the gate opens, so the next follow finds them free
+                        os.close(locked.pop())
+                    raise
                 finally:
                     os.close(gate)
             finally:
