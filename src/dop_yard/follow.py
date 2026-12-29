@@ -26,7 +26,7 @@ from dopflow.plugin import AttemptRead, RunRead, WaveRead, read_wave
 
 from dop_yard import account
 from dop_yard.details import Scrubber, detail_of, share, united, united_in
-from dop_yard.recording import park_reason, snapshot
+from dop_yard.recording import park_reason, park_spans, snapshot
 from dop_yard.stopped import settle
 
 POLL_S = 15.0
@@ -205,8 +205,8 @@ def _keep_hidden(data: dict[str, Any], held: Held, wave: WaveRead, revisit: bool
             continue
         # the held one is laid over the plain text, so the words between two hidden names stay; the
         # yard may hold what is no replacement of that text, and then the two are compared as they are
-        plain = park_reason(run.attempts) or ""
-        both = united_in(plain, old, names.found(plain) if names else [])
+        plain, known = park_spans(run.attempts, names)
+        both = united_in(plain, old, known)
         if (both := both or united(old, park["reason"])) is None:
             continue
         alone = revisit and not _news({**lane, "park": {**park, "reason": old}}, row, "finished_at")

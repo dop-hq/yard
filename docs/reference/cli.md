@@ -205,6 +205,7 @@ The patterns know no meaning: names of people, customers and projects that you d
 ### Hidden names
 
 A hidden name, your user name included, is replaced in the park reasons as well as in the content.
+A park reason is cut to `160` characters, and of a name that the cut runs through, the part before it is replaced too, so the reason ends in `[name]…`.
 Elsewhere a replacement would tear the recording apart, so the command ends with exit code `2` and names the field, such as `lanes[0].tasks[0]`.
 It searches every text whose words come from outside: run ids, task ids, lane labels, pools, the names of the workflow, its flows and its steps, loop targets and the kind of a park.
 A word given with `--hide` or in the settings' `hide` may stand nowhere else in the recording either, such as in a runner, a status or the name of a field.

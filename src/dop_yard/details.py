@@ -101,13 +101,24 @@ class Scrubber:
         found = self._given.search(text) if self._given is not None else None
         return found.group() if found else None
 
-    def found(self, text: str) -> list[tuple[int, int]]:
-        """The spans of `text` that `names` replaces."""
-        return [match.span() for match in self._names.finditer(text)] if self._names is not None else []
+    def found(self, text: str, line: str | None = None) -> list[tuple[int, int]]:
+        """The spans of `text` that `names` replaces. `text` may be `line` cut short, with one
+        character that marks the cut: then what stands before it of a name found in `line` counts too,
+        in one span with what it overlaps."""
+        if self._names is None:
+            return []
+        spans = [match.span() for match in self._names.finditer(text)]
+        if line is None or line == text:
+            return spans
+        kept = len(text) - 1
+        cut = (match.span() for match in self._names.finditer(line))
+        return _joined(spans + [(start, min(end, kept)) for start, end in cut if start < kept])
 
-    def names(self, text: str) -> str:
-        """`text` with the names replaced and nothing else."""
-        return self._sub("names", self._names, NAME, text) if self._names is not None else text
+    def names(self, text: str, line: str | None = None) -> str:
+        """`text` with the names replaced and nothing else; `line` as for `found`."""
+        spans = self.found(text, line)
+        self.counts["names"] += len(spans)
+        return _replaced(text, spans)
 
     def _keys(self, text: str) -> str:
         out, done = [], 0
@@ -151,6 +162,26 @@ class Scrubber:
         if isinstance(value, dict):
             return {self(str(key)): self._entry(str(key), item) for key, item in value.items()}
         return [self.value(item) for item in value] if isinstance(value, list | tuple) else value
+
+
+def _joined(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    """`spans` in their order, those that overlap as one."""
+    parts: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if parts and start < parts[-1][1]:
+            parts[-1] = (parts[-1][0], max(parts[-1][1], end))
+        else:
+            parts.append((start, end))
+    return parts
+
+
+def _replaced(text: str, parts: list[tuple[int, int]]) -> str:
+    """`text` with `NAME` for each of `parts`, which are in order and do not overlap."""
+    out, done = [], 0
+    for start, end in parts:
+        out += [text[done:start], NAME]
+        done = end
+    return "".join([*out, text[done:]])
 
 
 def united(one: str, other: str) -> str | None:
@@ -211,19 +242,7 @@ def united_in(plain: str, held: str, known: list[tuple[int, int]]) -> str | None
     However `held` fits `plain`, the result shows nothing that `held` does not show. So where it fits
     in more than one way, one fit is enough: one that leaves `held` as it is, if there is such a one."""
     fit = _fit(held, plain, known)
-    if fit is None:
-        return None
-    parts: list[tuple[int, int]] = []
-    for start, end in sorted(fit + known):
-        if parts and start < parts[-1][1]:
-            parts[-1] = (parts[-1][0], max(parts[-1][1], end))
-        else:
-            parts.append((start, end))
-    out, done = [], 0
-    for start, end in parts:
-        out += [plain[done:start], NAME]
-        done = end
-    return "".join([*out, plain[done:]])
+    return None if fit is None else _replaced(plain, _joined(fit + known))
 
 
 def _printable(char: str) -> str:

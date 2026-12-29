@@ -39,6 +39,8 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Security
 
+- A hidden name that the `160`-character cut of a park reason runs through no longer goes out in part with `push`, `follow` or `--export --details`: the reason ends in `[name]…`. What your account already holds is replaced when the wave is pushed again, or when a `follow` sends its lane.
+
 - `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.
 
 ### Changed

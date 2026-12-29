@@ -909,3 +909,36 @@ def test_many_lanes_that_get_their_runs_at_once_stay_within_the_yards_lanes() ->
         yard.change(call)
     assert list(yard.waves[WAVE]["lanes"]) == [f"run-{task}" for task in tasks]
     assert len(tasks) <= MAX_LANES < 2 * len(tasks)
+
+
+def _through_the_cut(start: int) -> str:
+    """A reason with `Nordlicht Versicherung` from `start` on."""
+    return f"{('go ' * 100)[: start - 2]}o Nordlicht Versicherung and then some more words"
+
+
+@pytest.mark.parametrize("status", ["interrupted", "failed"])
+@pytest.mark.parametrize("start", [138, 150, 157, 158])
+def test_a_follow_without_the_name_sends_no_part_of_it_at_the_cut(tmp_path: Path, status: str, start: int) -> None:
+    parked(tmp_path, status, _through_the_cut(start))
+    yard = sent(tmp_path, names=Scrubber(["Nordlicht Versicherung"]))
+    held = yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"]
+    assert held.endswith("[name]…")
+    untouched = starting(tmp_path, yard, "plain")
+    for _ in range(3):
+        untouched.poll()
+    assert yard.calls == []
+    yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1  # the lane is news besides its reason
+    watch = starting(tmp_path, yard, "plain")
+    for _ in range(3):
+        watch.poll()
+    assert [lane["park"]["reason"] for lane in yard.sent("lanes")] == [held]
+
+
+def test_a_follow_with_the_name_hides_what_the_yard_holds_of_it_at_the_cut(tmp_path: Path) -> None:
+    parked(tmp_path, "failed", _through_the_cut(150))
+    yard = sent(tmp_path)  # the yard holds the first part of the name
+    yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1
+    names = Scrubber(["Nordlicht Versicherung"])
+    Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER).poll()
+    (reason,) = [lane["park"]["reason"] for lane in yard.sent("lanes")]
+    assert reason.endswith("o [name]…") and "Nord" not in reason
