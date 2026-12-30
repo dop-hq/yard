@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
+from dopflow.engine import truncate_tail
 from dopflow.plugin import read_wave
 from simulated_wave import WAVE, write_wave
 from typer.testing import CliRunner, Result
@@ -525,3 +527,57 @@ def test_a_name_given_to_hide_is_searched_in_the_whole_recording(tmp_path: Path)
     for scrub in (Scrubber(["claude"]), Scrubber(["claude"], user="claude")):
         with pytest.raises(ValueError, match="'claude' stands in"):
             recording(tmp_path, WAVE, scrub)
+
+
+NAMES = ["Nordlicht Versicherung", "Kunde Nordlicht", "M\u00fcller"]
+
+
+@pytest.mark.parametrize(
+    "spelled",
+    [
+        "Nordlicht\nVersicherung",
+        "Nordlicht  Versicherung",
+        "Nordlicht\r\n\tVersicherung",
+        "Nordlicht\u00a0Versicherung",
+        r"Nordlicht\nVersicherung",
+        "Mu\u0308ller",
+        "M\u00dcLLER",
+    ],
+)
+def test_a_hidden_name_is_found_across_white_space_and_unicode_forms(spelled: str) -> None:
+    assert Scrubber(NAMES)(f"ask {spelled} today") == "ask [name] today"
+    if "\\" not in spelled:  # an escape stands for white space in content alone
+        assert Scrubber(NAMES).named(f"ask {spelled}") is not None
+
+
+@pytest.mark.parametrize("given", ["Nordlicht  Versicherung", " Nordlicht\tVersicherung ", "Mu\u0308ller"])
+def test_a_name_given_in_another_spelling_is_hidden(given: str) -> None:
+    assert Scrubber([given]).names("Nordlicht Versicherung, M\u00fcller") != "Nordlicht Versicherung, M\u00fcller"
+    assert public_reason(f"ask {given} today", Scrubber([given])) == "ask [name] today"
+
+
+def test_a_decomposed_name_is_hidden_in_a_park_reason_and_the_rest_keeps_its_form() -> None:
+    before = "Fra\u0308gt "
+    assert public_reason(before + "Mu\u0308ller heute?", Scrubber(NAMES)) == before + "[name] heute?"
+    assert public_reason(before + "Mu\u0308ller", Scrubber(["Mu\u0308ller"])) == before + "[name]"
+
+
+@pytest.mark.parametrize(
+    ("text", "public"),
+    [
+        ("ask Kunde Nordlicht Versicherung now", "ask [name] now"),
+        ("anna anna anna", "[name]"),
+        ("Kunde Nordlicht, Nordlicht Versicherung", "[name], [name]"),
+    ],
+)
+def test_overlapping_names_are_replaced_as_one(text: str, public: str) -> None:
+    assert Scrubber([*NAMES, "anna anna"])(text) == public
+
+
+@pytest.mark.parametrize("cut", range(1, len("Nordlicht Versicherung")))
+def test_the_rest_of_a_name_that_dopflow_cut_is_hidden(cut: int) -> None:
+    error = "Nordlicht Versicherung failed " + "x" * 3_000
+    text = truncate_tail(error, len(error) - cut)
+    for shown in (text, json.dumps({"failure": text})):
+        clean = Scrubber(NAMES)(shown)
+        assert re.search(r"\.\.\.\](\n|\\n) ?\[name\] failed", clean)

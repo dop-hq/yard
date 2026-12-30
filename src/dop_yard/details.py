@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable
 from functools import cache
@@ -54,12 +56,60 @@ _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f
 # an escaped line break in quoted code or JSON, which would glue its letter to the next word; while
 # the patterns run, a control character that counts as white space stands for it
 _ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
+# what `dopflow` puts in front of a text it cut to its end, as the error of a failed step; the white
+# space or combining marks that may follow it belong to no rest of a name
+_CUT_BY_DOPFLOW = re.compile(
+    r"\[\.\.\. truncated: first \d+ characters omitted, showing the last \d+ \.\.\.\](?:\s|\\[ntr]|[\u0300-\u036f])*"
+)
 
 
-def _any_of(names: Iterable[str]) -> re.Pattern[str] | None:
-    words = sorted({name.strip() for name in names} - {""}, key=len, reverse=True)
-    parts = [re.escape(w) if len(w) > 3 else rf"(?<![^\W_]){re.escape(w)}(?![^\W_])" for w in words]
-    return re.compile("|".join(parts), re.IGNORECASE) if parts else None
+def _words(names: Iterable[str]) -> list[str]:
+    """`names` in one Unicode form, with one space between their words; the longest first."""
+    words = {" ".join(unicodedata.normalize("NFC", name).split()) for name in names}
+    return sorted(words - {""}, key=len, reverse=True)
+
+
+def _spelled(word: str) -> str:
+    """The pattern of `word` with any run of white space between its words."""
+    return r"\s+".join(map(re.escape, word.split(" ")))
+
+
+def _any_of(words: list[str]) -> re.Pattern[str] | None:
+    """A pattern that matches empty before each of `words`, with the longest one there as its group, so
+    one that begins within another is found too."""
+    parts = [_spelled(w) if len(w) > 3 else rf"(?<![^\W_]){_spelled(w)}(?![^\W_])" for w in words]
+    return re.compile(rf"(?=({'|'.join(parts)}))", re.IGNORECASE) if parts else None
+
+
+def _composed(text: str) -> tuple[str, Callable[[int, int], tuple[int, int]]]:
+    """`text` in the Unicode form NFC, and what gives a span of that the span of `text` it stands for."""
+    if unicodedata.is_normalized("NFC", text):
+        return text, lambda start, end: (start, end)
+    # the parts that compose on their own: where each begins in `text`
+    begins: list[int] = [0]
+    for at, char in enumerate(text[1:], start=1):
+        if unicodedata.combining(unicodedata.normalize("NFD", char)[0]):
+            continue
+        before = text[begins[-1] : at]
+        apart = unicodedata.normalize("NFC", before) + unicodedata.normalize("NFC", char)
+        if unicodedata.normalize("NFC", before + char) == apart:  # else they grow together, as Hangul does
+            begins.append(at)
+    ends = [*begins[1:], len(text)]
+    parts = [unicodedata.normalize("NFC", text[start:end]) for start, end in zip(begins, ends, strict=True)]
+    starts = list(accumulate(map(len, parts), initial=0))
+
+    def original(start: int, end: int) -> tuple[int, int]:
+        return begins[bisect_right(starts, start) - 1], ends[bisect_right(starts, end - 1) - 1]
+
+    return "".join(parts), original
+
+
+def _find(pattern: re.Pattern[str] | None, text: str) -> list[tuple[int, int]]:
+    """The spans of `text` that the names of `pattern` take, those that overlap as one."""
+    if pattern is None:
+        return []
+    composed, original = _composed(text)
+    return _joined(original(*match.span(1)) for match in pattern.finditer(composed))
 
 
 class Scrubber:
@@ -67,14 +117,20 @@ class Scrubber:
 
     It replaces the `names` it is given and the `user`'s name alike; `given` searches for the first
     alone. A name of up to three letters is replaced as a whole word only, a longer one wherever it
-    stands.
+    stands. A name is found in either Unicode form and with any white space between its words, and
+    names that overlap are replaced as one. Where `dopflow` cut a text to its end, the rest of a name
+    that the cut runs through is replaced too.
     """
 
     def __init__(self, names: Iterable[str], user: str = "") -> None:
         self.counts: Counter[str] = Counter()
         given = list(names)
-        self._given = _any_of(given)
-        self._names = _any_of([*given, user])
+        self._given = _any_of(_words(given))
+        words = _words([*given, user])
+        self._names = _any_of(words)
+        # each end a cut can leave of a name, the longest first
+        rests = sorted({word[at:].lstrip() for word in words for at in range(1, len(word))}, key=len, reverse=True)
+        self._rests = re.compile("|".join(map(_spelled, rests)), re.IGNORECASE) if rests else None
 
     def _sub(self, kind: str, pattern: re.Pattern[str], to: str | Callable[[re.Match[str]], str], text: str) -> str:
         text, n = pattern.subn(to, text)
@@ -93,26 +149,31 @@ class Scrubber:
 
     def named(self, text: str) -> str | None:
         """The first name in `text` that may not go out."""
-        found = self._names.search(text) if self._names is not None else None
-        return found.group() if found else None
+        return next((text[start:end] for start, end in _find(self._names, text)), None)
 
     def given(self, text: str) -> str | None:
         """The first name in `text` that was given to hide, the user's own name aside."""
-        found = self._given.search(text) if self._given is not None else None
-        return found.group() if found else None
+        return next((text[start:end] for start, end in _find(self._given, text)), None)
 
     def found(self, text: str, line: str | None = None) -> list[tuple[int, int]]:
         """The spans of `text` that `names` replaces. `text` may be `line` cut short, with one
         character that marks the cut: then what stands before it of a name found in `line` counts too,
         in one span with what it overlaps."""
-        if self._names is None:
-            return []
-        spans = [match.span() for match in self._names.finditer(text)]
+        spans = _joined(_find(self._names, text) + self._cut_off(text))
         if line is None or line == text:
             return spans
         kept = len(text) - 1
-        cut = (match.span() for match in self._names.finditer(line))
+        cut = _find(self._names, line)
         return _joined(spans + [(start, min(end, kept)) for start, end in cut if start < kept])
+
+    def _cut_off(self, text: str) -> list[tuple[int, int]]:
+        """The spans of `text` that hold the rest of a name whose beginning `dopflow` cut off."""
+        if self._rests is None:
+            return []
+        composed, original = _composed(text)
+        marks = _CUT_BY_DOPFLOW.finditer(composed)
+        rests = (self._rests.match(composed, mark.end()) for mark in marks)
+        return [original(*rest.span()) for rest in rests if rest]
 
     def names(self, text: str, line: str | None = None) -> str:
         """`text` with the names replaced and nothing else; `line` as for `found`."""

@@ -54,7 +54,8 @@ This replaces the last consequence of ADR-0003.
   A change to a wave that the account does not hold is refused, unless it brings the workflow, which makes a wave of that account.
 - The page draws ended waves only: `waves:show`, `waves:list` and `waves:detail` leave out a wave without an end.
 - What the yard holds, `follow` asks: after a lost call, after a restart, and for the waves that ended while it did not run.
-  A wave that the account removed while it was followed is left out.
+  A yard can name any wave, so of one that started before `follow` did and that no scheduler runs, `follow` sends something only when the yard holds it with the start that its journal has.
+  A wave that the account removed while it was followed is left out until `follow` starts again, whichever account signs in meanwhile.
 
 ## Consequences
 

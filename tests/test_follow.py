@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from dopflow.plugin import WaveRead, read_wave
 from follow_waves import MAX_LANES, NEXT, SINCE, WAVE, Playback, Yard, journals, key, resumed_after_failing, ts
 from hosted_waves import FIXTURES, followed
 
@@ -791,10 +792,14 @@ SENTENCES = [
 
 
 def _replaced(question: str, names: tuple[str, str]) -> set[tuple[int, int]]:
-    """Where `question` holds what a side that hides `names` replaces: the longer one first."""
-    longest = sorted(names, key=len, reverse=True)
-    pattern = "|".join(rf"(?<![^\W_]){name}(?![^\W_])" if len(name) <= 3 else name for name in longest)
-    return {found.span() for found in re.finditer(pattern, question, re.IGNORECASE)}
+    """Where `question` holds what a side that hides `names` replaces, also where the two overlap."""
+    return {
+        found.span(1)
+        for name in names
+        for found in re.finditer(
+            rf"(?=((?<![^\W_]){name}(?![^\W_])))" if len(name) <= 3 else rf"(?=({name}))", question, re.IGNORECASE
+        )
+    }
 
 
 def _words(text: str) -> list[str]:
@@ -942,3 +947,155 @@ def test_a_follow_with_the_name_hides_what_the_yard_holds_of_it_at_the_cut(tmp_p
     Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER).poll()
     (reason,) = [lane["park"]["reason"] for lane in yard.sent("lanes")]
     assert reason.endswith("o [name]…") and "Nord" not in reason
+
+
+@pytest.mark.parametrize("level", ["runs", "parent"])
+@pytest.mark.parametrize("seen", [False, True])
+def test_a_swapped_runs_directory_sends_nothing(tmp_path: Path, level: str, seen: bool) -> None:
+    runs, private = tmp_path / "toy" / ".dopflow" / "runs", tmp_path / "private" / ".dopflow" / "runs"
+    runs.mkdir(parents=True)
+    yard = Yard()
+    watch, said = follower(runs, yard, content=True)
+    other = Playback(private, journals(units=1))
+    other.until(other.times[5])
+    if seen:  # `follow` sends the wave of its own directory, and then the other one shows the same run
+        own = Playback(runs, journals(units=1))
+        own.until(own.times[3])
+        watch.poll()
+    calls = len(yard.calls)
+    swapped = runs if level == "runs" else runs.parent
+    swapped.rename(tmp_path / "aside")
+    swapped.symlink_to(private if level == "runs" else private.parent)
+    watch.poll()
+    other.all()
+    for _ in range(3):
+        watch.poll()
+    assert len(yard.calls) == calls and yard.signs == []
+    assert len([line for line in said if "symlink" in line]) == 1
+    swapped.unlink()
+    (tmp_path / "aside").rename(swapped)
+    Playback(runs, journals(units=1)).all() if not seen else own.all()
+    for _ in range(3):
+        watch.poll()
+    assert stored(yard) == exported(runs)
+
+
+def test_a_runs_directory_swapped_during_a_look_sends_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runs, private = tmp_path / "toy", tmp_path / "private"
+    yard = Yard()
+    watch, _ = follower(runs, yard, content=True)
+    own = Playback(runs, journals(units=1))
+    own.until(own.times[3])
+    watch.poll()
+    Playback(private, journals(units=1)).all()
+    own.until(own.times[8])
+    calls = len(yard.calls)
+    held = yard.held
+
+    def swap(run_id: str) -> dict[str, Any] | None:  # between the look at the path and the send
+        runs.rename(tmp_path / "aside")
+        runs.symlink_to(private)
+        return held(run_id)
+
+    monkeypatch.setattr(yard, "held", swap)
+    watch.waves[runs, WAVE].held = None
+    watch.poll()
+    assert len(yard.calls) == calls
+
+
+OLD = "20261130-1000-0000"
+
+
+def stub(status: str, finished: str | None = None, started: str = ts(0)) -> dict[str, Any]:
+    """What a yard can make up of a wave it never held."""
+    wave: dict[str, Any] = {"run_id": OLD, "status": status, "started_at": started, "finished_at": finished}
+    wave |= {"tokens": 0, "cost_usd": None, "cost_usd_estimated": None}
+    workflow: dict[str, Any] = {"name": "x", "entry": "x", "land": None, "flows": []}
+    return {"wave": wave, "source": "recorded", "workflow": workflow, "lanes": {}, "attempts": {}, "details": {}}
+
+
+@pytest.mark.parametrize("status", ["running", "interrupted", "failed"])
+def test_a_wave_the_account_never_held_is_not_sent_for_being_named(tmp_path: Path, status: str) -> None:
+    Playback(tmp_path, journals(wave=OLD, later=-90_000)).all()
+    yard = Yard()
+    yard.waves[OLD] = stub(status, None if status == "running" else ts(5))
+    watch, said = follower(tmp_path, yard, content=True)
+    for _ in range(4):
+        watch.poll()
+    assert yard.calls == []
+    assert len([line for line in said if "leaves it out" in line]) == 1
+
+
+def test_a_wave_named_for_one_account_does_not_go_to_the_next(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    Playback(tmp_path, journals(wave=OLD, later=-90_000)).all()
+    yard = Yard()
+    yard.waves[OLD] = stub("running", started=recording(tmp_path, OLD)["wave"]["started_at"])
+    watch, _ = follower(tmp_path, yard)
+
+    def lost(part: dict[str, Any]) -> list[str]:
+        raise account.AccountError("the call was lost")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(yard, "change", lost)
+        watch.poll()
+        watch.poll()
+    yard.user, yard.waves = "user_2", {}  # `login` as somebody else
+    for _ in range(4):
+        watch.poll()
+    assert not yard.waves
+
+
+def test_a_removed_wave_stays_away_after_another_login(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=6)
+    mine = yard.waves
+    del mine[WAVE]
+    play(playback, watch, start=6, stop=10)
+    yard.user, yard.waves = "user_2", {}
+    play(playback, watch, start=10, stop=12)
+    yard.user, yard.waves = "user_1", mine
+    play(playback, watch, start=12)
+    for _ in range(3):
+        watch.poll()
+    assert WAVE not in yard.waves
+
+
+def test_a_wave_removed_unnoticed_stays_away_after_another_login(tmp_path: Path) -> None:
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard)
+    playback = Playback(tmp_path, journals())
+    play(playback, watch, stop=6)
+    mine = yard.waves
+    del mine[WAVE]  # no look notices: the login comes first
+    yard.user, yard.waves = "user_2", {}
+    watch.poll()
+    yard.user, yard.waves = "user_1", mine
+    play(playback, watch, start=6)
+    assert WAVE not in yard.waves
+
+
+@pytest.mark.parametrize("status", ["running", "interrupted", "failed"])
+def test_a_wave_without_a_start_is_not_sent_for_being_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    Playback(tmp_path, journals(wave=OLD, later=-90_000)).all()
+
+    def startless(runs_dir: Path, run_id: str | None = None) -> WaveRead | None:
+        """As the read model allows it: a wave whose journal tells no start."""
+        read = read_wave(runs_dir, run_id)
+        assert read is not None
+        return read.model_copy(update={"wave": read.wave.model_copy(update={"started_at": None})})
+
+    monkeypatch.setattr("dop_yard.follow.read_wave", startless)
+    yard = Yard()
+    yard.waves[OLD] = stub(status, None if status == "running" else ts(5))
+    yard.waves[OLD]["wave"]["started_at"] = None
+    row = {"run_id": OLD, "status": status, "started_at": None}
+    monkeypatch.setattr(yard, "listed", lambda: [row])
+    watch, said = follower(tmp_path, yard, content=True)
+    for _ in range(4):
+        watch.poll()
+    assert yard.calls == []
+    assert len([line for line in said if "leaves it out" in line]) == 1

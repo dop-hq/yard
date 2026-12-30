@@ -189,6 +189,7 @@ sequenceDiagram
 
 - Each takes the account from the token, one that the yard admits, as `push` does; `change` refuses a wave that the account does not hold, unless it brings `head` and `wave`, which make one.
 - `follow` asks `recordings:unfinished` and `waves:list` when it starts and when the account changes: it looks again at the waves without an end, and at the `interrupted` and `failed` ones, which `dop resume` takes further.
+- Of a wave that started before `follow` did and that no scheduler runs, it sends something only when the yard holds it with the same start.
 - A change that brings nothing is refused.
 - A sign of life reads and writes the wave's tally alone, takes the account from the token as `change` does, counts the tally it writes anew as sent and keeps nothing more.
 - A wave of `8` hours sends at most `480` signs, about `0.34 MB` of the account's month; `convex/limits.ts` states it.

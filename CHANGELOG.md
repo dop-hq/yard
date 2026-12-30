@@ -39,6 +39,10 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Security
 
+- A hidden name is replaced whatever white space stands between its words, in composed and decomposed Unicode, and as one with a name it overlaps, in content, park reasons and the refusal of a post. Where `dopflow` cut an error to its end, the rest of a name at its start is replaced too.
+
+- `dop-yard follow` sends nothing of a runs directory in whose path a symlink came to stand after its start, sends a wave that started before it did and that no scheduler runs only when your account holds it with the same start, and keeps a removed wave away also after a login as another account and back.
+
 - `dop-yard follow` sends to the yard you are signed in at when it starts, and to no other: after a `login` at another yard it ends with exit code `1` and names both, instead of sending the running wave there, with `--details` the prompts, outputs and sessions too. `push` keeps to the yard it started with too, also while it still reads the wave. A new `login` at the same yard goes on as before; a `follow` that you or a supervisor start afterwards sends to the new yard ([ADR-0009](docs/adr/0009-one-yard.md)).
 
 - A hidden name that the `160`-character cut of a park reason runs through no longer goes out in part with `push`, `follow` or `--export --details`: the reason ends in `[name]…`. What your account already holds is replaced when the wave is pushed again, or when a `follow` sends its lane.

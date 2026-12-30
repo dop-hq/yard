@@ -28,6 +28,7 @@ When the running `follow` ends while the second one reads its PID, the second on
   It is refused otherwise, also when the file holds no whole path or the path cannot be looked at.
 - A `follow` takes its locks while it holds a further lock on the file `gate` in the folder, so none reads the path of an earlier holder from a file that another one writes.
 - `follow` resolves each runs directory once and reads what it locked, so a symlink that moves does not take it to another directory.
+  It reads and sends nothing of one while a symlink stands anywhere in that path.
 - The home is looked up when the lock is taken, so only `follow` needs an entry in the user database.
 - The folder is `~/.local/state/dop-yard/follow`, mode `0700`, in the home of the user database entry.
   `XDG_RUNTIME_DIR`, `XDG_STATE_HOME` and `HOME` do not choose it: they can differ between a service and a shell, and two folders would let both run.

@@ -69,6 +69,7 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 
 - It finds the wave that a scheduler runs in each runs directory, without being told its id, sends what changed at every look, and sends its final state when it ends; then it goes on with the next wave.
   A wave that started and ended between two looks is sent as well; one that ended before `follow` started is not, unless your account still holds it as running, or as `interrupted` or `failed` and it changed since.
+  Of a wave that started before `follow` did and that no scheduler runs, the account has to hold the same start: one that it only names is left out, and standard error says so.
 - A wave that was sent as ended and that `dop resume` takes further goes again, also when the resume started and ended between two looks: at every look `follow` sees whether the journals of the waves it sent as ended were written, without reading them.
 - When it starts, `follow` compares with its journals each wave that your account holds as `interrupted` or `failed` among its `20` latest, so a resume that ran while no `follow` did arrives as well.
   A wave whose lanes, attempts and totals are as your account holds them is not sent, also not for content that your account lacks.
@@ -95,7 +96,8 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - After `dop-yard login --yard <url>` at another yard, `follow` sends nothing there: it ends with exit code `1` at its next look or call, and writes both yards to standard error.
   Starting it again approves the yard you are signed in at then, content included as `--details` or the [settings](#settings) say.
   A supervisor that restarts it does that too, so stop its service before a `login` at a yard that must not get your waves.
-- A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again.
+- A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again, also after a `login` as another account and back.
+  A running wave that `follow` learned was removed goes to no account any more.
 - A wave without an end that no scheduler runs, as after a stop or a crash, is sent as `interrupted` at the second look.
 - The content of an attempt takes at most `60000` bytes for the first one and less for each later one, so a wave's contents stay within what `push` keeps.
 - The yard takes content up to `2 MB` short of [what one wave may take](hosted.md#accounts); when it refuses more, `follow` says so once, and the wave's lanes, attempts and end go on without content.
@@ -125,6 +127,8 @@ kill 4242
 - A supervisor that restarts a `follow` after exit code `1` takes over once the other one ends.
   A supervisor that runs the named process may start it again after the `kill`.
 - `follow` reads the directory that a symlink names when it starts; after the link moves, a restarted `follow` reads the new one.
+- When a symlink comes into the path of a runs directory while `follow` runs, in its place or in that of a folder above it, `follow` sends nothing of it, names it once on standard error, and goes on once the symlink is gone.
+  It looks at the path before it reads and before each call that sends what it read.
 - On a case-insensitive file system, such as `/mnt/c` under WSL, another case of a name is the same directory, unless that directory did not exist when the running `follow` started, or that `follow` started on a moved or new directory while another one still held its device and inode.
 - When the runs directory of a running `follow` is moved aside and made anew, that `follow` reads the new one and holds it by its path alone, so a second `follow` through a bind mount or another case of the name starts beside it; restart the running `follow` to hold the new directory under every path.
 - The locks lie in `~/.local/state/dop-yard/follow`, a folder with mode `0700` in the home of your user database entry; `HOME` and `XDG_*` do not move it, so a service and a shell find the same one.
@@ -214,6 +218,9 @@ The patterns know no meaning: names of people, customers and projects that you d
 ### Hidden names
 
 A hidden name, your user name included, is replaced in the park reasons as well as in the content.
+It is found whatever its case, in composed or decomposed Unicode, and with any white space between its words, such as a line break or two spaces; names that overlap are replaced as one.
+`dopflow` cuts a long error to its end before it hands it to the next step, so only the rest of a name may stand at the start of such a text: right behind `dopflow`'s `[... truncated: …]` line, that rest is replaced too.
+A text that something else cut, such as a long line in a tool's output, can keep a part of a name.
 A park reason is cut to `160` characters, and of a name that the cut runs through, the part before it is replaced too, so the reason ends in `[name]…`.
 Elsewhere a replacement would tear the recording apart, so the command ends with exit code `2` and names the field, such as `lanes[0].tasks[0]`.
 It searches every text whose words come from outside: run ids, task ids, lane labels, pools, the names of the workflow, its flows and its steps, loop targets and the kind of a park.
