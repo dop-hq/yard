@@ -3,7 +3,8 @@
 This module holds all of dop-yard's network access, and only `login`, `push`, `follow`, `remove`,
 `logout` and `post add` use it; the local view stays offline (ADR-0001, Y3). It signs in with the device flow of
 WorkOS and calls the yard's public Convex functions over HTTP. The session lies in one file that only
-its user may read.
+its user may read. A `login` can write it at any time, so what `follow` and `push` send names the yard
+it is meant for and goes to no other (ADR-0009).
 """
 
 from __future__ import annotations
@@ -41,6 +42,14 @@ class AccountError(Exception):
 
 class Refused(AccountError):
     """The yard took the call and said no."""
+
+
+class Moved(AccountError):
+    """The session is for `yard`, another than the one a call is meant for, so the call does not go."""
+
+    def __init__(self, yard: str, meant: str) -> None:
+        self.yard = printable(yard)
+        super().__init__(f"you are signed in at {self.yard} now, not at {printable(meant)}")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -139,7 +148,8 @@ def _locked() -> Iterator[None]:
         yield
 
 
-def _read() -> dict[str, str]:
+def _read(at: str | None = None) -> dict[str, str]:
+    """The session; with `at`, only one for the yard `at`, else `Moved`."""
     try:
         session = json.loads(SESSION.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -149,6 +159,8 @@ def _read() -> dict[str, str]:
     keys = ("yard", "client_id", "user", "access_token", "refresh_token")
     if not isinstance(session, dict) or not all(isinstance(session.get(key), str) for key in keys):
         raise AccountError("not signed in; run `dop-yard login`")
+    if at is not None and session["yard"] != at:
+        raise Moved(session["yard"], at)
     return session
 
 
@@ -165,10 +177,14 @@ def _write(session: dict[str, str]) -> None:
         raise
 
 
-def signed_in() -> tuple[str, str]:
-    """The yard and an access token for it that is good for a while, renewed when it has to be."""
+def signed_in(at: str | None = None) -> tuple[str, str]:
+    """The yard and an access token for it that is good for a while, renewed when it has to be.
+
+    With `at`, the token is for the yard `at` or there is none: `Moved`. A call takes both from here,
+    so nothing goes to a yard it was not meant for.
+    """
     with _locked():
-        session = _read()
+        session = _read(at)
         expires = _claims(session["access_token"]).get("exp")
         if isinstance(expires, int | float) and expires - EARLY_S > time.time():
             return session["yard"], session["access_token"]
@@ -271,14 +287,16 @@ def parts(recording: dict[str, Any], limit: int = PART_BYTES) -> list[tuple[str,
     return [(path, {**args, "more": at < len(calls) - 1}) for at, (path, args) in enumerate(calls)]
 
 
-def push(recording: dict[str, Any]) -> tuple[str, list[str]]:
-    """Send a recording; returns the wave's address and the older waves the yard dropped for it."""
+def push(recording: dict[str, Any], at: str) -> tuple[str, list[str]]:
+    """Send a recording to the yard `at`; returns the wave's address and the older waves it dropped.
+
+    Once the session is for another yard, the next part raises `Moved` before it goes (ADR-0009).
+    """
     dropped: list[str] = []
-    yard = ""
     for path, args in parts(recording):
-        yard, token = signed_in()
+        yard, token = signed_in(at)
         dropped = [str(run_id) for run_id in call(yard, "mutation", path, args, token)["dropped"]]
-    return _page(yard, recording["wave"]["run_id"]), dropped
+    return _page(at, recording["wave"]["run_id"]), dropped
 
 
 def _page(yard: str, run_id: str) -> str:
@@ -294,45 +312,57 @@ def whoami() -> tuple[str, str]:
     return session["yard"], session["user"]
 
 
-def wave_url(run_id: str) -> str:
-    """Where the page shows the wave `run_id`."""
-    return _page(whoami()[0], run_id)
+class AccountAt:
+    """What `follow` asks of the account at `yard`, the one it started at (ADR-0009).
+
+    A new sign-in at that yard goes on. After one at another yard, each method raises `Moved` before
+    anything goes there.
+    """
+
+    def __init__(self, yard: str) -> None:
+        self.yard = yard
+
+    def _call(self, kind: str, path: str, args: dict[str, Any]) -> Any:
+        yard, token = signed_in(self.yard)
+        return call(yard, kind, path, args, token)
+
+    def whoami(self) -> tuple[str, str]:
+        """The yard and the account's id, read from the machine."""
+        session = _read(self.yard)
+        return session["yard"], session["user"]
+
+    def wave_url(self, run_id: str) -> str:
+        """Where the page shows the wave `run_id`."""
+        return _page(self.yard, run_id)
+
+    def held(self, run_id: str) -> dict[str, Any] | None:
+        """What the account holds of the wave `run_id`, without its content; None when it holds none."""
+        answer = self._call("query", "recordings:held", {"run_id": run_id})
+        return answer if isinstance(answer, dict) else None
+
+    def unfinished(self) -> list[str]:
+        """The run ids of the account's waves that have no end yet."""
+        return [str(run_id) for run_id in self._call("query", "recordings:unfinished", {})]
+
+    def listed(self) -> list[dict[str, Any]]:
+        """The account's latest waves as the page offers them, each with its `run_id` and `status`."""
+        return list(self._call("query", "waves:list", {}))
+
+    def change(self, part: dict[str, Any]) -> list[str]:
+        """Send changes of a wave; returns the older waves the yard dropped to make room."""
+        return [str(run_id) for run_id in self._call("mutation", "recordings:change", part)["dropped"]]
+
+    def alive(self, run_id: str) -> None:
+        """Say that the running wave `run_id` is followed still, though nothing of it changed (ADR-0007)."""
+        self._call("mutation", "recordings:alive", {"run_id": run_id})
 
 
-def held(run_id: str) -> dict[str, Any] | None:
-    """What the account holds of the wave `run_id`, without its content; None when it holds none."""
-    yard, token = signed_in()
-    answer = call(yard, "query", "recordings:held", {"run_id": run_id}, token)
-    return answer if isinstance(answer, dict) else None
+def usage(at: str | None = None) -> dict[str, Any]:
+    """What the yard says of the account: `user`, `admitted`, `stored` and `quota`.
 
-
-def unfinished() -> list[str]:
-    """The run ids of the account's waves that have no end yet."""
-    yard, token = signed_in()
-    return [str(run_id) for run_id in call(yard, "query", "recordings:unfinished", {}, token)]
-
-
-def listed() -> list[dict[str, Any]]:
-    """The account's latest waves as the page offers them, each with its `run_id` and `status`."""
-    yard, token = signed_in()
-    return list(call(yard, "query", "waves:list", {}, token))
-
-
-def change(part: dict[str, Any]) -> list[str]:
-    """Send changes of a wave; returns the older waves the yard dropped to make room."""
-    yard, token = signed_in()
-    return [str(run_id) for run_id in call(yard, "mutation", "recordings:change", part, token)["dropped"]]
-
-
-def alive(run_id: str) -> None:
-    """Say that the running wave `run_id` is followed still, though nothing of it changed (ADR-0007)."""
-    yard, token = signed_in()
-    call(yard, "mutation", "recordings:alive", {"run_id": run_id}, token)
-
-
-def usage() -> dict[str, Any]:
-    """What the yard says of the account: `user`, `admitted`, `stored` and `quota`."""
-    yard, token = signed_in()
+    With `at`, only the yard `at` says it, else `Moved`.
+    """
+    yard, token = signed_in(at)
     me = call(yard, "query", "access:me", {}, token)
     if not isinstance(me, dict):
         raise AccountError("the yard does not accept your session; run `dop-yard login`")

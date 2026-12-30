@@ -53,6 +53,9 @@ These five commands and [`post add`](#posts) are the only ones that reach the ne
 - A wave that you sent before is replaced.
 - When the account is full, its oldest waves go, and `push` names them; the [limits](hosted.md#accounts) are the yard's.
 - The session lies in `~/.config/dop/yard-session.json`, readable for you only; it belongs to one yard, and is renewed when it has to be.
+- `push` and `follow` send to the yard you are signed in at when they start, and to no other ([ADR-0009](../adr/0009-one-yard.md)).
+  After a `login` at another yard, a `push` under way, also one that still reads the wave, sends nothing there and ends with exit code `1`, and so does a running [`follow`](#following-running-waves).
+  A `push` whose wave has arrived whole leaves out what your account holds instead.
 - `login` takes the yard of the project unless `--yard` names another one, which must use `https`, and asks before it signs in there.
 - A command that the yard or WorkOS refuses writes the reason to standard error and exits with `1`; so does `remove` for a wave the account does not hold.
 
@@ -88,7 +91,10 @@ dop-yard follow [--runs-dir <dir>]... [--policy <path>] [--details | --no-detail
 - Only one `follow` of a user reads a runs directory ([ADR-0008](../adr/0008-one-follow.md)); see [One follow per runs directory](#one-follow-per-runs-directory).
 - When the network or the yard fails, it says so once on standard error and tries again, less often the longer it fails; then it asks the yard what arrived, and sends the rest.
   The same holds after a restart, so nothing that arrived goes twice.
-- A session that ended is named; after `dop-yard login` in another terminal, `follow` goes on.
+- A session that ended is named; after `dop-yard login` at the same yard in another terminal, also as another account, `follow` goes on.
+- After `dop-yard login --yard <url>` at another yard, `follow` sends nothing there: it ends with exit code `1` at its next look or call, and writes both yards to standard error.
+  Starting it again approves the yard you are signed in at then, content included as `--details` or the [settings](#settings) say.
+  A supervisor that restarts it does that too, so stop its service before a `login` at a yard that must not get your waves.
 - A wave that you [remove](#an-account-at-a-hosted-yard) while it is followed stays removed until `follow` starts again.
 - A wave without an end that no scheduler runs, as after a stop or a crash, is sent as `interrupted` at the second look.
 - The content of an attempt takes at most `60000` bytes for the first one and less for each later one, so a wave's contents stay within what `push` keeps.
@@ -143,6 +149,7 @@ hide = ["acme"]
 | `hide` | names that never leave the machine: replaced in park reasons and content, and a wave with one anywhere else is [not sent](#hidden-names) |
 
 - Paths are absolute, `~` included.
+- The file names no yard: `details` holds for the yard you are signed in at when `follow` or `push` starts.
 - A command line option wins over the file: `--runs-dir`, `--policy`, `--details` and `--no-details`; `--hide` adds to `hide`.
 - A repository whose policy puts its runs outside it gets content only when the directory that holds them is named.
 - A file that does not read, or holds an unknown key or a value of another kind, ends the command with exit code `2` before anything is sent.

@@ -68,3 +68,4 @@ dop yard --workflow workflow.yaml          # the workflow view of a workflow fil
 - [ADR-0006: Running waves](docs/adr/0006-running-waves.md): the hosted page shows a running wave as it stands.
 - [ADR-0007: Sign of life](docs/adr/0007-sign-of-life.md): a long step that changes nothing still reads as running.
 - [ADR-0008: One follow](docs/adr/0008-one-follow.md): only one `follow` of a user reads a runs directory.
+- [ADR-0009: One yard](docs/adr/0009-one-yard.md): `follow` and `push` send to the yard they started with.

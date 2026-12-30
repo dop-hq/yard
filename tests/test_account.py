@@ -7,7 +7,7 @@ import json
 import stat
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,13 +16,16 @@ from urllib.parse import parse_qs
 
 import pytest
 from dopflow.cli import app as dop
+from follow_waves import SINCE, Playback, Yard, journals
 from follow_waves import WAVE as RUNNING
-from follow_waves import Playback, Yard, journals
 from hosted_waves import WAVE, WAVES
 from typer.testing import CliRunner
 
 from dop_yard import account, settings
 from dop_yard.cli import app
+from dop_yard.details import Scrubber
+from dop_yard.follow import Follower, Source
+from dop_yard.recording import recording
 
 run = CliRunner().invoke
 
@@ -227,7 +230,7 @@ def test_login_says_when_a_yard_takes_named_accounts_only(hosted: tuple[Hosted, 
 def test_a_sign_of_life_names_the_wave_alone(hosted: tuple[Hosted, str]) -> None:
     state, url = hosted
     _login(url)
-    account.alive(WAVE)
+    account.AccountAt(url).alive(WAVE)
     assert state.asked("recordings:alive") == [{"run_id": WAVE}]
     assert state.calls[-1][2]  # with the token
 
@@ -545,3 +548,198 @@ def test_settings_that_do_not_read_send_nothing(
         result = run(app, [*command, "--runs-dir", str(tmp_path / "runs")])
         assert result.exit_code == 2 and "yard.toml" in result.output
     assert len(state.calls) == before
+
+
+# ---------------------------------------------------------------- a login at another yard under a `follow`
+
+FIRST_YARD, OTHER_YARD = "https://first.example", "https://other.example"
+
+
+def _sign_in(yard: str, user: str = "user_1") -> None:
+    """The session a `dop-yard login` at `yard` keeps."""
+    account.SESSION.parent.mkdir(parents=True, exist_ok=True)
+    session = {"yard": yard, "client_id": "client_1", "user": user}
+    account._write({**session, "access_token": token(1), "refresh_token": "refresh-0"})
+
+
+class Yards:
+    """Two yards in memory in the place of the network, and what each was posted."""
+
+    def __init__(self) -> None:
+        self.of = {yard: Hosted() for yard in (FIRST_YARD, OTHER_YARD)}
+        self.during: dict[str, Callable[[], None]] = {}  # what happens while a call of a path is answered
+
+    def post(self, url: str, body: bytes, headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        sent = json.loads(body)
+        yard = url.split("/api/")[0]
+        answer = self.of[yard].answer(sent["path"], sent["args"], headers["Authorization"])
+        if happens := self.during.pop(sent["path"], None):
+            happens()
+        return answer
+
+    def posted(self, yard: str) -> list[str]:
+        return [path for path, _, _ in self.of[yard].calls]
+
+    def contents(self, yard: str) -> int:
+        return len(self.of[yard].yard.sent("details"))
+
+
+@pytest.fixture
+def yards(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Yards:
+    state = Yards()
+    monkeypatch.setattr(account, "_post", state.post)
+    monkeypatch.setattr(account, "SESSION", tmp_path / "config" / "yard-session.json")
+    _sign_in(FIRST_YARD)
+    return state
+
+
+def _watching(runs: Path, **more: Any) -> Follower:
+    """A `follow` with content that started at the first yard."""
+    return Follower(
+        [Source(runs, True)],
+        say=lambda _: None,
+        warn=lambda _: None,
+        scrub=Scrubber(["someone"]),
+        yard=account.AccountAt(FIRST_YARD),
+        since=SINCE,
+        **more,
+    )
+
+
+def test_a_login_at_another_yard_between_two_looks_sends_it_nothing(yards: Yards, tmp_path: Path) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    watch.poll()
+    assert yards.contents(FIRST_YARD)
+    _sign_in(OTHER_YARD)
+    playback.all()
+    with pytest.raises(account.Moved, match=f"signed in at {OTHER_YARD} now, not at {FIRST_YARD}"):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("looked", [False, True], ids=["first look", "later look"])
+def test_a_login_at_another_yard_after_whoami_sends_it_nothing(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, looked: bool
+) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    if looked:
+        watch.poll()
+        playback.until(playback.times[20])
+    whoami = watch.yard.whoami
+
+    def then_login() -> tuple[str, str]:
+        who = whoami()
+        _sign_in(OTHER_YARD)
+        return who
+
+    monkeypatch.setattr(watch.yard, "whoami", then_login)
+    with pytest.raises(account.Moved):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("path", ["recordings:unfinished", "waves:list", "recordings:held", "recordings:change"])
+def test_a_login_at_another_yard_during_a_call_sends_it_nothing(yards: Yards, tmp_path: Path, path: str) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    playback.until(playback.times[8])
+    yards.during[path] = lambda: _sign_in(OTHER_YARD)
+    with pytest.raises(account.Moved):
+        _watching(playback.runs).poll()
+    assert yards.posted(FIRST_YARD)[-1] == path and yards.posted(OTHER_YARD) == []
+
+
+def test_a_sign_of_life_goes_to_no_other_yard_and_ends_follow(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    at = [1_000.0]
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs, clock=lambda: at[0])
+    playback.until(playback.times[3])
+    watch.poll()
+    at[0] += 120  # nothing changes, so the next look sends a sign of life alone
+    whoami = watch.yard.whoami
+
+    def then_login() -> tuple[str, str]:
+        who = whoami()
+        _sign_in(OTHER_YARD)
+        return who
+
+    monkeypatch.setattr(watch.yard, "whoami", then_login)
+    with pytest.raises(account.Moved):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("user", ["user_1", "user_2"])
+def test_a_new_login_at_the_same_yard_lets_follow_go_on(yards: Yards, tmp_path: Path, user: str) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    watch.poll()
+    if user != "user_1":
+        yards.of[FIRST_YARD].yard = Yard()  # the other account holds nothing yet
+    _sign_in(FIRST_YARD, user)
+    playback.all()
+    watch.poll()
+    held = yards.of[FIRST_YARD].yard.waves[RUNNING]
+    assert held["wave"]["status"] == "completed"
+    assert len(held["details"]) == len(held["attempts"])
+
+
+def test_follow_ends_when_you_sign_in_at_another_yard(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    other = url.replace("127.0.0.1", "localhost")  # the same server under another address
+    posted: list[int] = []
+
+    def login() -> None:
+        posted.append(len(state.calls))
+        _sign_in(other)
+
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs), "--details"], {10: login})
+    assert result.exit_code == 1, result.output
+    assert f"dop-yard: you are signed in at {other} now, not at {url}" in result.output
+    assert f"follow ends; start it again to send to {other}" in result.output
+    assert len(state.calls) == posted[0]
+
+
+def test_push_sends_no_later_part_to_another_yard(yards: Yards) -> None:
+    large = [{"text": "x" * 900_000}, {"text": "y" * 900_000}]
+    yards.during["recordings:push"] = lambda: _sign_in(OTHER_YARD)
+    with pytest.raises(account.Moved):
+        account.push({"wave": {"run_id": WAVE}, "attempts": [], "details": large}, FIRST_YARD)
+    assert yards.posted(FIRST_YARD) == ["recordings:push"] and yards.posted(OTHER_YARD) == []
+
+
+def test_push_keeps_to_the_yard_it_started_with_while_it_reads_the_wave(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    WAVES["names"](tmp_path / "runs")
+
+    def then_login(*args: Any) -> dict[str, Any]:
+        data = recording(*args)
+        _sign_in(OTHER_YARD)  # a login finishes while push reads and scrubs the contents
+        return data
+
+    monkeypatch.setattr("dop_yard.cli.recording", then_login)
+    result = run(app, ["push", "--runs-dir", str(tmp_path / "runs"), "--details"])
+    assert result.exit_code == 1, result.output
+    assert f"dop-yard: you are signed in at {OTHER_YARD} now, not at {FIRST_YARD}" in result.output
+    assert yards.posted(OTHER_YARD) == []
+
+
+def test_push_prints_no_figures_of_another_yard(yards: Yards, tmp_path: Path) -> None:
+    WAVES["names"](tmp_path / "runs")
+    yards.of[OTHER_YARD].me = {"user": "user_2", "admitted": True, "stored": 9_900_000, "quota": 99_000_000}
+    yards.during["recordings:push"] = lambda: _sign_in(OTHER_YARD)  # during the last part
+    result = run(app, ["push", "--runs-dir", str(tmp_path / "runs")])
+    assert result.exit_code == 0, result.output  # the wave has arrived
+    assert f"{FIRST_YARD}/?wave={WAVE}" in result.output and "your account holds" not in result.output
+    assert yards.posted(OTHER_YARD) == []

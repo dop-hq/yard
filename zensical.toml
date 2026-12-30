@@ -27,6 +27,7 @@ nav = [
     "adr/0006-running-waves.md",
     "adr/0007-sign-of-life.md",
     "adr/0008-one-follow.md",
+    "adr/0009-one-yard.md",
   ] },
   { "Contributing" = [
     "contributing/index.md",

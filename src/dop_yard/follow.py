@@ -9,6 +9,8 @@ twice. A `dop resume` can finish an ended wave between two looks or while no `fo
 wave is looked at again once its journals were written, and by a `follow` that starts, when the yard
 holds it as interrupted or failed. A running wave that sent nothing for a while, and whose scheduler
 is alive, sends a sign of life, so a long step does not read as a `follow` that stopped.
+It sends to the yard it started at alone: once the session is for another one, `account.Moved` ends
+it, before anything goes there (ADR-0009).
 `dop_yard.account` does all of the network.
 """
 
@@ -42,7 +44,7 @@ Mark = tuple[int, int] | None  # when a journal was last written and its size; N
 
 
 class Yard(Protocol):
-    """What `follow` asks of the account at the yard; `dop_yard.account` is one."""
+    """What `follow` asks of the account at the yard; `dop_yard.account.AccountAt` is one."""
 
     def whoami(self) -> tuple[str, str]: ...
     def held(self, run_id: str) -> dict[str, Any] | None: ...
@@ -238,9 +240,9 @@ class Follower:
         *,
         say: Callable[[str], None],
         warn: Callable[[str], None],
+        yard: Yard,
         names: Scrubber | None = None,
         scrub: Scrubber | None = None,
-        yard: Yard = account,
         since: datetime | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -318,7 +320,11 @@ class Follower:
                 self._follow(source, key[1], revisit=True)
 
     def poll(self) -> None:
-        """Look at the runs directories once and send what changed."""
+        """Look at the runs directories once and send what changed.
+
+        Raises:
+            account.Moved: the session is for another yard now, which gets nothing of any look.
+        """
         read = self._discover()
         try:
             who = self.yard.whoami()
@@ -332,6 +338,8 @@ class Follower:
             if not self.asked:
                 self._ask()
             self._written()
+        except account.Moved:
+            raise  # no look tries again: a new `follow` is what approves the other yard
         except Exception as exc:  # no session or no yard; the next look tries again
             self._trouble(f"{exc}; trying again")
             return
@@ -342,6 +350,8 @@ class Follower:
             try:
                 self._send(key, followed, read.get(key))
                 followed.failures = 0
+            except account.Moved:
+                raise
             except Exception as exc:  # the next look tries again
                 if isinstance(exc, account.AccountError):
                     followed.held = None  # what of the call arrived, the yard says
@@ -380,6 +390,8 @@ class Follower:
         followed.sent = self.clock()  # whether it arrives or not, the next one is a while away
         try:
             self.yard.alive(followed.run_id)
+        except account.Moved:
+            raise
         except account.AccountError as exc:
             if not followed.unsigned:  # once, until a sign arrives again
                 self.warn(f"wave {followed.run_id}: {exc}; no sign of life arrived, so the page may read Quiet")
@@ -458,7 +470,7 @@ class Follower:
 
 
 def follow(follower: Follower, every: float = POLL_S, sleep: Callable[[float], None] | None = None) -> None:
-    """Look every `every` seconds until the process is stopped."""
+    """Look every `every` seconds until the process is stopped, or the session is for another yard."""
     while True:
         follower.poll()
         (sleep or time.sleep)(every)

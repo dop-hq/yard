@@ -249,9 +249,15 @@ def push(
     """Send an ended wave to your account: lanes, steps, times, costs and the reason a task was parked.
 
     A wave you sent before is replaced. When your account is full, its oldest waves go.
+
+    It sends to the yard you are signed in at when it starts, and to no other.
     """
     settings = _settings()
     directories = _runs_dirs([runs_dir] if runs_dir else [], policy, settings)
+    try:  # before the wave is read, which takes a while: a sign-in during it must not move the approval
+        yard, _ = account.whoami()  # the start of `push` approves this yard and no other (ADR-0009)
+    except account.AccountError as exc:
+        raise _failed(exc) from exc
     try:
         directory = _holding(directories, wave)
         content = settings.content(directory) if with_details is None else with_details
@@ -260,8 +266,11 @@ def push(
     except (LookupError, ValueError) as exc:
         raise typer.BadParameter(str(exc), param_hint="push") from exc
     try:
-        url, dropped = account.push(data)
-        me = account.usage()
+        url, dropped = account.push(data, yard)
+        try:
+            me = account.usage(yard)
+        except account.Moved:  # the wave has arrived; only what its account holds stays untold
+            me = None
     except account.AccountError as exc:
         raise _failed(exc) from exc
     typer.echo(url)
@@ -269,7 +278,8 @@ def push(
         typer.echo(f"sent prompts, outputs and sessions of {len(data['details'])} attempts, replaced {_taken(scrub)}")
     if dropped:
         typer.echo(f"removed from the yard to make room: {', '.join(map(account.printable, dropped))}")
-    typer.echo(f"your account holds {_megabytes(me['stored'])} of {_megabytes(me['quota'])}")
+    if me is not None:
+        typer.echo(f"your account holds {_megabytes(me['stored'])} of {_megabytes(me['quota'])}")
 
 
 @app.command()
@@ -289,6 +299,9 @@ def follow(
 
     It reads the runs directories and writes nothing there. Only one `follow` reads a runs directory:
     a second one names the running one and ends with exit code 1. Stop it with Ctrl-C.
+
+    It sends to the yard you are signed in at when it starts, and to no other: after a sign-in at
+    another yard it ends with exit code 1.
     """
     settings = _settings()
     # resolved once, so follow reads what it locks though a symlink moves; each directory once
@@ -310,17 +323,25 @@ def _follow_sources(
     sources: list[following.Source], names: Scrubber | None, scrub: Scrubber | None, every: float
 ) -> None:
     try:
-        account.whoami()
+        yard, _ = account.whoami()  # the start of `follow` approves this yard and no other (ADR-0009)
     except account.AccountError as exc:
         raise _failed(exc) from exc
     for source in sources:
         content = "with prompts, outputs and sessions" if source.content else "metadata only"
         typer.echo(f"following {source.runs_dir}, {content}")
     follower = following.Follower(
-        sources, say=typer.echo, warn=lambda text: typer.echo(f"dop-yard: {text}", err=True), names=names, scrub=scrub
+        sources,
+        say=typer.echo,
+        warn=lambda text: typer.echo(f"dop-yard: {text}", err=True),
+        yard=account.AccountAt(yard),
+        names=names,
+        scrub=scrub,
     )
     try:
         following.follow(follower, every)
+    except account.Moved as exc:
+        typer.echo(f"dop-yard: {exc}; follow ends; start it again to send to {exc.yard}", err=True)
+        raise typer.Exit(1) from exc
     except KeyboardInterrupt:
         pass
 

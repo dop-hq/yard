@@ -39,6 +39,8 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Security
 
+- `dop-yard follow` sends to the yard you are signed in at when it starts, and to no other: after a `login` at another yard it ends with exit code `1` and names both, instead of sending the running wave there, with `--details` the prompts, outputs and sessions too. `push` keeps to the yard it started with too, also while it still reads the wave. A new `login` at the same yard goes on as before; a `follow` that you or a supervisor start afterwards sends to the new yard ([ADR-0009](docs/adr/0009-one-yard.md)).
+
 - A hidden name that the `160`-character cut of a park reason runs through no longer goes out in part with `push`, `follow` or `--export --details`: the reason ends in `[name]…`. What your account already holds is replaced when the wave is pushed again, or when a `follow` sends its lane.
 
 - `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.

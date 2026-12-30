@@ -163,6 +163,7 @@ Until then turn sign-up off in the authentication section of the WorkOS dashboar
 
 [`dop-yard follow`](cli.md#following-running-waves) sends a wave while it runs ([ADR-0005](../adr/0005-follow.md)), and the page shows it as it stands ([ADR-0006](../adr/0006-running-waves.md)).
 While nothing of the wave changes, `follow` sends a sign of life, so a long step reads as running ([ADR-0007](../adr/0007-sign-of-life.md)).
+A `follow` sends to the yard it started with alone ([ADR-0009](../adr/0009-one-yard.md)).
 
 ```mermaid
 sequenceDiagram

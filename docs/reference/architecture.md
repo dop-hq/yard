@@ -58,6 +58,8 @@ The workflow view asks `/api/workflow` once, when it loads; a reload reads the w
 
 `follow` looks every `15` s: it reads the running wave of each runs directory with `read_wave`, takes its `snapshot`, and sends the rows that differ from what the yard holds, with `read_attempt_prompt` and `read_attempt_log` for the content of an attempt that ended.
 Before it asks the yard anything, it takes the lock of each runs directory, which it holds until it ends.
+It asks through `account.AccountAt`, which holds the yard of the session at the start.
+Each call takes the yard and the token from one read of the session and raises `account.Moved` before it posts anything when that yard is another one, which ends `follow` ([ADR-0009](../adr/0009-one-yard.md)).
 It asks the yard what it holds at its start and after a failed call, and keeps that in memory only.
 At its start it follows the waves of `recordings:unfinished`, and those that `waves:list` gives as `interrupted` or `failed`, and sends one of the latter only when its `snapshot` differs from what the yard holds.
 A park reason that differs from the held one only by `[name]` replacements (`details.united`) is no such difference.
