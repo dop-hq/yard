@@ -41,6 +41,9 @@ SIGN_S = 60.0  # how long nothing went for a running wave before it gets a sign 
 PART_ITEMS = 100  # rows of one call, so one transaction of the yard takes it
 RETRY_POLLS = 8  # the most looks between two tries of a wave that failed
 RESUMABLE = ("interrupted", "failed")  # the ends of a wave that `dop resume` continues
+# what the yard says when a wave, a month's allowance or the yard itself has no room for a call
+# (`hosted/convex/recordings.ts`, `accounts.ts`)
+LIMITS = ("larger than", "has sent its", "is full at the moment")
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
 _LISTS = ("lanes", "gone", "attempts", "details")
 
@@ -169,8 +172,8 @@ def changes(
         news = _news(attempt, row, "ended_at")
         if news:
             group.append(("attempts", attempt))
-        # one held as ended that differs ran again between two looks, so its content is another
-        again = news and row is not None and row["ended_at"] is not None
+        # one held with another end ran again between two looks, so its content is another
+        again = row is not None and row["ended_at"] not in (None, attempt["ended_at"])
         if content is not None and attempt["ended_at"] is not None and (again or key not in held.content):
             if (detail := content(key, contents)) is not None:
                 group.append(("details", detail))
@@ -336,8 +339,11 @@ class Follower:
                     continue
                 try:
                     wave = read_wave(source.runs_dir, run_id)
-                except Exception:  # not in this directory
+                except LookupError:  # not in this directory
                     continue
+                except Exception:  # here, but not to be read now: each look tries again and says why
+                    self._follow(source, run_id, revisit, offered=True)
+                    break
                 if wave is not None and wave.wave.run_id == run_id:
                     self._follow(source, run_id, revisit, offered=not wave.live and not self._new(wave))
                     break
@@ -508,7 +514,8 @@ class Follower:
             try:
                 dropped = self._change(followed.source, call)
             except account.Refused as exc:
-                if call["details"] and "larger than" in str(exc):
+                # without content the rows, and the end of the wave, may still fit
+                if call["details"] and any(limit in str(exc) for limit in LIMITS):
                     followed.content = False
                     self.warn(f"wave {followed.run_id}: {exc}; sending it without further content")
                     followed.held = None

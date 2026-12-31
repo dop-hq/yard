@@ -442,6 +442,58 @@ def test_a_refused_content_leaves_the_wave_followed_to_its_end(tmp_path: Path, t
     assert len([line for line in said if "without further content" in line]) == 1
 
 
+@pytest.mark.parametrize(
+    "refusal", ["your account has sent its 15 MB for this month", "this yard is full at the moment; your earlier waves"]
+)
+def test_a_wave_ends_on_the_yard_when_only_its_content_finds_no_room(tmp_path: Path, refusal: str) -> None:
+    yard = Yard()
+    yard.refuses, yard.takes = f"the yard refused: {refusal}", 3
+    watch, said = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, journals()), watch)
+    for _ in range(3):
+        watch.poll()
+    assert stored(yard) == exported(tmp_path) and yard.waves[WAVE]["wave"]["status"] == "completed"
+    assert len([line for line in said if refusal in line]) == 1
+
+
+def test_an_edge_noted_after_the_end_of_an_attempt_does_not_send_its_content_again(tmp_path: Path) -> None:
+    events = journals(units=1)
+    for walk in events.values():
+        for event in walk:
+            if event["event"] == "edge_taken":  # half a second after the end, so a look falls between them
+                event["ts"] = event["ts"][:-7] + "500000Z"
+    yard = Yard()
+    watch, _ = follower(tmp_path, yard, content=True)
+    play(Playback(tmp_path, events), watch)
+    assert stored(yard) == exported(tmp_path)
+    assert set(Counter(key(d) for d in yard.sent("details")).values()) == {1}
+
+
+@pytest.mark.parametrize("fails", [1, 3])
+def test_a_wave_of_the_yard_that_cannot_be_read_at_the_start_is_read_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fails: int
+) -> None:
+    yard = Yard()
+    wave = Playback(tmp_path, journals())
+    play(wave, follower(tmp_path, yard)[0], stop=8)
+    wave.all()  # it ends while no `follow` runs, and a newer wave is the latest one
+    Playback(tmp_path, journals(units=1, wave=NEXT, later=36000)).all()
+    left = [fails]
+
+    def flaky(runs_dir: Path, run_id: str | None = None) -> WaveRead | None:
+        if run_id == WAVE and left[0]:
+            left[0] -= 1
+            raise OSError("Too many open files")
+        return read_wave(runs_dir, run_id)
+
+    monkeypatch.setattr("dop_yard.follow.read_wave", flaky)
+    watch, said = later(tmp_path, yard)
+    for _ in range(10):
+        watch.poll()
+    assert stored(yard) == exported(tmp_path) and yard.waves[WAVE]["wave"]["status"] == "completed"
+    assert any("Too many open files" in line for line in said) is (fails > 1)
+
+
 def test_a_wave_removed_from_the_account_is_not_sent_again(tmp_path: Path) -> None:
     yard = Yard()
     watch, said = follower(tmp_path, yard)
@@ -917,15 +969,15 @@ def test_many_lanes_that_get_their_runs_at_once_stay_within_the_yards_lanes() ->
 
 
 def _through_the_cut(start: int) -> str:
-    """A reason with `Nordlicht Versicherung` from `start` on."""
-    return f"{('go ' * 100)[: start - 2]}o Nordlicht Versicherung and then some more words"
+    """A reason with `Northwind Distributors` from `start` on."""
+    return f"{('go ' * 100)[: start - 2]}o Northwind Distributors and then some more words"
 
 
 @pytest.mark.parametrize("status", ["interrupted", "failed"])
 @pytest.mark.parametrize("start", [138, 150, 157, 158])
 def test_a_follow_without_the_name_sends_no_part_of_it_at_the_cut(tmp_path: Path, status: str, start: int) -> None:
     parked(tmp_path, status, _through_the_cut(start))
-    yard = sent(tmp_path, names=Scrubber(["Nordlicht Versicherung"]))
+    yard = sent(tmp_path, names=Scrubber(["Northwind Distributors"]))
     held = yard.waves[WAVE]["lanes"][PARKED]["park"]["reason"]
     assert held.endswith("[name]…")
     untouched = starting(tmp_path, yard, "plain")
@@ -943,7 +995,7 @@ def test_a_follow_with_the_name_hides_what_the_yard_holds_of_it_at_the_cut(tmp_p
     parked(tmp_path, "failed", _through_the_cut(150))
     yard = sent(tmp_path)  # the yard holds the first part of the name
     yard.waves[WAVE]["lanes"][PARKED]["tokens"] += 1
-    names = Scrubber(["Nordlicht Versicherung"])
+    names = Scrubber(["Northwind Distributors"])
     Follower([Source(tmp_path)], say=print, warn=print, names=names, yard=yard, since=LATER).poll()
     (reason,) = [lane["park"]["reason"] for lane in yard.sent("lanes")]
     assert reason.endswith("o [name]…") and "Nord" not in reason
