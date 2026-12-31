@@ -1151,3 +1151,79 @@ def test_a_wave_without_a_start_is_not_sent_for_being_named(
         watch.poll()
     assert yard.calls == []
     assert len([line for line in said if "leaves it out" in line]) == 1
+
+
+def _more_tokens(run: Path, step: str, number: int) -> None:
+    """One more message in the log of a running step, as the harness writes it."""
+    log = run / "logs" / f"{step}-1.log"
+    log.parent.mkdir(exist_ok=True)
+    usage = {"input_tokens": 1000, "output_tokens": 100}
+    message = {"id": f"m{number}", "model": "claude-sonnet-4-5", "content": [], "usage": usage}
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write(json.dumps({"type": "assistant", "message": message}) + "\n")
+
+
+@pytest.mark.parametrize("resumed", ["lane", "wave"])
+def test_a_resumed_run_of_which_only_the_tokens_move_sends_no_change(tmp_path: Path, resumed: str) -> None:
+    events, yard = journals(units=1, wave_steps=2), Yard()
+    if resumed == "wave":
+        run, step, events = WAVE, "check-2", resumed_after_failing(events)
+        start = next(e for e in events[run] if e.get("node_id") == "wave/check-2" and e["event"] == "node_started")
+        start.update(harness="claude", model="sonnet", node_type="agent")
+    else:
+        run, step = next(name for name in events if name != WAVE), "implement"
+        walk = events[run]
+        at = next(n for n, e in enumerate(walk) if e.get("node_id") == "unit/implement")
+        start, reason = walk[at], {"kind": "question", "reason": "which one"}
+        parked = {"ts": walk[at - 1]["ts"], "event": "run_completed", "run_id": run, "ok": False, "park": reason}
+        events[run] = [*walk[:at], parked, {**walk[0], "ts": start["ts"]}, *walk[at:]]
+    playback = Playback(tmp_path, events)
+    watch, _ = follower(tmp_path, yard)
+    play(playback, watch, stop=playback.times.index(start["ts"]) + 1)
+    playback.scheduler(True)
+    watch.poll()
+    sent, before = len(yard.calls), read_wave(tmp_path, WAVE)
+
+    for number in range(5):
+        _more_tokens(tmp_path / run, step, number)
+        watch.poll()
+
+    assert read_wave(tmp_path, WAVE) != before  # the tokens did move
+    assert len(yard.calls) == sent
+    held = yard.waves[WAVE]["wave"]
+    assert (held["status"], held["finished_at"]) == ("running", None)
+
+
+def test_a_wave_with_a_silent_step_is_followed_to_its_end(tmp_path: Path) -> None:
+    events, yard = journals(units=1), Yard()
+    run = next(name for name in events if name != WAVE)
+    at = next(n for n, e in enumerate(events[run]) if e.get("node_id") == "unit/implement")
+    started = events[run][at]["ts"]
+    silent = {"ts": started, "event": "step_silent", "node_id": "unit/implement", "step_id": "implement", "attempt": 1}
+    events[run].insert(at + 1, {**silent, "last_write": started, "log_path": "logs/implement-1.log", "after_min": 10})
+    playback = Playback(tmp_path, events)
+    watch, said = follower(tmp_path, yard)
+
+    play(playback, watch)
+
+    assert yard.waves[WAVE]["wave"]["status"] == "completed", said
+    assert recording(tmp_path, WAVE)["wave"]["status"] == "completed"
+
+
+def test_a_resumed_wave_that_stops_ends_at_its_latest_event_and_not_at_the_earlier_failure(tmp_path: Path) -> None:
+    events, yard = resumed_after_failing(journals(units=1, wave_steps=2)), Yard()
+    failed = next(e["ts"] for e in events[WAVE] if e["event"] == "run_completed" and not e["ok"])
+    latest = next(e["ts"] for e in events[WAVE] if e.get("node_id") == "wave/check-2" and e["event"] == "node_started")
+    playback = Playback(tmp_path, events)
+    watch, _ = follower(tmp_path, yard)
+    play(playback, watch, stop=playback.times.index(latest) + 1)
+    playback.scheduler(True)
+    watch.poll()
+    playback.scheduler(False)
+
+    watch.poll()
+    assert yard.waves[WAVE]["wave"]["finished_at"] is None  # one look of grace
+    watch.poll()
+
+    held = yard.waves[WAVE]["wave"]
+    assert failed < latest and (held["status"], held["finished_at"]) == ("interrupted", latest)

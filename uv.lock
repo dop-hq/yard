@@ -159,20 +159,21 @@ requires-dist = [{ name = "pytest" }]
 [[package]]
 name = "dopflow"
 version = "0.1.0"
-source = { git = "https://github.com/dop-hq/flow#4f00230d9de4c417e75363e67d49c08c19e6ebc8" }
+source = { git = "https://github.com/dop-hq/flow#bac8a5e652c7a2a448bdf28cdcc08eb7abacf7d2" }
 dependencies = [
     { name = "dopflow-dir" },
     { name = "dopflow-yaml" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "rich" },
+    { name = "shellingham" },
     { name = "typer" },
 ]
 
 [[package]]
 name = "dopflow-agy"
 version = "0.1.0"
-source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-agy#4f00230d9de4c417e75363e67d49c08c19e6ebc8" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-agy#bac8a5e652c7a2a448bdf28cdcc08eb7abacf7d2" }
 dependencies = [
     { name = "dopflow" },
 ]
@@ -180,7 +181,7 @@ dependencies = [
 [[package]]
 name = "dopflow-claude"
 version = "0.1.0"
-source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-claude#4f00230d9de4c417e75363e67d49c08c19e6ebc8" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-claude#bac8a5e652c7a2a448bdf28cdcc08eb7abacf7d2" }
 dependencies = [
     { name = "dopflow" },
 ]
@@ -188,7 +189,7 @@ dependencies = [
 [[package]]
 name = "dopflow-dir"
 version = "0.1.0"
-source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-dir#4f00230d9de4c417e75363e67d49c08c19e6ebc8" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-dir#bac8a5e652c7a2a448bdf28cdcc08eb7abacf7d2" }
 dependencies = [
     { name = "dopflow" },
 ]
@@ -196,7 +197,7 @@ dependencies = [
 [[package]]
 name = "dopflow-yaml"
 version = "0.1.0"
-source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-yaml#4f00230d9de4c417e75363e67d49c08c19e6ebc8" }
+source = { git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-yaml#bac8a5e652c7a2a448bdf28cdcc08eb7abacf7d2" }
 dependencies = [
     { name = "dopflow" },
     { name = "pyyaml" },
