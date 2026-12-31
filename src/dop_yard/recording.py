@@ -1,4 +1,4 @@
-"""The recording of an ended wave: the metadata that may leave the machine (ADR-0002).
+"""The recording of a wave: the metadata that may leave the machine (ADR-0002).
 
 `recording` copies an allowlist of fields out of `dopflow.plugin`'s read models. A field that is not
 listed here stays on the machine, one that dopflow adds later included: no prompt, command, output,
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,11 @@ _NAME = re.compile(r"[\w][\w .:#()+-]{0,79}")
 _KIND = re.compile(r"[a-z]+(?:[_-][a-z]+)?")  # `question`, `decision`, `tool-denied`
 _SPACE = re.compile(r"\s")
 _TOTALS = ("tokens", "cost_usd", "cost_usd_estimated")
+# the fields whose words are the recording's or dopflow's own, or the runner the policy names; every
+# other text is searched for the hidden names, a field added later included
+_FIXED = frozenset(
+    {"source", "status", "runner", "type", "node_type", "access", "edge", "started_at", "finished_at", "ended_at"}
+)
 # what neither a name nor a reason may hold, each with the words a refusal names it by
 _PRIVATE = (
     (r"[/\\~@]", "`/`, `\\`, `~` or `@`, as in a path, a URL or an address"),
@@ -46,9 +52,8 @@ _PRIVATE_TEXT = (
 )
 
 
-def public_reason(text: str) -> str | None:
-    """`text` as one line of at most `REASON_CHARS` characters; None when it is empty, holds a
-    character that does not print, or holds what looks like a path, an address, a host, a file name or a credential."""
+def _public_line(text: str) -> str | None:
+    """`text` as one line; None when `public_reason` leaves it out."""
     line = " ".join(text.split())
     if not line.isprintable():  # a control or a direction character
         return None
@@ -60,7 +65,23 @@ def public_reason(text: str) -> str | None:
     lines = "\n".join(_SPACE.sub(" ", part) for part in text.splitlines())
     if holds_credential(line) or holds_credential(lines):
         return None
+    return line
+
+
+def _cut_reason(line: str) -> str:
     return line if len(line) <= REASON_CHARS else line[: REASON_CHARS - 1].rstrip() + "…"
+
+
+def public_reason(text: str, names: Scrubber | None = None) -> str | None:
+    """`text` as one line of at most `REASON_CHARS` characters; None when it is empty, holds a
+    character that does not print, or holds what looks like a path, an address, a host, a file name or a credential.
+
+    With `names`, the names it hides are replaced. They are searched for in the whole line too, so of
+    one that the cut runs through no part stays. The cut itself is the same with and without `names`."""
+    line = _public_line(text)
+    if line is None:
+        return None
+    return _cut_reason(line) if names is None else names.names(_cut_reason(line), line)
 
 
 def _broken_rule(value: str) -> str | None:
@@ -127,27 +148,59 @@ def _attempt(attempt: AttemptRead) -> dict[str, Any]:
     }
 
 
-def _park(run: RunRead | None, status: str) -> dict[str, Any] | None:
+def _delivered(attempts: list[AttemptRead]) -> tuple[AttemptRead, dict[str, Any]] | None:
+    """The last of `attempts` that delivered `task.park`, with what it delivered."""
+    for attempt in reversed(attempts):
+        park = attempt.outputs.get(PARK_OUTPUT)
+        if isinstance(park, dict):
+            return attempt, park
+    return None
+
+
+def _reason(attempts: list[AttemptRead]) -> str:
+    """The reason the last parking among `attempts` gave, as it was delivered; empty without one."""
+    found = _delivered(attempts)
+    return "" if found is None else str(found[1].get("reason") or "")
+
+
+def park_reason(attempts: list[AttemptRead], names: Scrubber | None = None) -> str | None:
+    """The reason the last parking among `attempts` gave, as `public_reason` lets it through; None
+    without one."""
+    return public_reason(_reason(attempts), names)
+
+
+def park_spans(attempts: list[AttemptRead], names: Scrubber | None) -> tuple[str, list[tuple[int, int]]]:
+    """`park_reason` of `attempts` with no name replaced, empty without one, and the spans of it that
+    `names` replaces."""
+    line = _public_line(_reason(attempts))
+    if line is None:
+        return "", []
+    plain = _cut_reason(line)
+    return plain, names.found(plain, line) if names else []
+
+
+def _park(run: RunRead | None, status: str, names: Scrubber | None) -> dict[str, Any] | None:
     """Why the lane is parked: the kind and reason its last step delivered as `task.park`, or, for a
     lane held on a step or an account limit, the step alone."""
     if run is None or status not in ("parked", "interrupted"):
         return None
-    for attempt in reversed(run.attempts):
-        park = attempt.outputs.get(PARK_OUTPUT)
-        if isinstance(park, dict):
-            kind = str(park.get("kind") or "")
-            return {
-                "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
-                "step": _name("step", attempt.step_id),
-                "reason": public_reason(str(park.get("reason") or "")),
-            }
+    if found := _delivered(run.attempts):
+        attempt, park = found
+        kind = str(park.get("kind") or "")
+        return {
+            "kind": kind if _KIND.fullmatch(kind) and public_reason(kind) else "question",
+            "step": _name("step", attempt.step_id),
+            "reason": park_reason(run.attempts, names),
+        }
     step = _name("step", run.attempts[-1].step_id) if run.attempts else None
     return {"kind": "waiting", "step": step, "reason": None}
 
 
-def _lane(run: RunRead | None, unit: UnitRead | None, order: int, earlier: bool, held: str) -> dict[str, Any]:
+def _lane(
+    run: RunRead | None, unit: UnitRead | None, order: int, earlier: bool, held: str, names: Scrubber | None
+) -> dict[str, Any]:
     """The lane of `run`, or of a `unit` without one. `held` is the status the journals give it, which
-    says whether it parked: a lane that a crash left running did not."""
+    says whether it parked: a lane that a crash left running did not. `names` hides in its park reason."""
     if unit is not None and not earlier:
         status = "queued" if unit.status == "waiting" and run is None else unit.status
     else:  # the lane of a run that no unit holds
@@ -167,19 +220,20 @@ def _lane(run: RunRead | None, unit: UnitRead | None, order: int, earlier: bool,
         "pool": _pool(unit),
         "earlier": earlier,
         "status": status,
-        "park": _park(run, held),
+        "park": _park(run, held, names),
         "started_at": run.started_at if run is not None else None,
         "finished_at": run.finished_at if run is not None else None,
         **(_totals(run) if run is not None else {"tokens": 0, "cost_usd": None, "cost_usd_estimated": None}),
     }
 
 
-def _lanes(wave: WaveRead, held: WaveRead) -> list[dict[str, Any]]:
+def _lanes(wave: WaveRead, held: WaveRead, names: Scrubber | None) -> list[dict[str, Any]]:
     """One lane for every unit run of `wave`, and one for every unit without a run; `held` is the
-    wave as its journals tell it. A run that no unit holds is `earlier` only when a unit or a later run
-    covers each of its tasks; it stands before the first unit that shares a task with it, else behind
-    all units. A run with a task that neither covers is that task's latest, as after a pool ran again
-    with other tasks, and stands behind all units. A run that two pools hold stands with the later one."""
+    wave as its journals tell it, and `names` hides in the park reasons. A run that no unit holds is
+    `earlier` only when a unit or a later run covers each of its tasks; it stands before the first unit
+    that shares a task with it, else behind all units. A run with a task that neither covers is that
+    task's latest, as after a pool ran again with other tasks, and stands behind all units. A run that
+    two pools hold stands with the later one."""
     runs = {run.run_id: run for run in wave.runs}
     pools = list(dict.fromkeys(unit.pool for unit in wave.units))
     units = sorted(wave.units, key=lambda unit: (pools.index(unit.pool), unit.order))
@@ -201,12 +255,12 @@ def _lanes(wave: WaveRead, held: WaveRead) -> list[dict[str, Any]]:
     lanes: list[dict[str, Any]] = []
     for order, unit in enumerate(units, start=1):
         status = statuses[unit.pool, unit.id]
-        lanes += [_lane(run, unit, order, True, status) for run in earlier.get((unit.pool, unit.id), [])]
+        lanes += [_lane(run, unit, order, True, status, names) for run in earlier.get((unit.pool, unit.id), [])]
         latest = runs.get(unit.run_id) if unit.run_id else None
         if latest is None or holder[latest.run_id] is unit:
-            lanes.append(_lane(latest, unit, order, False, status))
+            lanes.append(_lane(latest, unit, order, False, status, names))
     for order, (run, replaced) in enumerate(alone, start=len(units) + 1):
-        lanes.append(_lane(run, None, order, replaced, run.status))
+        lanes.append(_lane(run, None, order, replaced, run.status, names))
     return lanes
 
 
@@ -217,27 +271,23 @@ def _pool(unit: UnitRead | None) -> str | None:
     return "/".join(_name("pool", part) for part in unit.pool.split("/", 1))
 
 
-def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None) -> dict[str, Any]:
-    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
-    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
+def snapshot(read: WaveRead, names: Scrubber | None = None) -> dict[str, Any]:
+    """The recording of `read` as it stands, without content. A wave that a scheduler runs has the
+    status `running` and no end; one that none runs is settled (`dop_yard.stopped`). With `names`, the
+    names it hides are replaced in the park reasons.
 
     Raises:
-        LookupError: no such wave.
-        ValueError: the wave still runs, or a name in it is a path, an address or a key.
+        ValueError: a name in the wave is a path, an address or a key, or one that `names` hides.
     """
-    wave = read_wave(runs_dir, run_id)
-    if wave is None:
-        raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
-    if wave.live:
-        raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
-    held, wave = wave, settle(wave)
+    wave = settle(read)
     workflow = wave.workflow
+    running = wave.live and wave.wave.finished_at is None
     data: dict[str, Any] = {
         "version": VERSION,
         "source": "recorded",
         "wave": {
             "run_id": wave.wave.run_id,
-            "status": wave.wave.status,
+            "status": "running" if running else wave.wave.status,
             "started_at": wave.wave.started_at,
             "finished_at": wave.wave.finished_at,
             **_totals(wave.wave),
@@ -251,20 +301,58 @@ def recording(runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None 
                 for name, steps in (workflow.flows if workflow else {}).items()
             ],
         },
-        "lanes": _lanes(wave, held),
+        "lanes": _lanes(wave, read, names),
         "attempts": [_attempt(attempt) for run in (wave.wave, *wave.runs) for attempt in run.attempts],
     }
-    if scrub is not None:
-        _hide_names(data, scrub)
-        data["details"] = details(runs_dir, wave, scrub)
+    if names is not None:
+        _check_names(data, names)
     return data
 
 
-def _hide_names(data: dict[str, Any], scrub: Scrubber) -> None:
-    """Replace the names in the park reasons, and stop the export when one stands in an id or a name
-    of the workflow: a replacement there would tear lanes, steps and attempts apart."""
-    for lane in data["lanes"]:
-        if lane["park"] and lane["park"]["reason"]:
-            lane["park"]["reason"] = scrub.names(lane["park"]["reason"])
-    if found := scrub.named(json.dumps(data, ensure_ascii=False)):
-        raise ValueError(f"{found!r} stands in a task id or a name of the workflow; rename it there or do not hide it")
+def recording(
+    runs_dir: Path, run_id: str | None = None, scrub: Scrubber | None = None, names: Scrubber | None = None
+) -> dict[str, Any]:
+    """The ended wave `run_id` names, or the latest one, as the hosted yard stores it; with `scrub`,
+    also what its attempts read and wrote, for a wave whose content may be public (`dop_yard.details`).
+    Without `scrub`, `names` replaces the names it hides in the park reasons.
+
+    Raises:
+        LookupError: no such wave.
+        ValueError: the wave still runs, or a name in it is a path, an address or a key.
+    """
+    wave = read_wave(runs_dir, run_id)
+    if wave is None:
+        raise LookupError(f"no wave {run_id}" if run_id else "no wave in the runs directory")
+    if wave.live:
+        raise ValueError(f"wave {wave.wave.run_id} still runs; export it once it has ended")
+    data = snapshot(wave, scrub or names)
+    if scrub is not None:
+        data["details"] = details(runs_dir, settle(wave), scrub)
+    return data
+
+
+def _texts(value: Any, field: str = "", key: str = "") -> Iterator[tuple[str, str]]:
+    """Each text of the recording `value` whose words come from outside, with the field it stands in."""
+    if isinstance(value, dict):
+        for name, item in value.items():
+            yield from _texts(item, f"{field}.{name}" if field else name, name)
+    elif isinstance(value, list):
+        for at, item in enumerate(value):
+            yield from _texts(item, f"{field}[{at}]", key)
+    elif isinstance(value, str) and key not in _FIXED and (key, value) != ("target", "end"):
+        yield field, value.removeprefix("unit:") if key == "key" else value
+
+
+def _check_names(data: dict[str, Any], scrub: Scrubber) -> None:
+    """Stop the export when a name stands in a text from outside, such as a task id or a name of the
+    workflow: a replacement there would tear lanes, steps and attempts apart. In the park reasons the
+    names are replaced already (`park_reason`). A name given to hide, unlike the user's own, may stand
+    nowhere else either."""
+    for field, text in _texts(data):
+        if found := scrub.named(text):
+            raise ValueError(f"{found!r} stands in {field} ({text!r}), which is not replaced; rename it there")
+    if found := scrub.given(json.dumps(data, ensure_ascii=False)):
+        raise ValueError(
+            f"{found!r} stands in the recording outside its names, as in a runner, a status or the name of a field; "
+            "do not hide it"
+        )

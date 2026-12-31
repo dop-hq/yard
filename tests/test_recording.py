@@ -7,10 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from follow_waves import Playback, journals
 from simulated_wave import demo_recording
 from typer.testing import CliRunner
 
 from dop_yard.cli import app
+from dop_yard.details import Scrubber
 from dop_yard.recording import REASON_CHARS, public_reason, recording
 
 WAVE = "20261201-1000-aaaa"
@@ -290,6 +292,22 @@ def test_a_name_that_is_a_path_an_address_or_a_key_refuses_the_export(runs: Path
         recording(runs, WAVE)
 
 
+def test_a_user_named_like_the_prefix_of_a_queued_lanes_key_can_export(runs: Path) -> None:
+    journal = runs / WAVE / "events.jsonl"
+    journal.write_text(journal.read_text(encoding="utf-8").replace('"T-2"]', '"T-2", "T-3"]'), encoding="utf-8")
+    keys = [lane["key"] for lane in recording(runs, WAVE, Scrubber([], "unit"))["lanes"]]
+    assert "unit:wave/lanes:T-3" in keys
+
+
+def test_a_user_named_like_the_loop_target_that_ends_can_export(runs: Path) -> None:
+    workflow = runs / WAVE / "artifacts" / "workflow-x.yaml"
+    text = workflow.read_text(encoding="utf-8").replace("goto: implement, max: 2", "goto: end, max: 2")
+    workflow.write_text(text, encoding="utf-8")
+    data = recording(runs, WAVE, Scrubber([], "end"))
+    build = next(flow for flow in data["workflow"]["flows"] if flow["name"] == "build")
+    assert build["steps"][1]["on_findings"] == {"target": "end", "max": 2}
+
+
 def test_the_cli_prints_the_recording_and_writes_nothing(runs: Path) -> None:
     before = sorted(p for p in runs.rglob("*"))
     result = CliRunner().invoke(app, [WAVE, "--runs-dir", str(runs), "--export"])
@@ -311,3 +329,58 @@ def test_the_demo_recording_is_the_simulated_wave_as_the_export_prints_it() -> N
     assert data["source"] == "simulated"
     parked = [lane for lane in data["lanes"] if lane["status"] == "parked"]
     assert parked and all(lane["park"]["reason"] for lane in parked)
+
+
+def _filler(length: int) -> str:
+    """`length` characters of short plain words, ending in a space."""
+    return ("go " * 100)[: length - 2] + "o "
+
+
+def _parked_reason(runs: Path, reason: str, names: list[str]) -> str:
+    """The park reason `recording` returns for a lane parked with `reason`, with `names` hidden."""
+    events = journals(units=1)
+    walk = events[f"{WAVE[:13]}-u000"]
+    end = next(e for e in reversed(walk) if e["event"] == "node_completed")
+    end["outputs"] = {"task.park": {"kind": "question", "reason": reason}}
+    unit = next(e for e in events[WAVE] if e["event"] == "unit_run_ended")
+    unit |= {"status": "parked", "landed": False}
+    wave = Playback(runs, events)
+    wave.all()
+    wave.scheduler(False)
+    park = recording(runs, WAVE, names=Scrubber(names))["lanes"][0]["park"]
+    return str(park["reason"])
+
+
+@pytest.mark.parametrize("name", ["Northwind Distributors", "Qzx"])
+def test_no_part_of_a_hidden_name_stands_in_a_park_reason_at_the_cut(tmp_path: Path, name: str) -> None:
+    for start in range(REASON_CHARS - len(name) - 3, REASON_CHARS + 4):
+        line = f"{_filler(start)}{name} and then some more words"
+        reason = _parked_reason(tmp_path / str(start), line, [name])
+        assert name[0] not in reason.replace("[name]", ""), start
+        if start < REASON_CHARS - 1:  # it begins before the cut
+            assert reason.startswith(f"{line[:start]}[name]"), start
+        else:
+            assert reason == public_reason(line), start
+
+
+@pytest.mark.parametrize(
+    ("line", "names", "ends"),
+    [
+        # the cut makes a whole word of a short name
+        (f"{_filler(156)}Qzxtra words behind", ["Qzx"], "[name]…"),
+        # a long name runs through the cut, a short one stands where it begins
+        (f"{_filler(154)}Qzx Northwind words", ["Qzx Northwind", "Qzx"], "[name]…"),
+        # the cut makes a word of a short name that overlaps a name running through it
+        (f"{_filler(146)}Northwind Qzxtra words", ["thwind Qzxtra", "Qzx"], "Nor[name]…"),
+    ],
+)
+def test_the_names_of_the_line_and_of_its_cut_are_replaced_together(
+    tmp_path: Path, line: str, names: list[str], ends: str
+) -> None:
+    reason = _parked_reason(tmp_path, line, names)
+    assert reason.endswith(ends) and reason.count("[name]") == 1, reason
+
+
+def test_a_reason_without_a_hidden_name_is_cut_as_before(tmp_path: Path) -> None:
+    line = "go " * 100
+    assert _parked_reason(tmp_path, line, ["Northwind Distributors", "Qzx"]) == public_reason(line)

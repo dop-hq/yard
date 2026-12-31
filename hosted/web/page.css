@@ -163,6 +163,7 @@ body:not([data-view="flow"]) { padding-bottom: 0; }
   padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); background: var(--board-3); border-top: 1px solid var(--board-line);
 }
 .replay button { min-height: 48px; border: 0; border-radius: 6px; background: var(--yellow); color: var(--board); font-size: 16px; font-weight: 600; cursor: pointer; }
+.replay button:disabled { opacity: 0.4; cursor: default; }
 .replay input { width: 100%; height: 48px; margin: 0; accent-color: var(--yellow); cursor: pointer; }
 .position { min-width: 104px; font-size: 14px; text-align: right; white-space: nowrap; }
 

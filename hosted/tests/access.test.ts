@@ -69,6 +69,9 @@ test("an account reads its own waves, everybody else the public ones", async () 
   for (const other of [t, bob]) expect(await status(other, { run_id: "only-ann" })).toBeUndefined();
   expect((await ann.query(api.waves.detail, attempt))?.step_id).toBe(step_id);
   for (const other of [t, bob]) expect(await other.query(api.waves.detail, attempt)).toBeNull();
+  const own = { run_id: RUN, lane: attempt.lane };
+  expect(await ann.query(api.waves.attempts, own)).not.toEqual([]);
+  for (const other of [t, bob]) expect(await other.query(api.waves.attempts, own)).toEqual([]);
   expect(await ann.query(api.waves.detail, { ...attempt, demo: true })).toBeNull();
   expect(await listed(ann)).toEqual([RUN, "only-ann"]);
   expect(await listed(bob)).toEqual([RUN]);
@@ -287,11 +290,17 @@ test("every public function is known, so none misses the tests above", () => {
     "posts:markPosted",
     "posts:remove",
     "posts:sends",
+    "recordings:alive",
+    "recordings:change",
     "recordings:discard",
+    "recordings:held",
     "recordings:push",
     "recordings:pushMore",
+    "recordings:unfinished",
+    "waves:attempts",
     "waves:detail",
     "waves:list",
+    "waves:pulse",
     "waves:show",
   ]);
 });

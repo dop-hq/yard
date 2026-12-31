@@ -19,6 +19,7 @@ dependencies = [
 dev = [
     "dopflow-claude",
     "dopflow-agy",
+    "dop-yard-lock-guard",
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -40,6 +41,7 @@ post = "dop_yard.notifier:PostNotifier"
 packages = ["src/dop_yard"]
 
 [tool.uv.sources]
+dop-yard-lock-guard = { path = "tests/lock_guard", editable = true }
 dopflow = { git = "https://github.com/dop-hq/flow" }
 dopflow-claude = { git = "https://github.com/dop-hq/flow", subdirectory = "packages/dopflow-claude" }
 dopflow-agy = { git = "https://github.com/dop-hq/flow", subdirectory = "packages/dopflow-agy" }

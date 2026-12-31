@@ -40,6 +40,10 @@ export const waveFields = {
   ...totals,
 };
 
+/** A wave as the yard keeps and shows it: one that `dop-yard follow` sends while it runs has no end
+ * yet (ADR-0005, ADR-0006). */
+export const storedWaveFields = { ...waveFields, finished_at: nullable.text };
+
 export const laneFields = {
   key: v.string(),
   label: v.string(),
@@ -82,12 +86,17 @@ export const attemptFields = {
   ),
 };
 
-/** What an attempt read and wrote, for a wave whose content may be public (ADR-0002, H7). */
-export const detailFields = {
+/** What names one attempt of a wave, and its content. */
+export const attemptKey = {
   lane: v.string(),
   flow: v.string(),
   step_id: v.string(),
   started_at: v.string(),
+};
+
+/** What an attempt read and wrote, for a wave whose content may be public (ADR-0002, H7). */
+export const detailFields = {
+  ...attemptKey,
   input_kind: v.union(v.literal("prompt"), v.literal("command")),
   input: nullable.text,
   error: nullable.text,
@@ -122,8 +131,24 @@ export const recordingValidator = v.object({
   attempts: v.array(v.object(attemptFields)),
 });
 
-/** A recording as the page gets it: `details` says whether its attempts have content to open. */
-export const shownValidator = v.object({ ...recordingValidator.fields, details: v.boolean() });
+/** What the yard holds of a wave of an account, for `dop-yard follow` to send only what differs;
+ * `content` names the attempts whose content arrived. */
+export const heldValidator = v.object({
+  wave: v.object(storedWaveFields),
+  source,
+  workflow: v.object(workflowFields),
+  lanes: v.array(v.object(laneFields)),
+  attempts: v.array(v.object(attemptFields)),
+  content: v.array(v.object(attemptKey)),
+});
+
+/** A wave as the page gets it: `details` says whether its attempts have content to open. One that
+ * still runs has no end, and comes without its attempts, which the page reads lane by lane. */
+export const shownValidator = v.object({
+  ...recordingValidator.fields,
+  wave: v.object(storedWaveFields),
+  details: v.boolean(),
+});
 export const detailValidator = v.object(detailFields);
 /** What the page needs of a wave to offer it. */
 export const listedValidator = v.object({
@@ -136,6 +161,7 @@ export const listedValidator = v.object({
 export type Recording = Infer<typeof recordingValidator>;
 export type Shown = Infer<typeof shownValidator>;
 export type Detail = Infer<typeof detailValidator>;
+export type AttemptKey = Infer<ReturnType<typeof v.object<typeof attemptKey>>>;
 export type Listed = Infer<typeof listedValidator>;
 export type Lane = Recording["lanes"][number];
 export type Attempt = Recording["attempts"][number];

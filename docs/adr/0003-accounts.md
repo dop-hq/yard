@@ -5,6 +5,7 @@
 | **Status** | Proposed |
 | **Date** | 2026-12-24 |
 | **Package** | `hosted/` and `dop_yard.account` · amends Y2 and Y3 of ADR-0001, and H1, H3, H6 and H7 of ADR-0002 |
+| **Amended by** | [ADR-0005](0005-follow.md): `follow` sends running waves (P5, P6 and the last consequence); [ADR-0008](0008-one-follow.md): `follow` writes a lock file (P5); [ADR-0009](0009-one-yard.md): `follow` and `push` send to the yard they started with (P6) |
 
 ## Context
 

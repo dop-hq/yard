@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
+from dopflow.engine import truncate_tail
+from dopflow.plugin import read_wave
 from simulated_wave import WAVE, write_wave
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from dop_yard.cli import app
-from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber
+from dop_yard.details import ATTEMPT_BYTES, TEXT_CHARS, Scrubber, detail_of
 from dop_yard.recording import public_reason, recording
 
 RUN = "20261221-1700-14dd"
@@ -68,6 +72,7 @@ RUN = "20261221-1700-14dd"
         (r"C:\someone and D\someone", r"[path] and D\[name]"),
         ("monkey: bananas and keyboard=qwertz1", "monkey: bananas and keyboard=qwertz1"),
         ("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "[key]"),
+        ("https://x.example/?hint=jane.doe%40example.com&n=1", "https://x.example/?hint=[address]&n=1"),
         ("Someone wrote it, SOMEONE did", "[name] wrote it, [name] did"),
         ("\x1b[31mred\x1b[0m \x07bell\u202e", "red bell"),
         ("tests/test_a.py::test_x passed, src/a/b.py", "tests/test_a.py::test_x passed, src/a/b.py"),
@@ -120,6 +125,56 @@ def test_content_passes_the_scrubber_and_stays_within_its_size(tmp_path: Path) -
     assert scrub.counts["paths"] == 60
 
 
+def test_the_input_and_outputs_of_an_attempt_keep_to_its_bytes_as_its_session_does(tmp_path: Path) -> None:
+    write_wave(tmp_path)
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("é" * 12_000, encoding="utf-8")
+    wave = read_wave(tmp_path, WAVE)
+    assert wave is not None
+    plan = next(a for run in wave.runs for a in run.attempts if a.run_id == RUN and a.step_id == "plan")
+    outputs = {f"out.{n}": "y" * 4_000 for n in range(12)} | {"short": "kept whole"}
+    plan = plan.model_copy(update={"outputs": outputs | {"short": "kept whole"}, "error": "z" * 4_000})
+    for limit in (60_000, 8_000, 2_000):
+        detail = detail_of(tmp_path, plan, Scrubber([]), limit)
+        assert len(json.dumps(detail, ensure_ascii=False).encode()) <= limit
+        assert detail["input"].endswith("characters left out]") and detail["error"].endswith("characters left out]")
+        assert detail["left_out"] + len(detail["session"]) > 0
+    detail = detail_of(tmp_path, plan.model_copy(update={"outputs": {"short": "kept whole"}}), Scrubber([]), 8_000)
+    assert detail["outputs"] == [{"key": "short", "text": "kept whole"}]  # only the long texts are cut
+    assert detail["session"], "the texts leave the session room"
+
+
+def test_the_texts_of_an_attempt_get_what_the_kept_session_steps_leave(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_wave(tmp_path)
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("word " * 2_400, encoding="utf-8")
+    wave = read_wave(tmp_path, WAVE)
+    assert wave is not None
+    plan = next(a for run in wave.runs for a in run.attempts if a.run_id == RUN and a.step_id == "plan")
+
+    def step(length: int) -> dict[str, object]:
+        return {"kind": "tool", "title": "Bash", "text": "s" * length, "output": "o" * length, "failed": False}
+
+    def detail(steps: list[dict[str, object]], limit: int) -> dict[str, Any]:
+        monkeypatch.setattr("dop_yard.details._session", lambda *_: steps)
+        made = detail_of(tmp_path, plan, Scrubber([]), limit)
+        assert len(json.dumps(made, ensure_ascii=False).encode()) <= limit
+        assert made["session"] == steps[: len(made["session"])]
+        assert made["left_out"] == len(steps) - len(made["session"])
+        return made
+
+    # a step larger than half the bytes finds no room beside the prompt, so the prompt takes its place
+    for first, kept in (([], 0), ([step(25)], 1)):
+        made = detail(first + [step(4_000)] * 6, 8_571)
+        assert len(made["session"]) == kept
+        assert len(json.dumps(made, ensure_ascii=False).encode()) > 8_500
+    assert detail([step(4_000)] * 6, 15_000)["input"] == "word " * 2_400
+    # and beside short texts the session takes what they leave, a large first step included
+    plan = plan.model_copy(update={"outputs": {}})
+    (tmp_path / RUN / "artifacts" / "unit_plan-1.md").write_text("short", encoding="utf-8")
+    assert len(detail([step(2_500), step(2_500)], 8_571)["session"]) == 1
+
+
 def test_cli_prints_content_only_with_details(tmp_path: Path) -> None:
     write_wave(tmp_path)
     args = [WAVE, "--runs-dir", str(tmp_path), "--export"]
@@ -149,7 +204,7 @@ def test_a_hidden_name_leaves_the_park_reason_and_stops_an_export_that_needs_it(
     data = recording(tmp_path, WAVE, Scrubber(["tile"]))
     parked = next(lane for lane in data["lanes"] if lane["park"])
     assert parked["park"]["reason"].startswith("Old [name] links")
-    with pytest.raises(ValueError, match="'atlas' stands in a task id"):
+    with pytest.raises(ValueError, match="'atlas' stands in workflow.name "):
         recording(tmp_path, WAVE, Scrubber(["atlas"]))
 
 
@@ -169,10 +224,10 @@ def test_an_entry_named_like_a_credential_goes_whole() -> None:
 
 
 def test_long_texts_take_no_time() -> None:
-    begin = time.monotonic()
+    begin = time.process_time()  # the scrubber's own time, however busy the machine is
     for text in ("a-" * 50_000, "x" * 100_000, "password" * 12_000, "a:" * 50_000, "/home/a" * 14_000, "\\" * 100_000):
         Scrubber(["someone"])(text)
-    assert time.monotonic() - begin < 5
+    assert time.process_time() - begin < 5
 
 
 QUOTES = ('"', "'", '"""', "'''")
@@ -409,3 +464,129 @@ def test_a_block_scalar_in_an_indented_string_is_masked(text: str) -> None:
 )
 def test_a_windows_path_behind_an_escaped_break_is_masked(escape: str, path: str) -> None:
     assert Scrubber([])(f"error{escape}{path} end") == f"error{escape}[path] end"
+
+
+def _named_wave(runs: Path, old: str = "", new: str = "") -> None:
+    """The simulated wave with `lanes` renamed, so that no name of it holds `lane`; also with `old`
+    replaced by `new` in its journals and workflow."""
+    write_wave(runs)
+    for file in [*runs.glob("*/events.jsonl"), *runs.glob("*/artifacts/workflow.yaml")]:
+        text = file.read_text(encoding="utf-8").replace("lanes", "queues")
+        file.write_text(text.replace(old, new) if old else text, encoding="utf-8")
+
+
+def _export_as(user: str, runs: Path, monkeypatch: pytest.MonkeyPatch) -> Result:
+    monkeypatch.setenv("HOME", f"/home/{user}")
+    return CliRunner().invoke(app, [WAVE, "--runs-dir", str(runs), "--export", "--details"])
+
+
+@pytest.mark.parametrize("user", ["max", "runner", "node", "step", "lane", "claude"])
+def test_a_user_named_like_a_word_of_the_recording_exports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, user: str
+) -> None:
+    _named_wave(tmp_path)
+    done = _export_as(user, tmp_path, monkeypatch)
+    assert done.exit_code == 0, done.output
+    data = json.loads(done.stdout)
+    assert any(attempt["runner"] and attempt["runner"].startswith("claude") for attempt in data["attempts"])
+    reasons = [lane["park"]["reason"] for lane in data["lanes"] if lane["park"]]
+    contents = [
+        text
+        for detail in data["details"]
+        for text in (
+            detail["input"],
+            detail["error"],
+            *(output["text"] for output in detail["outputs"]),
+            *(step[key] for step in detail["session"] for key in ("title", "text", "output")),
+        )
+        if text
+    ]
+    assert not [text for text in (*reasons, *contents) if Scrubber([], user=user).named(text.replace("[name]", ""))]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "field"),
+    [
+        ("ATLAS-11", "zelda-11", r"lanes\[0\]\.tasks\[0\]|lanes\[0\]\.label"),
+        ("plan-review", "zelda-review", r"workflow\.flows\[\d\]\.steps\[\d\]\.step_id"),
+        ("repair", "zelda", r"workflow\.flows\[\d\]\.(name|steps\[\d\]\.on_fail\.target)"),
+        ("atlas-build", "zelda-build", r"workflow\.name"),
+        ('"decision"', '"zelda"', r"lanes\[\d\]\.park\.kind"),
+    ],
+    ids=["task", "step", "flow", "workflow", "park kind"],
+)
+def test_the_users_name_in_a_name_from_outside_stops_the_export_and_names_the_field(
+    tmp_path: Path, old: str, new: str, field: str
+) -> None:
+    _named_wave(tmp_path, old, new)
+    with pytest.raises(ValueError, match=rf"'zelda' stands in ({field}) "):
+        recording(tmp_path, WAVE, Scrubber([], user="zelda"))
+
+
+def test_a_name_given_to_hide_is_searched_in_the_whole_recording(tmp_path: Path) -> None:
+    _named_wave(tmp_path)
+    for scrub in (Scrubber(["claude"]), Scrubber(["claude"], user="claude")):
+        with pytest.raises(ValueError, match="'claude' stands in"):
+            recording(tmp_path, WAVE, scrub)
+
+
+NAMES = ["Northwind Distributors", "Buyer Northwind", "M\u00fcller"]
+
+
+@pytest.mark.parametrize(
+    "spelled",
+    [
+        "Northwind\nDistributors",
+        "Northwind  Distributors",
+        "Northwind\r\n\tDistributors",
+        "Northwind\u00a0Distributors",
+        r"Northwind\nDistributors",
+        "Mu\u0308ller",
+        "M\u00dcLLER",
+    ],
+)
+def test_a_hidden_name_is_found_across_white_space_and_unicode_forms(spelled: str) -> None:
+    assert Scrubber(NAMES)(f"ask {spelled} today") == "ask [name] today"
+    if "\\" not in spelled:  # an escape stands for white space in content alone
+        assert Scrubber(NAMES).named(f"ask {spelled}") is not None
+
+
+@pytest.mark.parametrize(
+    ("hidden", "said"), [("Strau\u00df", "STRAUSS"), ("STRAUSS", "Strau\u00df"), ("Wei\u00df", "WEI\u1e9e")]
+)
+def test_a_hidden_name_with_a_sharp_s_is_found_in_capitals(hidden: str, said: str) -> None:
+    assert Scrubber([hidden])(f"ask {said} today") == "ask [name] today"
+    assert public_reason(f"ask {said} today", Scrubber([hidden])) == "ask [name] today"
+
+
+@pytest.mark.parametrize("given", ["Northwind  Distributors", " Northwind\tDistributors ", "Mu\u0308ller"])
+def test_a_name_given_in_another_spelling_is_hidden(given: str) -> None:
+    assert Scrubber([given]).names("Northwind Distributors, M\u00fcller") != "Northwind Distributors, M\u00fcller"
+    assert public_reason(f"ask {given} today", Scrubber([given])) == "ask [name] today"
+
+
+def test_a_decomposed_name_is_hidden_in_a_park_reason_and_the_rest_keeps_its_form() -> None:
+    before = "Fra\u0308gt "
+    assert public_reason(before + "Mu\u0308ller today?", Scrubber(NAMES)) == before + "[name] today?"
+    assert public_reason(before + "Mu\u0308ller", Scrubber(["Mu\u0308ller"])) == before + "[name]"
+
+
+@pytest.mark.parametrize(
+    ("text", "public"),
+    [
+        ("ask Buyer Northwind Distributors now", "ask [name] now"),
+        ("anna anna anna", "[name]"),
+        ("Buyer Northwind, Northwind Distributors", "[name], [name]"),
+    ],
+)
+def test_overlapping_names_are_replaced_as_one(text: str, public: str) -> None:
+    assert Scrubber([*NAMES, "anna anna"])(text) == public
+
+
+@pytest.mark.parametrize("cut", range(1, len("Northwind Distributors")))
+def test_the_rest_of_a_name_that_dopflow_cut_is_hidden(cut: int) -> None:
+    error = "Northwind Distributors failed " + "x" * 3_000
+    text = truncate_tail(error, len(error) - cut)
+    for shown in (text, json.dumps({"failure": text})):
+        clean = Scrubber(NAMES)(shown)
+        assert re.search(r"\.\.\.\](\n|\\n) ?\[name\] failed", clean)

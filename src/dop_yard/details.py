@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable
+from functools import cache
 from ipaddress import ip_address
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +28,7 @@ TEXT_CHARS = 4_000
 OUTPUTS = 12
 ATTEMPT_BYTES = 90_000
 WAVE_BYTES = 6_000_000
+NAME = "[name]"  # what stands for a hidden name
 
 _ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)")
 _PART = r"[^/\s\"'`<>|;,()\[\]{}:\\]+"
@@ -45,25 +50,87 @@ _AFTER_ESCAPE = r"(?<=\\[ntr])"
 _WINDOWS = re.compile(rf"(?:\b|{_AFTER_ESCAPE})[A-Za-z]:{_BELOW}")
 _UNC = re.compile(rf"(?:(?<![\\\w])|{_AFTER_ESCAPE})\\\\(?:\\\\)?[\w-][\w.$-]+{_BELOW}")
 _SLUG = re.compile(r"-(?:home|Users)-[\w.-]+")  # a path as a harness writes it into a folder name
-_ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+")
 _IP = re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b")
 _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{3,}(?:\d*\.\d+){0,3}(?![\w:])")
 # an escaped line break in quoted code or JSON, which would glue its letter to the next word; while
 # the patterns run, a control character that counts as white space stands for it
 _ESCAPES = {"\\n": "\x1c", "\\t": "\x1d", "\\r": "\x1e"}
+# what `dopflow` puts in front of a text it cut to its end, as the error of a failed step; the white
+# space or combining marks that may follow it belong to no rest of a name
+_CUT_BY_DOPFLOW = re.compile(
+    r"\[\.\.\. truncated: first \d+ characters omitted, showing the last \d+ \.\.\.\](?:\s|\\[ntr]|[\u0300-\u036f])*"
+)
+
+
+def _words(names: Iterable[str]) -> list[str]:
+    """`names` in one Unicode form, with one space between their words; the longest first."""
+    words = {" ".join(unicodedata.normalize("NFC", name).split()) for name in names}
+    return sorted(words - {""}, key=len, reverse=True)
+
+
+def _spelled(word: str) -> str:
+    """The pattern of `word` with any run of white space between its words, and `ß` as `ss`, its capitals."""
+    return r"\s+".join(re.sub("ß|ẞ|ss", "(?:ß|ss)", re.escape(part), flags=re.IGNORECASE) for part in word.split(" "))
+
+
+def _any_of(words: list[str]) -> re.Pattern[str] | None:
+    """A pattern that matches empty before each of `words`, with the longest one there as its group, so
+    one that begins within another is found too."""
+    parts = [_spelled(w) if len(w) > 3 else rf"(?<![^\W_]){_spelled(w)}(?![^\W_])" for w in words]
+    return re.compile(rf"(?=({'|'.join(parts)}))", re.IGNORECASE) if parts else None
+
+
+def _composed(text: str) -> tuple[str, Callable[[int, int], tuple[int, int]]]:
+    """`text` in the Unicode form NFC, and what gives a span of that the span of `text` it stands for."""
+    if unicodedata.is_normalized("NFC", text):
+        return text, lambda start, end: (start, end)
+    # the parts that compose on their own: where each begins in `text`
+    begins: list[int] = [0]
+    for at, char in enumerate(text[1:], start=1):
+        if unicodedata.combining(unicodedata.normalize("NFD", char)[0]):
+            continue
+        before = text[begins[-1] : at]
+        apart = unicodedata.normalize("NFC", before) + unicodedata.normalize("NFC", char)
+        if unicodedata.normalize("NFC", before + char) == apart:  # else they grow together, as Hangul does
+            begins.append(at)
+    ends = [*begins[1:], len(text)]
+    parts = [unicodedata.normalize("NFC", text[start:end]) for start, end in zip(begins, ends, strict=True)]
+    starts = list(accumulate(map(len, parts), initial=0))
+
+    def original(start: int, end: int) -> tuple[int, int]:
+        return begins[bisect_right(starts, start) - 1], ends[bisect_right(starts, end - 1) - 1]
+
+    return "".join(parts), original
+
+
+def _find(pattern: re.Pattern[str] | None, text: str) -> list[tuple[int, int]]:
+    """The spans of `text` that the names of `pattern` take, those that overlap as one."""
+    if pattern is None:
+        return []
+    composed, original = _composed(text)
+    return _joined(original(*match.span(1)) for match in pattern.finditer(composed))
 
 
 class Scrubber:
     """Replaces what may not be public in a text and counts it by kind in `counts`.
 
-    A name of up to three letters is replaced as a whole word only, a longer one wherever it stands.
+    It replaces the `names` it is given and the `user`'s name alike; `given` searches for the first
+    alone. A name of up to three letters is replaced as a whole word only, a longer one wherever it
+    stands. A name is found in either Unicode form and with any white space between its words, and
+    names that overlap are replaced as one. Where `dopflow` cut a text to its end, the rest of a name
+    that the cut runs through is replaced too.
     """
 
-    def __init__(self, names: Iterable[str]) -> None:
+    def __init__(self, names: Iterable[str], user: str = "") -> None:
         self.counts: Counter[str] = Counter()
-        words = sorted({name.strip() for name in names} - {""}, key=len, reverse=True)
-        parts = [re.escape(w) if len(w) > 3 else rf"(?<![^\W_]){re.escape(w)}(?![^\W_])" for w in words]
-        self._names = re.compile("|".join(parts), re.IGNORECASE) if parts else None
+        given = list(names)
+        self._given = _any_of(_words(given))
+        words = _words([*given, user])
+        self._names = _any_of(words)
+        # each end a cut can leave of a name, the longest first
+        rests = sorted({word[at:].lstrip() for word in words for at in range(1, len(word))}, key=len, reverse=True)
+        self._rests = re.compile("|".join(map(_spelled, rests)), re.IGNORECASE) if rests else None
 
     def _sub(self, kind: str, pattern: re.Pattern[str], to: str | Callable[[re.Match[str]], str], text: str) -> str:
         text, n = pattern.subn(to, text)
@@ -82,12 +149,37 @@ class Scrubber:
 
     def named(self, text: str) -> str | None:
         """The first name in `text` that may not go out."""
-        found = self._names.search(text) if self._names is not None else None
-        return found.group() if found else None
+        return next((text[start:end] for start, end in _find(self._names, text)), None)
 
-    def names(self, text: str) -> str:
-        """`text` with the names replaced and nothing else."""
-        return self._sub("names", self._names, "[name]", text) if self._names is not None else text
+    def given(self, text: str) -> str | None:
+        """The first name in `text` that was given to hide, the user's own name aside."""
+        return next((text[start:end] for start, end in _find(self._given, text)), None)
+
+    def found(self, text: str, line: str | None = None) -> list[tuple[int, int]]:
+        """The spans of `text` that `names` replaces. `text` may be `line` cut short, with one
+        character that marks the cut: then what stands before it of a name found in `line` counts too,
+        in one span with what it overlaps."""
+        spans = _joined(_find(self._names, text) + self._cut_off(text))
+        if line is None or line == text:
+            return spans
+        kept = len(text) - 1
+        cut = _find(self._names, line)
+        return _joined(spans + [(start, min(end, kept)) for start, end in cut if start < kept])
+
+    def _cut_off(self, text: str) -> list[tuple[int, int]]:
+        """The spans of `text` that hold the rest of a name whose beginning `dopflow` cut off."""
+        if self._rests is None:
+            return []
+        composed, original = _composed(text)
+        marks = _CUT_BY_DOPFLOW.finditer(composed)
+        rests = (self._rests.match(composed, mark.end()) for mark in marks)
+        return [original(*rest.span()) for rest in rests if rest]
+
+    def names(self, text: str, line: str | None = None) -> str:
+        """`text` with the names replaced and nothing else; `line` as for `found`."""
+        spans = self.found(text, line)
+        self.counts["names"] += len(spans)
+        return _replaced(text, spans)
 
     def _keys(self, text: str) -> str:
         out, done = [], 0
@@ -131,6 +223,87 @@ class Scrubber:
         if isinstance(value, dict):
             return {self(str(key)): self._entry(str(key), item) for key, item in value.items()}
         return [self.value(item) for item in value] if isinstance(value, list | tuple) else value
+
+
+def _joined(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    """`spans` in their order, those that overlap as one."""
+    parts: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if parts and start < parts[-1][1]:
+            parts[-1] = (parts[-1][0], max(parts[-1][1], end))
+        else:
+            parts.append((start, end))
+    return parts
+
+
+def _replaced(text: str, parts: list[tuple[int, int]]) -> str:
+    """`text` with `NAME` for each of `parts`, which are in order and do not overlap."""
+    out, done = [], 0
+    for start, end in parts:
+        out += [text[done:start], NAME]
+        done = end
+    return "".join([*out, text[done:]])
+
+
+def united(one: str, other: str) -> str | None:
+    """The text of `one` and `other`, two replacements of one text, with every name replaced that
+    either replaces; None when they differ by more than names replaced by `NAME`."""
+    a, b = (re.findall(rf"{re.escape(NAME)}|.", text, re.DOTALL) for text in (one, other))
+
+    @cache
+    def rest(i: int, j: int) -> tuple[str, ...] | None:
+        if i == len(a) or j == len(b):
+            return () if (i, j) == (len(a), len(b)) else None
+        if a[i] == b[j] and (found := rest(i + 1, j + 1)) is not None:
+            return (a[i], *found)
+        if a[i] == NAME:  # it stands for some of `b` from `j` on
+            for end in range(j + 1, len(b) + 1):
+                if (found := rest(i + 1, end)) is not None:
+                    return (NAME, *found)
+        if b[j] == NAME:
+            for end in range(i + 1, len(a) + 1):
+                if (found := rest(end, j + 1)) is not None:
+                    return (NAME, *found)
+        return None
+
+    found = rest(0, 0)
+    return None if found is None else "".join(found)
+
+
+def _fit(held: str, plain: str, known: list[tuple[int, int]]) -> list[tuple[int, int]] | None:
+    """The span of `plain` that each `NAME` of `held` stands for; None when `held` is no replacement
+    of `plain`. Where it fits in more than one way, the fit whose spans take in the most of `known`,
+    and of those the one that splits the fewest of them."""
+    # up to each place in `plain`: the characters `known` spans, and the spans that began and ended
+    spanned = {at for start, end in known for at in range(start, end)}
+    chars = list(accumulate((at in spanned for at in range(len(plain))), initial=0))
+    began = [sum(start < at for start, _ in known) for at in range(len(plain) + 1)]
+    ended = [sum(end <= at for _, end in known) for at in range(len(plain) + 1)]
+    # by how far into `plain` the tokens so far reach: the best score and the spans that gave it
+    reached: dict[int, tuple[tuple[int, int], list[tuple[int, int]]]] = {0: ((0, 0), [])}
+    for token in re.findall(rf"{re.escape(NAME)}|.", held, re.DOTALL):
+        if token != NAME:
+            reached = {at + 1: found for at, found in reached.items() if plain[at : at + 1] == token}
+            continue
+        further: dict[int, tuple[tuple[int, int], list[tuple[int, int]]]] = {}
+        for start, ((inside, whole), taken) in reached.items():
+            for end in range(start + 1, len(plain) + 1):
+                # below zero is one span that begins before and ends behind, and none lies between
+                score = (inside + chars[end] - chars[start], whole + max(0, ended[end] - began[start]))
+                if end not in further or score > further[end][0]:
+                    further[end] = (score, [*taken, (start, end)])
+        reached = further
+    return reached[len(plain)][1] if len(plain) in reached else None
+
+
+def united_in(plain: str, held: str, known: list[tuple[int, int]]) -> str | None:
+    """`plain` with every part replaced by `NAME` that `held`, a replacement of it, replaces or that
+    `known` spans, one `NAME` for parts that overlap; None when `held` is no replacement of `plain`.
+
+    However `held` fits `plain`, the result shows nothing that `held` does not show. So where it fits
+    in more than one way, one fit is enough: one that leaves `held` as it is, if there is such a one."""
+    fit = _fit(held, plain, known)
+    return None if fit is None else _replaced(plain, _joined(fit + known))
 
 
 def _printable(char: str) -> str:
@@ -194,27 +367,65 @@ def _size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False).encode())
 
 
-def _detail(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -> dict[str, Any]:
+def share(before: int) -> int:
+    """The bytes an attempt's content may take in a wave that still grows, when `before` of them came
+    ahead of it: less the more there are, so all of them together stay within `WAVE_BYTES`."""
+    return WAVE_BYTES * 100 // (100 + before) ** 2
+
+
+def _within(build: Callable[[int], dict[str, Any]], limit: int) -> dict[str, Any]:
+    """`build` with the longest texts, up to `INPUT_CHARS`, that takes at most `limit` bytes; with none
+    of them when even that takes more."""
+    full = build(INPUT_CHARS)
+    if _size(full) <= limit:
+        return full
+    low, high = 0, INPUT_CHARS - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        if _size(build(middle)) <= limit:
+            low = middle
+        else:
+            high = middle - 1
+    return build(low)
+
+
+def detail_of(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -> dict[str, Any]:
+    """The input, outputs and session of `attempt`, passed through `scrub`, in at most `limit` bytes.
+
+    Half the bytes are for the first steps of the session: the input, error and outputs get what the
+    steps that fit there leave, cut to one length so the short ones stay whole, and further steps follow
+    while there is room.
+    """
     prompt = read_attempt_prompt(runs_dir, attempt.run_id, attempt.node_id, attempt.attempt, attempt.task_id)
     text = prompt if prompt is not None else attempt.cmd
-    outputs = list(attempt.outputs.items())
-    detail: dict[str, Any] = {
-        "lane": attempt.run_id,
-        "flow": attempt.flow,
-        "step_id": attempt.step_id,
-        "started_at": attempt.started_at,
-        "input_kind": "prompt" if prompt is not None else "command",
-        "input": _cut(scrub(text), INPUT_CHARS) if text else None,
-        "error": _cut(scrub(attempt.error)) if attempt.error else None,
-        "exit_code": attempt.exit_code,
-        "outputs": [{"key": scrub(k), "text": _cut(scrub(_value(k, scrub.value(v))))} for k, v in outputs[:OUTPUTS]],
-        "session": [],
-        "left_out": 0,
-    }
-    size = _size(detail)
+    text = scrub(text) if text else None
+    error = scrub(attempt.error) if attempt.error else None
+    items = list(attempt.outputs.items())[:OUTPUTS]
+    outputs = [(scrub(k), scrub(_value(k, scrub.value(v)))) for k, v in items]
+
+    def build(length: int) -> dict[str, Any]:
+        short = min(length, TEXT_CHARS)
+        return {
+            "lane": attempt.run_id,
+            "flow": attempt.flow,
+            "step_id": attempt.step_id,
+            "started_at": attempt.started_at,
+            "input_kind": "prompt" if prompt is not None else "command",
+            "input": None if text is None else _cut(text, length),
+            "error": None if error is None else _cut(error, short),
+            "exit_code": attempt.exit_code,
+            "outputs": [{"key": key, "text": _cut(output, short)} for key, output in outputs],
+            "session": [],
+            "left_out": 0,
+        }
+
     steps = _session(runs_dir, attempt, scrub)
+    sizes = [_size(step) + 2 for step in steps]
+    fitting = max((total for total in accumulate(sizes) if total <= limit // 2), default=0)
+    detail = _within(build, limit - fitting)
+    size = _size(detail)
     for at, step in enumerate(steps):
-        size += _size(step) + 2
+        size += sizes[at]
         if size > limit:
             detail["left_out"] = len(steps) - at
             break
@@ -225,9 +436,9 @@ def _detail(runs_dir: Path, attempt: AttemptRead, scrub: Scrubber, limit: int) -
 def details(runs_dir: Path, wave: WaveRead, scrub: Scrubber) -> list[dict[str, Any]]:
     """The input, outputs and session of every attempt of `wave`, passed through `scrub`.
 
-    Long texts are cut, and a session keeps its first steps up to the attempt's share of
-    `WAVE_BYTES`, at most `ATTEMPT_BYTES`; `left_out` counts the steps after them.
+    Long texts are cut, and all of an attempt's content keeps to its share of `WAVE_BYTES`, at most
+    `ATTEMPT_BYTES`; `left_out` counts the session steps that found no room.
     """
     attempts = [attempt for run in (wave.wave, *wave.runs) for attempt in run.attempts]
     limit = min(ATTEMPT_BYTES, WAVE_BYTES // max(1, len(attempts)))
-    return [_detail(runs_dir, attempt, scrub, limit) for attempt in attempts]
+    return [detail_of(runs_dir, attempt, scrub, limit) for attempt in attempts]

@@ -27,11 +27,13 @@ import { report, startErrorReporting } from "./errors";
 import { duration } from "./format";
 import { openDesk } from "./desk";
 import { authenticate, expected, remember, returning, session, signIn } from "./signin";
-import { type Clock, momentFromQuery, momentOf, span, speed, type WaveView, waveAt } from "./replay";
+import { mayHaveContent, watchWave } from "./live";
+import { type Clock, momentFromQuery, momentOf, presentOf, type Recording, span, speed, type WaveView, waveAt } from "./replay";
 
 // The hosted yard: subscribes to a recording in Convex and plays it with a clock of its own, which
 // starts anew for every visitor. It writes nothing. Visitors see the public demo; somebody who signs in
-// sees the waves of their account, each at its end first (ADR-0003).
+// sees the waves of their account, an ended one at its end first (ADR-0003) and a running one at the
+// present moment, which moves on as changes arrive (ADR-0006).
 
 declare const CONVEX_URL: string;
 declare const SENTRY_DSN: string;
@@ -40,6 +42,7 @@ declare const RELEASE: string;
 startErrorReporting(SENTRY_DSN, RELEASE);
 
 const FRAME_MS = 100;
+const TICK_MS = 1000; // how often a running wave moves on
 const SLOW_MS = 8000;
 const PHONE = matchMedia("(max-width: 899px)");
 
@@ -54,13 +57,18 @@ let recording: Shown | null = null;
 let stored: Listed[] = [];
 let demo = true; // the wave on the page is a public one
 let plan: Layout | null = null;
+/** A running wave's present moment is `Number.POSITIVE_INFINITY`: the views clamp it to their end. */
 let clock: Clock = { moment: 0, since: null };
+let arrived: number | null = null; // when the last change or sign of life of a running wave came
+let toLatest = false; // the wave ran while on the page, so one press leads back to its latest moment
 let followed: string | null = null;
 let leftWhilePlaying = false; // the replay stands while another view is on the page
 let opened: string | null = null; // the id of the open attempt
 let tab: Tab = "output";
 /** Contents by run and attempt; undefined while one loads. */
 const contents = new Map<string, Detail | null | undefined>();
+/** Keys of `contents` whose content was not there and is asked for again; the pane keeps its text meanwhile. */
+const again = new Set<string>();
 let hiddenWhilePlaying = false;
 const html = new WeakMap<Element, string>();
 
@@ -76,13 +84,29 @@ function notice(text: string | null): void {
   $("notice").textContent = text ?? "";
 }
 
+const running = (): boolean => recording?.wave.finished_at === null;
+
+/** A running wave's present and since when it is quiet; undefined for an ended one. */
+const present = (data: Recording) =>
+  data.wave.finished_at === null ? presentOf(data, arrived, Date.now()) : undefined;
+
 const now = (): number => {
   if (!recording) return 0;
+  if (running()) return clock.moment;
   return momentOf(clock, performance.now(), speed(recording), span(recording).end);
 };
 
 function play(from: number): void {
   clock = { moment: from, since: performance.now() };
+  render();
+}
+
+/** Play from `from`, or let the replay wait there while the page is hidden or shows another view. */
+function begin(from: number): void {
+  hiddenWhilePlaying = document.hidden;
+  leftWhilePlaying = !document.hidden && $("flow").hidden;
+  if (!hiddenWhilePlaying && !leftWhilePlaying) return play(from);
+  clock = { moment: from, since: null };
   render();
 }
 
@@ -133,11 +157,13 @@ function renderBoard(view: WaveView, data: Shown): void {
   $("empty").hidden = lanes.length > 0;
 }
 
-/** Fetch what the open attempt read and wrote, once. */
+/** Fetch what the open attempt read and wrote, once; `attempt` is the one as recorded. */
 function load(data: Shown, attempt: Attempt, key: string): void {
-  if (contents.has(key)) return;
-  contents.set(key, data.details ? undefined : null);
-  if (!data.details) return;
+  const retry = again.delete(key);
+  if (contents.has(key) && !retry) return;
+  const there = mayHaveContent(data, attempt);
+  contents.set(key, there ? contents.get(key) : null);
+  if (!there) return;
   const { lane, flow, step_id, started_at } = attempt;
   client.query(api.waves.detail, { run_id: data.wave.run_id, lane, flow, step_id, started_at, demo }).then(
     (detail) => {
@@ -164,8 +190,10 @@ function renderDetail(view: WaveView, data: Shown): void {
     if (panel.open) panel.close();
     return;
   }
-  const key = `${data.wave.run_id} ${attemptId(attempt)}`;
-  load(data, attempt, key);
+  // as recorded, not as the moment shows it
+  const recorded = data.attempts.find((one) => attemptId(one) === opened) ?? attempt;
+  const key = `${data.wave.run_id} ${attemptId(attempt)} ${recorded.ended_at} ${data.details}`;
+  load(data, recorded, key);
   put($("detail-head"), attemptHead(attempt, view, lane?.label ?? "wave"));
   for (const name of TABS) {
     const button = $(`tab-${name}`);
@@ -173,7 +201,7 @@ function renderDetail(view: WaveView, data: Shown): void {
     button.tabIndex = name === tab ? 0 : -1;
   }
   $("pane").setAttribute("aria-labelledby", `tab-${tab}`);
-  const pane = attemptPane(attempt, contents.get(key), tab);
+  const pane = attemptPane(attempt, contents.get(key), tab, running() && recorded.ended_at === null);
   if (html.get($("pane")) !== pane) $("pane").scrollTop = 0;
   put($("pane"), pane);
   if (!panel.open) PHONE.matches ? panel.showModal() : panel.show();
@@ -186,12 +214,17 @@ function close(): void {
 
 function render(): void {
   if (!recording || !plan || $("flow").hidden) return;
-  const moment = now();
-  const view = waveAt(recording, moment);
-  if (view.ended) clock = { moment: view.end, since: null };
+  const live = present(recording);
+  const view = waveAt(recording, now(), live?.present);
+  const atPresent = live !== undefined && view.now >= view.end;
+  if (view.ended) {
+    clock = { moment: view.end, since: null };
+    if (view.now >= view.end) toLatest = false;
+  }
   const own = view.steps.length ? recording.wave.run_id : null;
   if (followed !== own && !view.lanes.some((lane) => lane.key === followed)) followed = null;
-  put($("summary"), summary(view));
+  put($("source"), sourceLabel(recording, live && { quiet: live.quiet, back: !atPresent }));
+  put($("summary"), summary(view, atPresent ? live.quiet : null));
   renderBoard(view, recording);
   renderDetail(view, recording);
   const box = $("graph");
@@ -200,10 +233,13 @@ function render(): void {
   put(box, graph(view, recording, plan, { width, names: PHONE.matches ? 112 : 176, row }, followed));
 
   const playing = clock.since !== null;
-  $("play").textContent = playing ? "Pause" : view.ended ? "Replay" : "Play";
-  scrub.value = String(Math.round(((moment - view.start) / (view.end - view.start || 1)) * 1000));
-  const position = `${duration(moment - view.start)} of ${duration(view.end - view.start)}`;
-  scrub.setAttribute("aria-valuetext", `${position} of the wave`);
+  const button = $<HTMLButtonElement>("play");
+  button.textContent = live || (toLatest && !view.ended) ? "Now" : playing ? "Pause" : view.ended ? "Replay" : "Play";
+  button.disabled = atPresent;
+  scrub.value = String(atPresent ? 1000 : Math.round(((view.now - view.start) / (view.end - view.start || 1)) * 1000));
+  const total = duration(view.end - view.start);
+  const position = atPresent ? total : `${duration(view.now - view.start)} of ${total}`;
+  scrub.setAttribute("aria-valuetext", `${position} of the wave${atPresent ? ", the present" : ""}`);
   $("position").textContent = position;
   document.title = `${view.lanes.filter((lane) => lane.status === "ok").length} landed · dop yard`;
 }
@@ -215,31 +251,42 @@ function renderChoice(): void {
 
 function show(data: Shown): void {
   const first = recording?.wave.run_id !== data.wave.run_id;
+  const ran = !first && running();
   recording = data;
   plan = layout(data);
-  put($("source"), sourceLabel(data));
   document.body.classList.add("ready");
   renderChoice();
-  if (!first) return render();
-  const { start, end } = span(data);
+  const live = present(data);
+  // nothing of the replay before goes on: not its way back to the present, not its waiting to resume
+  if (first) toLatest = hiddenWhilePlaying = leftWhilePlaying = false;
+  if (live) toLatest = true;
+  // a running wave that is new on the page, or runs again, opens at the present
+  if (live ? ran : !first) return render();
+  const { start, end } = span(data, live?.present);
   const at = new URLSearchParams(location.search).get("at") ?? (demo ? null : "end");
   const asked = momentFromQuery(at, start, end);
-  if (asked === null) return play(start);
-  clock = { moment: asked, since: null };
+  if (live) clock = { moment: asked === null || asked >= end ? Number.POSITIVE_INFINITY : asked, since: null };
+  else if (asked === null) return begin(start);
+  else clock = { moment: asked, since: null };
   render();
 }
 
 $("play").addEventListener("click", () => {
   if (!recording) return;
-  if (clock.since !== null) return pause();
   const { start, end } = span(recording);
+  if (running() || (toLatest && clock.moment < end)) {
+    clock = { moment: running() ? Number.POSITIVE_INFINITY : end, since: null };
+    return render();
+  }
+  if (clock.since !== null) return pause();
   play(clock.moment >= end ? start : clock.moment);
 });
 scrub.addEventListener("input", () => {
   if (!recording) return;
-  const { start, end } = span(recording);
-  const moment = start + (Number(scrub.value) / 1000) * (end - start);
-  clock = { moment, since: clock.since === null ? null : performance.now() };
+  const { start, end } = span(recording, present(recording)?.present);
+  const share = Number(scrub.value) / 1000;
+  const moment = running() && share >= 1 ? Number.POSITIVE_INFINITY : start + share * (end - start);
+  clock = { moment, since: clock.since === null || running() ? null : performance.now() };
   render();
 });
 $("lanes").addEventListener("click", (event) => {
@@ -288,8 +335,7 @@ document.addEventListener("visibilitychange", () => {
     hiddenWhilePlaying = clock.since !== null;
     if (hiddenWhilePlaying) pause();
   } else if (hiddenWhilePlaying) {
-    hiddenWhilePlaying = false;
-    play(clock.moment);
+    begin(clock.moment);
   }
 });
 new ResizeObserver(() => render()).observe($("graph"));
@@ -302,6 +348,11 @@ requestAnimationFrame(function frame(at) {
   render();
 });
 
+// a running wave moves on between two changes
+setInterval(() => {
+  if (running() && !document.hidden) render();
+}, TICK_MS);
+
 const client = new ConvexClient(CONVEX_URL);
 let unwatch = (): void => {};
 
@@ -312,16 +363,19 @@ function watch(): void {
   watched = run_id;
   const slow = setTimeout(() => notice("The yard has not answered yet. Still trying."), SLOW_MS);
   let answered = false;
-  const stop = client.onUpdate(
-    api.waves.show,
+  const stop = watchWave(
+    client,
     run_id === null ? { demo } : { run_id, demo },
-    (data) => {
+    (data, at) => {
       clearTimeout(slow);
       if (!data && answered) return; // the wave is being replaced; what is on the page stays
       notice(data ? null : run_id === null ? "No wave is stored here yet." : `There is no wave ${run_id} here.`);
       if (data) {
         answered = true;
-        contents.clear();
+        // a running wave changes often: what was read stays, and what was not there yet is asked again
+        if (data.wave.finished_at !== null || data.wave.run_id !== recording?.wave.run_id) contents.clear();
+        else for (const [key, detail] of contents) if (detail === null) again.add(key);
+        arrived = at;
         show(data);
       }
     },

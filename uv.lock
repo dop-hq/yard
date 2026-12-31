@@ -117,6 +117,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "dop-yard-lock-guard" },
     { name = "dopflow-agy" },
     { name = "dopflow-claude" },
     { name = "mypy" },
@@ -135,6 +136,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "dop-yard-lock-guard", editable = "tests/lock_guard" },
     { name = "dopflow-agy", git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-agy" },
     { name = "dopflow-claude", git = "https://github.com/dop-hq/flow?subdirectory=packages%2Fdopflow-claude" },
     { name = "mypy", specifier = ">=1.13" },
@@ -142,6 +144,17 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
 ]
 docs = [{ name = "zensical", specifier = "==0.1.6" }]
+
+[[package]]
+name = "dop-yard-lock-guard"
+version = "0.1.0"
+source = { editable = "tests/lock_guard" }
+dependencies = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pytest" }]
 
 [[package]]
 name = "dopflow"

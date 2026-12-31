@@ -7,7 +7,7 @@ import json
 import stat
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,11 +16,16 @@ from urllib.parse import parse_qs
 
 import pytest
 from dopflow.cli import app as dop
+from follow_waves import SINCE, Playback, Yard, journals
+from follow_waves import WAVE as RUNNING
 from hosted_waves import WAVE, WAVES
 from typer.testing import CliRunner
 
-from dop_yard import account
+from dop_yard import account, settings
 from dop_yard.cli import app
+from dop_yard.details import Scrubber
+from dop_yard.follow import Follower, Source
+from dop_yard.recording import recording
 
 run = CliRunner().invoke
 
@@ -42,6 +47,24 @@ class Hosted:
         self.client: Any = {"id": "client_1", "open": False}
         self.me: Any = {"user": "user_1", "admitted": True, "stored": 1_240_000, "quota": 10_000_000}
         self.dropped: list[str] = []
+        self.yard = Yard()  # what `follow` sends
+
+    def follows(self, path: str, args: dict[str, Any]) -> tuple[int, Any]:
+        try:
+            if path == "recordings:change":
+                value: Any = {"dropped": self.yard.change(args)}
+            elif path == "recordings:held":
+                value = self.yard.held(args["run_id"])
+            elif path == "recordings:alive":
+                self.yard.alive(args["run_id"])
+                value = None
+            elif path == "waves:list":
+                value = self.yard.listed()
+            else:
+                value = self.yard.unfinished()
+        except account.Refused as exc:
+            return 560, {"status": "error", "errorMessage": "Uncaught", "errorData": str(exc)}
+        return 200, {"status": "success", "value": value}
 
     def tokens(self) -> dict[str, str]:
         self.issued += 1
@@ -64,6 +87,8 @@ class Hosted:
             if args["grant_type"] == "refresh_token" and args["refresh_token"] != f"refresh-{self.issued}":
                 return 400, {"error": "invalid_grant"}
             return (400, {"error": self.pending.pop(0)}) if self.pending else (200, self.tokens())
+        if path in ("recordings:alive", "recordings:change", "recordings:held", "recordings:unfinished", "waves:list"):
+            return self.follows(path, args)
         values = {
             "access:client": self.client,
             "access:me": self.me if bearer else None,
@@ -202,6 +227,14 @@ def test_login_says_when_a_yard_takes_named_accounts_only(hosted: tuple[Hosted, 
     assert "named accounts only" not in run(app, ["login", "--yard", url]).output
 
 
+def test_a_sign_of_life_names_the_wave_alone(hosted: tuple[Hosted, str]) -> None:
+    state, url = hosted
+    _login(url)
+    account.AccountAt(url).alive(WAVE)
+    assert state.asked("recordings:alive") == [{"run_id": WAVE}]
+    assert state.calls[-1][2]  # with the token
+
+
 def test_the_functions_of_a_yard_on_convex_lie_beside_its_page() -> None:
     assert account._functions(account.YARD) == "https://original-dinosaur-861.convex.cloud"
     assert account._functions("http://127.0.0.1:3210") == "http://127.0.0.1:3210"
@@ -333,3 +366,380 @@ def test_a_wave_and_options_still_mean_the_view(runs: list[str], words: list[str
         assert ours.output == mounted.output
     assert run(app, ["none", "--export", *runs]).exit_code == 2
     assert "push" in run(dop, ["yard", "--help"]).output
+
+
+def _follow(
+    monkeypatch: pytest.MonkeyPatch, playback: Playback, args: list[str], at: dict[int, Any] | None = None
+) -> Any:
+    """Run `follow` while the wave plays on: one more event before each look, and `at[n]` before the
+    `n`th of them. It is stopped three looks after the last event."""
+    times = [*playback.times, *[playback.times[-1]] * 3]
+    looks = iter(range(1, len(times)))
+    playback.until(times[0])
+
+    def sleep(_: float) -> None:
+        look = next(looks, None)
+        if look is None:
+            raise KeyboardInterrupt
+        if at and look in at:
+            at[look]()
+        playback.until(times[look])
+
+    monkeypatch.setattr("dop_yard.follow.time.sleep", sleep)
+    return run(app, ["follow", *args])
+
+
+def test_follow_sends_a_running_wave_and_its_end(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    state.lasts = 30  # every call renews the session
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs)])
+    assert result.exit_code == 0, result.output
+    assert f"following {playback.runs}, metadata only" in result.output
+    assert f"wave {RUNNING}: following it, {url}/?wave={RUNNING}" in result.output
+    assert f"wave {RUNNING}: ended and sent, {url}/?wave={RUNNING}" in result.output
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed"
+    assert state.yard.sent("details") == []
+    assert state.issued > len(state.yard.calls)
+
+
+def test_follow_outlasts_an_ended_session(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    state.lasts = 30
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+
+    def end() -> None:
+        state.fail["authenticate"] = (400, {"error": "invalid_grant"})
+
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs)], {10: end, 30: state.fail.clear})
+    assert result.exit_code == 0, result.output
+    assert result.output.count("your session has ended") == 1
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed"
+    ended = [(a["lane"], a["step_id"], a["started_at"]) for a in state.yard.sent("attempts") if a["ended_at"]]
+    assert len(ended) == len(set(ended)) == len(state.yard.waves[RUNNING]["attempts"])
+
+
+def test_follow_needs_a_sign_in(hosted: tuple[Hosted, str], tmp_path: Path) -> None:
+    result = run(app, ["follow", "--runs-dir", str(tmp_path)])
+    assert result.exit_code == 1 and "not signed in" in result.output
+    assert hosted[0].calls == []
+
+
+def _settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    path = tmp_path / "yard.toml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(settings, "SETTINGS", path)
+
+
+@pytest.mark.parametrize(
+    ("details", "args", "content"),
+    [
+        ("false", [], False),
+        ("true", [], True),
+        ("true", ["--no-details"], False),
+        ("false", ["--details"], True),
+        ('["{repo}"]', [], True),
+        ('["{other}"]', [], False),
+        ('["{repo}/.dopflow/runs/{wave}"]', [], False),  # a directory inside names no directory around it
+        ('["{other}"]', ["--details"], True),
+    ],
+)
+def test_the_settings_give_the_defaults_and_the_command_line_wins(
+    hosted: tuple[Hosted, str],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    details: str,
+    args: list[str],
+    content: bool,
+) -> None:
+    state, url = hosted
+    _login(url)
+    repo, other = tmp_path / "toy", tmp_path / "toy-private"
+    runs = repo / ".dopflow" / "runs"
+    WAVES["names"](runs)
+    named = details.format(repo=repo, other=other, wave=WAVE)
+    _settings(tmp_path, monkeypatch, f'runs = ["{runs}"]\ndetails = {named}\n')
+    result = run(app, ["push", *args])
+    assert result.exit_code == 0, result.output
+    (sent,) = state.asked("recordings:push")
+    assert bool(sent["details"]) == content
+    result = _follow(monkeypatch, Playback(tmp_path / "live", journals()), args)
+    assert result.exit_code == 0, result.output
+    assert f"following {runs}, {'with prompts' if content else 'metadata only'}" in result.output
+
+
+def test_follow_reads_every_runs_directory_of_the_settings_unless_one_is_given(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    one, two = Playback(tmp_path / "one", journals()), tmp_path / "two"
+    _settings(tmp_path, monkeypatch, f'runs = ["{one.runs}", "{two}"]\ndetails = ["{one.runs}"]\n')
+    result = _follow(monkeypatch, one, [])
+    assert f"following {one.runs}, with prompts" in result.output
+    assert f"following {two}, metadata only" in result.output
+    assert state.yard.waves[RUNNING]["wave"]["status"] == "completed" and state.yard.sent("details")
+    result = _follow(monkeypatch, one, ["--runs-dir", str(two)])
+    assert str(one.runs) not in result.output
+
+
+def test_push_takes_the_latest_wave_of_the_runs_directories_of_the_settings(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    older, newer = tmp_path / "older", tmp_path / "newer"
+    WAVES["names"](older)
+    Playback(newer, journals(later=86_400, wave="20261202-1000-cccc")).all()
+    _settings(tmp_path, monkeypatch, f'runs = ["{older}", "{newer}"]\n')
+    assert run(app, ["push"]).exit_code == 0
+    assert run(app, ["push", WAVE]).exit_code == 0
+    assert [sent["wave"]["run_id"] for sent in state.asked("recordings:push")] == ["20261202-1000-cccc", WAVE]
+    assert run(app, ["push", "--runs-dir", str(older)]).exit_code == 0
+    assert state.asked("recordings:push")[-1]["wave"]["run_id"] == WAVE
+
+
+def test_the_names_of_the_settings_stay_on_the_machine(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    playback.all()
+    for journal in playback.runs.glob("*/logs/*"):
+        journal.write_text("acme and zephyr\n", encoding="utf-8")
+    _settings(tmp_path, monkeypatch, f'runs = ["{playback.runs}"]\nhide = ["acme"]\n')
+    assert run(app, ["push", "--details", "--hide", "zephyr"]).exit_code == 0
+    sent = json.dumps(state.asked("recordings:push") + state.asked("recordings:pushMore"))
+    assert "[name] and [name]" in sent and "acme" not in sent and "zephyr" not in sent
+    result = run(app, ["push", "--hide", "zephyr"])
+    assert result.exit_code == 2 and "--hide belongs to --details" in result.output
+    _settings(tmp_path, monkeypatch, f'runs = ["{playback.runs}"]\nhide = ["T-1"]\n')
+    result = run(app, ["push"])  # also without content a hidden name does not go out
+    assert result.exit_code == 2 and "'T-1' stands in lanes[0]" in " ".join(result.output.split())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'hid = ["acme"]',
+        'hide = "acme"',
+        "hide = [1]",
+        'details = "yes"',
+        'runs = ["relative/runs"]',
+        "details = [",
+    ],
+)
+def test_settings_that_do_not_read_send_nothing(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, text: str
+) -> None:
+    state, url = hosted
+    _login(url)
+    before = len(state.calls)
+    WAVES["names"](tmp_path / "runs")
+    _settings(tmp_path, monkeypatch, text)
+    for command in (["push"], ["follow"]):
+        result = run(app, [*command, "--runs-dir", str(tmp_path / "runs")])
+        assert result.exit_code == 2 and "yard.toml" in result.output
+    assert len(state.calls) == before
+
+
+# ---------------------------------------------------------------- a login at another yard under a `follow`
+
+FIRST_YARD, OTHER_YARD = "https://first.example", "https://other.example"
+
+
+def _sign_in(yard: str, user: str = "user_1") -> None:
+    """The session a `dop-yard login` at `yard` keeps."""
+    account.SESSION.parent.mkdir(parents=True, exist_ok=True)
+    session = {"yard": yard, "client_id": "client_1", "user": user}
+    account._write({**session, "access_token": token(1), "refresh_token": "refresh-0"})
+
+
+class Yards:
+    """Two yards in memory in the place of the network, and what each was posted."""
+
+    def __init__(self) -> None:
+        self.of = {yard: Hosted() for yard in (FIRST_YARD, OTHER_YARD)}
+        self.during: dict[str, Callable[[], None]] = {}  # what happens while a call of a path is answered
+
+    def post(self, url: str, body: bytes, headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        sent = json.loads(body)
+        yard = url.split("/api/")[0]
+        answer = self.of[yard].answer(sent["path"], sent["args"], headers["Authorization"])
+        if happens := self.during.pop(sent["path"], None):
+            happens()
+        return answer
+
+    def posted(self, yard: str) -> list[str]:
+        return [path for path, _, _ in self.of[yard].calls]
+
+    def contents(self, yard: str) -> int:
+        return len(self.of[yard].yard.sent("details"))
+
+
+@pytest.fixture
+def yards(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Yards:
+    state = Yards()
+    monkeypatch.setattr(account, "_post", state.post)
+    monkeypatch.setattr(account, "SESSION", tmp_path / "config" / "yard-session.json")
+    _sign_in(FIRST_YARD)
+    return state
+
+
+def _watching(runs: Path, **more: Any) -> Follower:
+    """A `follow` with content that started at the first yard."""
+    return Follower(
+        [Source(runs, True)],
+        say=lambda _: None,
+        warn=lambda _: None,
+        scrub=Scrubber(["someone"]),
+        yard=account.AccountAt(FIRST_YARD),
+        since=SINCE,
+        **more,
+    )
+
+
+def test_a_login_at_another_yard_between_two_looks_sends_it_nothing(yards: Yards, tmp_path: Path) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    watch.poll()
+    assert yards.contents(FIRST_YARD)
+    _sign_in(OTHER_YARD)
+    playback.all()
+    with pytest.raises(account.Moved, match=f"signed in at {OTHER_YARD} now, not at {FIRST_YARD}"):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("looked", [False, True], ids=["first look", "later look"])
+def test_a_login_at_another_yard_after_whoami_sends_it_nothing(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, looked: bool
+) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    if looked:
+        watch.poll()
+        playback.until(playback.times[20])
+    whoami = watch.yard.whoami
+
+    def then_login() -> tuple[str, str]:
+        who = whoami()
+        _sign_in(OTHER_YARD)
+        return who
+
+    monkeypatch.setattr(watch.yard, "whoami", then_login)
+    with pytest.raises(account.Moved):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("path", ["recordings:unfinished", "waves:list", "recordings:held", "recordings:change"])
+def test_a_login_at_another_yard_during_a_call_sends_it_nothing(yards: Yards, tmp_path: Path, path: str) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    playback.until(playback.times[8])
+    yards.during[path] = lambda: _sign_in(OTHER_YARD)
+    with pytest.raises(account.Moved):
+        _watching(playback.runs).poll()
+    assert yards.posted(FIRST_YARD)[-1] == path and yards.posted(OTHER_YARD) == []
+
+
+def test_a_sign_of_life_goes_to_no_other_yard_and_ends_follow(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    at = [1_000.0]
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs, clock=lambda: at[0])
+    playback.until(playback.times[3])
+    watch.poll()
+    at[0] += 120  # nothing changes, so the next look sends a sign of life alone
+    whoami = watch.yard.whoami
+
+    def then_login() -> tuple[str, str]:
+        who = whoami()
+        _sign_in(OTHER_YARD)
+        return who
+
+    monkeypatch.setattr(watch.yard, "whoami", then_login)
+    with pytest.raises(account.Moved):
+        watch.poll()
+    assert yards.posted(OTHER_YARD) == []
+
+
+@pytest.mark.parametrize("user", ["user_1", "user_2"])
+def test_a_new_login_at_the_same_yard_lets_follow_go_on(yards: Yards, tmp_path: Path, user: str) -> None:
+    playback = Playback(tmp_path / "runs", journals())
+    watch = _watching(playback.runs)
+    playback.until(playback.times[8])
+    watch.poll()
+    if user != "user_1":
+        yards.of[FIRST_YARD].yard = Yard()  # the other account holds nothing yet
+    _sign_in(FIRST_YARD, user)
+    playback.all()
+    watch.poll()
+    held = yards.of[FIRST_YARD].yard.waves[RUNNING]
+    assert held["wave"]["status"] == "completed"
+    assert len(held["details"]) == len(held["attempts"])
+
+
+def test_follow_ends_when_you_sign_in_at_another_yard(
+    hosted: tuple[Hosted, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state, url = hosted
+    _login(url)
+    playback = Playback(tmp_path / "runs", journals())
+    other = url.replace("127.0.0.1", "localhost")  # the same server under another address
+    posted: list[int] = []
+
+    def login() -> None:
+        posted.append(len(state.calls))
+        _sign_in(other)
+
+    result = _follow(monkeypatch, playback, ["--runs-dir", str(playback.runs), "--details"], {10: login})
+    assert result.exit_code == 1, result.output
+    assert f"dop-yard: you are signed in at {other} now, not at {url}" in result.output
+    assert f"follow ends; start it again to send to {other}" in result.output
+    assert len(state.calls) == posted[0]
+
+
+def test_push_sends_no_later_part_to_another_yard(yards: Yards) -> None:
+    large = [{"text": "x" * 900_000}, {"text": "y" * 900_000}]
+    yards.during["recordings:push"] = lambda: _sign_in(OTHER_YARD)
+    with pytest.raises(account.Moved):
+        account.push({"wave": {"run_id": WAVE}, "attempts": [], "details": large}, FIRST_YARD)
+    assert yards.posted(FIRST_YARD) == ["recordings:push"] and yards.posted(OTHER_YARD) == []
+
+
+def test_push_keeps_to_the_yard_it_started_with_while_it_reads_the_wave(
+    yards: Yards, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    WAVES["names"](tmp_path / "runs")
+
+    def then_login(*args: Any) -> dict[str, Any]:
+        data = recording(*args)
+        _sign_in(OTHER_YARD)  # a login finishes while push reads and scrubs the contents
+        return data
+
+    monkeypatch.setattr("dop_yard.cli.recording", then_login)
+    result = run(app, ["push", "--runs-dir", str(tmp_path / "runs"), "--details"])
+    assert result.exit_code == 1, result.output
+    assert f"dop-yard: you are signed in at {OTHER_YARD} now, not at {FIRST_YARD}" in result.output
+    assert yards.posted(OTHER_YARD) == []
+
+
+def test_push_prints_no_figures_of_another_yard(yards: Yards, tmp_path: Path) -> None:
+    WAVES["names"](tmp_path / "runs")
+    yards.of[OTHER_YARD].me = {"user": "user_2", "admitted": True, "stored": 9_900_000, "quota": 99_000_000}
+    yards.during["recordings:push"] = lambda: _sign_in(OTHER_YARD)  # during the last part
+    result = run(app, ["push", "--runs-dir", str(tmp_path / "runs")])
+    assert result.exit_code == 0, result.output  # the wave has arrived
+    assert f"{FIRST_YARD}/?wave={WAVE}" in result.output and "your account holds" not in result.output
+    assert yards.posted(OTHER_YARD) == []

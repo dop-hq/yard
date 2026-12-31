@@ -6,6 +6,19 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ## Unreleased
 
+### Running waves
+
+- Only one `dop-yard follow` of a user reads a runs directory: a second one ends with exit code `1` before it asks or sends anything of the yard, names the directory and the PID of the running one, and prints `kill <pid>` to copy. A refused one keeps no lock, and one that finds the running one ending starts. A runs directory that was moved, or a new one with the device and inode of a removed one, is free for a new `follow` while the running one does not read it. The lock lies in `~/.local/state/dop-yard/follow` and ends with the process; a `follow` of an earlier version is not seen ([ADR-0008](docs/adr/0008-one-follow.md)).
+- The hosted page shows a running wave of your account at the present moment and moves on as changes arrive: elapsed times count on, the slider goes back and `Now` returns, and the end summary shows when the wave ends. After `5` minutes without news it says since when and stops counting ([ADR-0006](docs/adr/0006-running-waves.md)).
+- A step that runs for a long time and changes nothing reads as `Running`: while the wave's scheduler is alive, `dop-yard follow` sends a sign of life when nothing went for about a minute, and the page says `Quiet` only when neither a change nor a sign of life arrived for `5` minutes ([ADR-0007](docs/adr/0007-sign-of-life.md)).
+- **For a deployment of the hosted yard:** it gets the function `recordings:alive`, and the table `tallies` two optional fields and an index, with its next deployment; no variable and no data migration is needed. An older `follow` goes on working with it.
+- **For a deployment of the hosted yard:** it gets the functions `waves:attempts` and `waves:pulse` and a new index on the table `attempts` with its next deployment; no variable and no data migration is needed.
+- `dop-yard follow` never replaces a `[name]` in a park reason on your account with the name it stands for while the task is parked with the same reason, and a `follow` that starts with another `--details` or `--hide` does not send an unchanged `interrupted` or `failed` wave again for its park reasons alone. A reason that goes with the replacements of both keeps the words between two hidden names.
+- `dop-yard follow` sends each running wave to your account as it changes, and its final state when it ends ([ADR-0005](docs/adr/0005-follow.md)). It sends new and changed lanes and attempts, and with `--details` the content of each attempt once it ended.
+- A followed wave whose content fills what one wave may take still ends on the yard with all its lanes and attempts: the yard stops content `2 MB` short of the limit, also for an earlier `follow`. Where rows find no room beside stored content, as after a `push --details` that filled the wave, the yard drops content for them. The input, error and outputs of an attempt count against its share of bytes as its session does, so `push --details` and `--export --details` cut them in a wave of many attempts.
+- `~/.config/dop/yard.toml` gives `follow` and `push` their runs directories, details and names to hide; details can be on for named directories only, and the command line wins. `push` takes `--no-details`.
+- **For a deployment of the hosted yard:** it gets the functions `recordings:change`, `recordings:held` and `recordings:unfinished` and the table `tallies` with its next deployment; no variable and no data migration is needed.
+
 ### Posts to X
 
 - **Breaking for a deployment of the hosted yard:** it needs the Convex variable `WORKOS_API_KEY`; a yard that does not post sets it to `none` before its next deployment.
@@ -16,11 +29,23 @@ During `0.x`, minor versions may change the command's options or the JSON of the
 
 ### Fixed
 
+- The hosted page's pane of an ended attempt without content keeps its text while its wave runs, instead of showing `Loading.` at every change and sign of life.
+- `--export --details`, `push --details` and `follow --details` work when your user name is a word of the recording's own, such as `max`, `runner`, `node` or `claude`: it is searched for in run ids, task ids, lane labels, pools, names of the workflow, loop targets and park kinds, and a refusal names the field.
+- `dop-yard follow` sends what `dop resume` adds to a wave that was sent as `interrupted` or `failed`, with the content of the attempts that ran again, also when the resume started and ended between two looks or while no `follow` ran. A `follow` that starts compares the `interrupted` and `failed` waves among your account's `20` latest with their journals, and sends only those that differ; the hosted yard needs no deployment for it.
+- The hosted page's replay of a wave that arrives while the page is hidden or shows retros or posts waits until you see it, instead of running unseen.
 - The view and `--export` read the waves of the current dopflow, whose journals hold `when_evaluated` events. `dop-yard` needs dopflow's plugin contract 4.5; `uv sync` installs it in a checkout, and an installed `dop-yard` is installed again.
 - `/api/wave` and `/api/attempt` carry `last_event_at` for each run and attempt, and a wave no scheduler runs, its lanes and its open attempts end with that event, waits and resumed starts included.
 - The hosted yard's headline counts `closed` lanes as stopped and reports `everything landed` only when the wave has current lanes and every one is `ok`.
 
 ### Security
+
+- A hidden name is replaced whatever white space stands between its words, in composed and decomposed Unicode, and as one with a name it overlaps, in content, park reasons and the refusal of a post. Where `dopflow` cut an error to its end, the rest of a name at its start is replaced too.
+
+- `dop-yard follow` sends nothing of a runs directory in whose path a symlink came to stand after its start, sends a wave that started before it did and that no scheduler runs only when your account holds it with the same start, and keeps a removed wave away also after a login as another account and back.
+
+- `dop-yard follow` sends to the yard you are signed in at when it starts, and to no other: after a `login` at another yard it ends with exit code `1` and names both, instead of sending the running wave there, with `--details` the prompts, outputs and sessions too. `push` keeps to the yard it started with too, also while it still reads the wave. A new `login` at the same yard goes on as before; a `follow` that you or a supervisor start afterwards sends to the new yard ([ADR-0009](docs/adr/0009-one-yard.md)).
+
+- A hidden name that the `160`-character cut of a park reason runs through no longer goes out in part with `push`, `follow` or `--export --details`: the reason ends in `[name]…`. What your account already holds is replaced when the wave is pushed again, or when a `follow` sends its lane.
 
 - `readHash` in the live view accepts only `input`, `output` and `session` as the `tab` hash parameter, and the local server sends a `Content-Security-Policy` header that blocks inline scripts and foreign hosts.
 

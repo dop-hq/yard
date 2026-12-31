@@ -1,6 +1,6 @@
-import type { Attempt, Detail, Listed, Recording } from "../convex/recording";
+import type { Attempt, Detail, Listed } from "../convex/recording";
 import { cost, duration, esc, plural } from "./format";
-import { type LaneView, span, speed, sum, type WaveView } from "./replay";
+import { type LaneView, type Recording, span, speed, sum, type WaveView } from "./replay";
 
 // What the page shows at a moment, as markup. Every text of a recording passes `esc`.
 
@@ -28,7 +28,15 @@ const tone = (status: string): string =>
 
 const current = (lanes: LaneView[]): LaneView[] => lanes.filter((lane) => !lane.earlier);
 
-function headline(view: WaveView): string {
+/** A time of day in the reader's own zone, with the day when it is not today. */
+function clockTime(at: number): string {
+  const when = new Date(at);
+  const time = when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (when.toDateString() === new Date().toDateString()) return time;
+  return `${when.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+}
+
+function headline(view: WaveView, quiet: number | null): string {
   const lanes = current(view.lanes);
   const count = (...states: string[]) => lanes.filter((lane) => states.includes(lane.status)).length;
   const parked = count("parked");
@@ -41,6 +49,7 @@ function headline(view: WaveView): string {
     failed ? `${failed} failed` : "",
     closed ? `${closed} closed` : "",
   ].filter(Boolean);
+  if (quiet !== null) return [`Nothing arrived since ${clockTime(quiet)}`, ...stopped].join(" · ");
   if (view.ended && view.status === "completed") {
     const allLanded = lanes.length > 0 && lanes.every((lane) => lane.status === "ok");
     return ["Wave ended", ...(stopped.length ? stopped : allLanded ? ["everything landed"] : [])].join(" · ");
@@ -57,11 +66,12 @@ function headline(view: WaveView): string {
   return [step ? `${step.step_id} running` : begun ? "Wave running" : "Wave starting", ...stopped].join(" · ");
 }
 
-export function summary(view: WaveView): string {
+/** The result line and figures; `quiet` is since when nothing of a running wave arrived, at its present moment. */
+export function summary(view: WaveView, quiet: number | null = null): string {
   const lanes = current(view.lanes);
   const landed = lanes.filter((lane) => lane.status === "ok").length;
   const figure = (label: string, value: string) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
-  return `<h1 class="headline${view.ended ? "" : " live"}">${esc(headline(view))}</h1>
+  return `<h1 class="headline${view.ended || quiet !== null ? "" : " live"}">${esc(headline(view, quiet))}</h1>
     <dl class="figures">
       ${figure("Landed", `${landed} / ${lanes.length}`)}
       ${figure(view.ended ? "Duration" : "Elapsed", duration(view.now - view.start))}
@@ -69,12 +79,30 @@ export function summary(view: WaveView): string {
     </dl>`;
 }
 
-/** Where the data comes from and how fast it plays (ADR-0002, H5). */
-export function sourceLabel(recording: Recording): string {
+/** What the page shows of a running wave: since when nothing arrived, and whether an earlier moment. */
+export interface Live {
+  quiet: number | null;
+  back: boolean;
+}
+
+/** Where the data comes from, and how fast it plays or that it runs (ADR-0002, H5; ADR-0006). */
+export function sourceLabel(recording: Recording, live?: Live): string {
+  const flow = ` · workflow ${esc(recording.workflow.name)}`;
+  const simulated = recording.source === "simulated";
+  if (recording.wave.finished_at === null) {
+    const demo = simulated ? "<b>Demo data</b> " : "";
+    const what = live?.back
+      ? "an earlier moment of a running wave"
+      : live && live.quiet !== null
+        ? `nothing arrived since ${esc(clockTime(live.quiet))}, so its times stand there`
+        : "shown as it stands now";
+    // without news it may have stopped, so the page claims no more than it knows
+    const state = live && !live.back && live.quiet !== null ? "Quiet" : "Running";
+    return `${demo}<b>${state}</b> ${what}${flow}`;
+  }
   const rate = speed(recording);
   const pace = rate > 1 ? `${Math.round(rate)}× faster` : "at its own pace";
-  const flow = ` · workflow ${esc(recording.workflow.name)}`;
-  if (recording.source === "simulated") return `<b>Demo data</b> Recording of a simulated wave, ${pace}${flow}`;
+  if (simulated) return `<b>Demo data</b> Recording of a simulated wave, ${pace}${flow}`;
   const day = new Date(recording.wave.started_at).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
   return `<b>Recording</b> A wave of ${esc(day)}, ${pace}${flow}`;
 }
@@ -219,14 +247,20 @@ function sessionStep(step: Detail["session"][number]): string {
   return body ? `<details><summary>${head}</summary><pre>${esc(body)}</pre></details>` : `<p class="call">${head}</p>`;
 }
 
-/** What a tab of an open attempt shows. `detail` is undefined while it loads, null when there is none. */
-export function attemptPane(a: Attempt, detail: Detail | null | undefined, tab: Tab): string {
+/**
+ * What a tab of an open attempt shows. `detail` is undefined while it loads, null when there is none;
+ * `running` says that its wave still runs, so content may yet come.
+ */
+export function attemptPane(a: Attempt, detail: Detail | null | undefined, tab: Tab, running = false): string {
   if (detail === undefined) return muted("Loading.");
+  if (detail === null && running && a.ended_at === null) {
+    return muted("Nothing of this attempt is here yet. Content, where the wave is sent with it, comes once the attempt ends.");
+  }
   if (detail === null) return muted("This recording holds metadata only: no prompt, output or session.");
   if (tab === "input") {
     return detail.input === null ? muted("This step sent no prompt.") : block(detail.input_kind, detail.input);
   }
-  if (a.ended_at === null) return muted(`The ${tab} shows once the attempt ends in the replay.`);
+  if (a.ended_at === null) return muted(`The ${tab} shows once the attempt ends${running ? "" : " in the replay"}.`);
   if (tab === "output") {
     const parts = [
       detail.error === null ? "" : block("error", detail.error),
@@ -339,7 +373,7 @@ function ticks(length: number, width: number): number[] {
 }
 
 export function graph(view: WaveView, recording: Recording, plan: Layout, size: Size, followed: string | null): string {
-  const { start, end } = span(recording);
+  const { start, end } = view;
   const { width, names, row: h } = size;
   const height = AXIS_H + plan.rows.length * h;
   const plot = width - names;

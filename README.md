@@ -64,3 +64,8 @@ dop yard --workflow workflow.yaml          # the workflow view of a workflow fil
 - [ADR-0002: The hosted yard](docs/adr/0002-hosted-yard.md): what a page outside the machine may store and show, premises H1–H7.
 - [ADR-0003: Accounts](docs/adr/0003-accounts.md): your own waves on the hosted yard, premises P1–P7.
 - [ADR-0004: Posts](docs/adr/0004-posts.md): posts to X that the operator approves, premises X1–X8.
+- [ADR-0005: Follow](docs/adr/0005-follow.md): a running wave goes to your account as it changes.
+- [ADR-0006: Running waves](docs/adr/0006-running-waves.md): the hosted page shows a running wave as it stands.
+- [ADR-0007: Sign of life](docs/adr/0007-sign-of-life.md): a long step that changes nothing still reads as running.
+- [ADR-0008: One follow](docs/adr/0008-one-follow.md): only one `follow` of a user reads a runs directory.
+- [ADR-0009: One yard](docs/adr/0009-one-yard.md): `follow` and `push` send to the yard they started with.

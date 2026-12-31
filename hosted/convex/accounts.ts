@@ -29,24 +29,25 @@ async function totals(ctx: MutationCtx): Promise<Doc<"totals">> {
   return (await ctx.db.query("totals").first()) as Doc<"totals">;
 }
 
-const grown = (held: { stored: number; month: string; sent: number }, bytes: number) => ({
-  stored: held.stored + bytes,
+const grown = (held: { stored: number; month: string; sent: number }, sent: number, stored: number) => ({
+  stored: held.stored + stored,
   month: month(),
-  sent: (held.month === month() ? held.sent : 0) + bytes,
+  sent: (held.month === month() ? held.sent : 0) + sent,
 });
 
-/** Count `bytes` that an account sends. What it keeps may pass its quota until its wave is complete. */
-export async function charge(ctx: MutationCtx, user: string, bytes: number): Promise<void> {
+/** Count `sent` bytes that an account sends, and the `stored` bytes it keeps more for them, which are
+ * fewer when they replace something. What it keeps may pass its quota until its wave is complete. */
+export async function charge(ctx: MutationCtx, user: string, sent: number, stored = sent): Promise<void> {
   const own = limitsOf(user);
   const account = await accountOf(ctx, user);
-  const next = grown(account, bytes);
+  const next = grown(account, sent, stored);
   if (next.sent > own.sent) {
     throw new ConvexError(`your account has sent its ${megabytes(own.sent)} for this month`);
   }
   await ctx.db.patch("accounts", account._id, next);
   if (isOperator(user)) return;
   const all = await totals(ctx);
-  const sum = grown(all, bytes);
+  const sum = grown(all, sent, stored);
   if (sum.stored > ACCOUNTS.stored || sum.sent > ACCOUNTS.sent) {
     throw new ConvexError("this yard is full at the moment; your earlier waves are still here");
   }
@@ -57,6 +58,12 @@ export async function charge(ctx: MutationCtx, user: string, bytes: number): Pro
 export async function arrive(ctx: MutationCtx, user: string, wave: Id<"waves">, more: boolean): Promise<void> {
   const account = await accountOf(ctx, user);
   await ctx.db.patch("accounts", account._id, { waves: account.waves + 1, coming: more ? wave : undefined });
+}
+
+/** Note a new wave that is complete at once, and leave a `push` that is on its way alone. */
+export async function added(ctx: MutationCtx, user: string): Promise<void> {
+  const account = await accountOf(ctx, user);
+  await ctx.db.patch("accounts", account._id, { waves: account.waves + 1 });
 }
 
 export async function complete(ctx: MutationCtx, user: string): Promise<void> {

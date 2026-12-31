@@ -76,13 +76,28 @@ The time window the graph shows: the whole wave, the last hour, the last 15 minu
 The public web page and its Convex functions in `hosted/`, beside the local view and with premises of its own (ADR-0002).
 
 **Account**:
-A WorkOS user on a hosted yard, who sends waves with `dop-yard push` and is the only one who sees them there (ADR-0003); a wave without an account is public.
+A WorkOS user on a hosted yard, who sends waves with `dop-yard push` or `dop-yard follow` and is the only one who sees them there (ADR-0003); a wave without an account is public.
 
 **Operator's account**:
 The account that `YARD_OPERATOR` names; it has the larger quota.
 
 **Recording**:
-The metadata of one ended wave that may leave the machine, as `dop-yard --export` prints it; its source is `recorded` for a wave that ran and `simulated` for demo data written by a script.
+The metadata of one wave that may leave the machine, as `dop-yard --export` prints it for an ended one; its source is `recorded` for a wave that ran and `simulated` for demo data written by a script.
+
+**Following a wave**:
+`dop-yard follow` sending a running wave to an account as it changes (ADR-0005); choosing a lane on the page is **Follow**.
+
+**Change**:
+The part of a recording that the yard does not hold yet: new and changed lanes and attempts, and the content of attempts that ended.
+
+**Running wave**:
+A wave without an end, which the hosted page shows at the **present**, the latest moment it can stand at.
+
+**Sign of life**:
+What `follow` sends for a running wave when nothing of it went for about a minute: that `follow` runs and saw the wave's scheduler alive (ADR-0007).
+
+**Quiet**:
+A running wave of which neither a change nor a sign of life arrived for `5` minutes; the hosted page says since when and stops counting.
 
 **Replay**:
 A recording played on the hosted page with a compressed clock, so a wave of an hour or more passes in about two minutes.
