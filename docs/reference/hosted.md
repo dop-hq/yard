@@ -80,7 +80,7 @@ npm test && npm run typecheck               # need no deployment
 
 Both end up in the published script: a visitor can read the DSN, which only lets them send events.
 
-The deployment itself holds four variables, which `npx convex env set` writes, with `--prod` for production:
+The deployment itself holds five variables, which `npx convex env set` writes, with `--prod` for production:
 
 | Variable | Value |
 |---|---|

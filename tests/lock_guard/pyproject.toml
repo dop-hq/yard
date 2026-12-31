@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 [project]
 name = "dop-yard-lock-guard"
 version = "0.1.0"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = ["pytest"]
 

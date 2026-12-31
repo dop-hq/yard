@@ -47,7 +47,7 @@ export default defineSchema({
     details: v.number(),
     arrived: v.optional(v.number()), // when the last change or sign of life came, for the page that draws it
     // whose wave, so a sign of life and the page reach the tally without the wave (ADR-0007); a tally
-    // from before gets them with the wave's next change
+    // without them gets them with the wave's next change
     owner: v.optional(v.string()),
     run_id: v.optional(v.string()),
   })

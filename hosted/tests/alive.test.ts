@@ -126,7 +126,7 @@ describe("the page", () => {
     });
   });
 
-  test("says Quiet of a wave whose follow sends no sign of life, as before", async () => {
+  test("says Quiet of a wave whose follow sends no sign of life", async () => {
     const { ann } = await followed();
     expect(await page(ann, ms(4))).toMatchObject({ quiet: null, state: "Running" });
     expect(await page(ann, ms(30))).toMatchObject({ quiet: ms(0), state: "Quiet" });
