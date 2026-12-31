@@ -50,7 +50,7 @@ _AFTER_ESCAPE = r"(?<=\\[ntr])"
 _WINDOWS = re.compile(rf"(?:\b|{_AFTER_ESCAPE})[A-Za-z]:{_BELOW}")
 _UNC = re.compile(rf"(?:(?<![\\\w])|{_AFTER_ESCAPE})\\\\(?:\\\\)?[\w-][\w.$-]+{_BELOW}")
 _SLUG = re.compile(r"-(?:home|Users)-[\w.-]+")  # a path as a harness writes it into a folder name
-_ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+")
 _IP = re.compile(r"\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}(?:\.\d{1,3}){3}\b")
 _IPV6 = re.compile(r"(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{3,}(?:\d*\.\d+){0,3}(?![\w:])")
 # an escaped line break in quoted code or JSON, which would glue its letter to the next word; while
@@ -70,8 +70,8 @@ def _words(names: Iterable[str]) -> list[str]:
 
 
 def _spelled(word: str) -> str:
-    """The pattern of `word` with any run of white space between its words."""
-    return r"\s+".join(map(re.escape, word.split(" ")))
+    """The pattern of `word` with any run of white space between its words, and `ß` as `ss`, its capitals."""
+    return r"\s+".join(re.sub("ß|ẞ|ss", "(?:ß|ss)", re.escape(part), flags=re.IGNORECASE) for part in word.split(" "))
 
 
 def _any_of(words: list[str]) -> re.Pattern[str] | None:

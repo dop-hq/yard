@@ -72,6 +72,7 @@ RUN = "20261221-1700-14dd"
         (r"C:\someone and D\someone", r"[path] and D\[name]"),
         ("monkey: bananas and keyboard=qwertz1", "monkey: bananas and keyboard=qwertz1"),
         ("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----", "[key]"),
+        ("https://x.example/?hint=jane.doe%40example.com&n=1", "https://x.example/?hint=[address]&n=1"),
         ("Someone wrote it, SOMEONE did", "[name] wrote it, [name] did"),
         ("\x1b[31mred\x1b[0m \x07bell\u202e", "red bell"),
         ("tests/test_a.py::test_x passed, src/a/b.py", "tests/test_a.py::test_x passed, src/a/b.py"),
@@ -529,17 +530,17 @@ def test_a_name_given_to_hide_is_searched_in_the_whole_recording(tmp_path: Path)
             recording(tmp_path, WAVE, scrub)
 
 
-NAMES = ["Nordlicht Versicherung", "Kunde Nordlicht", "M\u00fcller"]
+NAMES = ["Northwind Distributors", "Buyer Northwind", "M\u00fcller"]
 
 
 @pytest.mark.parametrize(
     "spelled",
     [
-        "Nordlicht\nVersicherung",
-        "Nordlicht  Versicherung",
-        "Nordlicht\r\n\tVersicherung",
-        "Nordlicht\u00a0Versicherung",
-        r"Nordlicht\nVersicherung",
+        "Northwind\nDistributors",
+        "Northwind  Distributors",
+        "Northwind\r\n\tDistributors",
+        "Northwind\u00a0Distributors",
+        r"Northwind\nDistributors",
         "Mu\u0308ller",
         "M\u00dcLLER",
     ],
@@ -550,33 +551,41 @@ def test_a_hidden_name_is_found_across_white_space_and_unicode_forms(spelled: st
         assert Scrubber(NAMES).named(f"ask {spelled}") is not None
 
 
-@pytest.mark.parametrize("given", ["Nordlicht  Versicherung", " Nordlicht\tVersicherung ", "Mu\u0308ller"])
+@pytest.mark.parametrize(
+    ("hidden", "said"), [("Strau\u00df", "STRAUSS"), ("STRAUSS", "Strau\u00df"), ("Wei\u00df", "WEI\u1e9e")]
+)
+def test_a_hidden_name_with_a_sharp_s_is_found_in_capitals(hidden: str, said: str) -> None:
+    assert Scrubber([hidden])(f"ask {said} today") == "ask [name] today"
+    assert public_reason(f"ask {said} today", Scrubber([hidden])) == "ask [name] today"
+
+
+@pytest.mark.parametrize("given", ["Northwind  Distributors", " Northwind\tDistributors ", "Mu\u0308ller"])
 def test_a_name_given_in_another_spelling_is_hidden(given: str) -> None:
-    assert Scrubber([given]).names("Nordlicht Versicherung, M\u00fcller") != "Nordlicht Versicherung, M\u00fcller"
+    assert Scrubber([given]).names("Northwind Distributors, M\u00fcller") != "Northwind Distributors, M\u00fcller"
     assert public_reason(f"ask {given} today", Scrubber([given])) == "ask [name] today"
 
 
 def test_a_decomposed_name_is_hidden_in_a_park_reason_and_the_rest_keeps_its_form() -> None:
     before = "Fra\u0308gt "
-    assert public_reason(before + "Mu\u0308ller heute?", Scrubber(NAMES)) == before + "[name] heute?"
+    assert public_reason(before + "Mu\u0308ller today?", Scrubber(NAMES)) == before + "[name] today?"
     assert public_reason(before + "Mu\u0308ller", Scrubber(["Mu\u0308ller"])) == before + "[name]"
 
 
 @pytest.mark.parametrize(
     ("text", "public"),
     [
-        ("ask Kunde Nordlicht Versicherung now", "ask [name] now"),
+        ("ask Buyer Northwind Distributors now", "ask [name] now"),
         ("anna anna anna", "[name]"),
-        ("Kunde Nordlicht, Nordlicht Versicherung", "[name], [name]"),
+        ("Buyer Northwind, Northwind Distributors", "[name], [name]"),
     ],
 )
 def test_overlapping_names_are_replaced_as_one(text: str, public: str) -> None:
     assert Scrubber([*NAMES, "anna anna"])(text) == public
 
 
-@pytest.mark.parametrize("cut", range(1, len("Nordlicht Versicherung")))
+@pytest.mark.parametrize("cut", range(1, len("Northwind Distributors")))
 def test_the_rest_of_a_name_that_dopflow_cut_is_hidden(cut: int) -> None:
-    error = "Nordlicht Versicherung failed " + "x" * 3_000
+    error = "Northwind Distributors failed " + "x" * 3_000
     text = truncate_tail(error, len(error) - cut)
     for shown in (text, json.dumps({"failure": text})):
         clean = Scrubber(NAMES)(shown)

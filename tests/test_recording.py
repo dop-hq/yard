@@ -351,7 +351,7 @@ def _parked_reason(runs: Path, reason: str, names: list[str]) -> str:
     return str(park["reason"])
 
 
-@pytest.mark.parametrize("name", ["Nordlicht Versicherung", "Qzx"])
+@pytest.mark.parametrize("name", ["Northwind Distributors", "Qzx"])
 def test_no_part_of_a_hidden_name_stands_in_a_park_reason_at_the_cut(tmp_path: Path, name: str) -> None:
     for start in range(REASON_CHARS - len(name) - 3, REASON_CHARS + 4):
         line = f"{_filler(start)}{name} and then some more words"
@@ -369,9 +369,9 @@ def test_no_part_of_a_hidden_name_stands_in_a_park_reason_at_the_cut(tmp_path: P
         # the cut makes a whole word of a short name
         (f"{_filler(156)}Qzxtra words behind", ["Qzx"], "[name]…"),
         # a long name runs through the cut, a short one stands where it begins
-        (f"{_filler(154)}Qzx Nordlicht words", ["Qzx Nordlicht", "Qzx"], "[name]…"),
+        (f"{_filler(154)}Qzx Northwind words", ["Qzx Northwind", "Qzx"], "[name]…"),
         # the cut makes a word of a short name that overlaps a name running through it
-        (f"{_filler(146)}Nordlicht Qzxtra words", ["dlicht Qzxtra", "Qzx"], "Nor[name]…"),
+        (f"{_filler(146)}Northwind Qzxtra words", ["thwind Qzxtra", "Qzx"], "Nor[name]…"),
     ],
 )
 def test_the_names_of_the_line_and_of_its_cut_are_replaced_together(
@@ -383,4 +383,4 @@ def test_the_names_of_the_line_and_of_its_cut_are_replaced_together(
 
 def test_a_reason_without_a_hidden_name_is_cut_as_before(tmp_path: Path) -> None:
     line = "go " * 100
-    assert _parked_reason(tmp_path, line, ["Nordlicht Versicherung", "Qzx"]) == public_reason(line)
+    assert _parked_reason(tmp_path, line, ["Northwind Distributors", "Qzx"]) == public_reason(line)

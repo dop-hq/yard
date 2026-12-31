@@ -204,7 +204,7 @@ Use it for a wave that may be public, such as one on a toy repository.
 |---|---|
 | `…/<last part>` or `~` | paths under a home, temporary or mounted directory |
 | `[path]` | Windows drive paths and UNC paths |
-| `[address]`, `[host]` | mail addresses, IP addresses other than the loopback |
+| `[address]`, `[host]` | mail addresses, also with `%40` for the `@`, IP addresses other than the loopback |
 | `[key]` | the credentials and keys among the [covered forms](#covered-forms), long hashes |
 | `[name]` | your user name and every word given with `--hide`; one of up to three letters only as a whole word |
 
@@ -217,8 +217,9 @@ The patterns know no meaning: names of people, customers and projects that you d
 
 ### Hidden names
 
-A hidden name, your user name included, is replaced in the park reasons as well as in the content.
-It is found whatever its case, in composed or decomposed Unicode, and with any white space between its words, such as a line break or two spaces; names that overlap are replaced as one.
+A hidden name is replaced in the park reasons as well as in the content.
+With `--details` your user name counts as one; without it, a park reason that holds your user name goes out as it is.
+It is found whatever its case, with `ß` written as `ss` or the other way round, in composed or decomposed Unicode, and with any white space between its words, such as a line break or two spaces; names that overlap are replaced as one.
 `dopflow` cuts a long error to its end before it hands it to the next step, so only the rest of a name may stand at the start of such a text: right behind `dopflow`'s `[... truncated: …]` line, that rest is replaced too.
 A text that something else cut, such as a long line in a tool's output, can keep a part of a name.
 A park reason is cut to `160` characters, and of a name that the cut runs through, the part before it is replaced too, so the reason ends in `[name]…`.
