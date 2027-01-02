@@ -9,6 +9,7 @@ permissions:
 
 env:
   NO_COLOR: "1"
+  TERM: "dumb"
 
 jobs:
   check:
