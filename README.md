@@ -25,9 +25,7 @@ It reads the runs directory through `dopflow.plugin` only, binds `127.0.0.1`, lo
 `dop-yard` needs `dopflow` and, for structured session logs, the harness adapters the runs used (`dopflow-claude`, `dopflow-agy`).
 
 ```bash
-uv tool install git+https://github.com/dop-hq/yard \
-  --with "dopflow-claude @ git+https://github.com/dop-hq/flow#subdirectory=packages/dopflow-claude" \
-  --with "dopflow-agy @ git+https://github.com/dop-hq/flow#subdirectory=packages/dopflow-agy"
+uv tool install dop-yard --with dopflow-claude --with dopflow-agy
 ```
 
 In a checkout, `uv sync` installs the package and takes `dopflow` from its Git repository. To work against a local `flow` checkout next to this one, install it over the synced environment:
